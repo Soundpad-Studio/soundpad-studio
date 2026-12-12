@@ -134,6 +134,7 @@ struct StudioState: Codable {
     var loops: [String: Bool]
     var hotkeys: [String: String]
     var labels: [String: String]
+    var stop_hotkey: String
     var mic_fx_preset: String
     var mic_reverb: Double
     var mic_pitch_semi: Double
@@ -196,6 +197,7 @@ struct StudioState: Codable {
         loops = (try? c.decodeIfPresent([String: Bool].self, forKey: .loops)) ?? [:]
         hotkeys = (try? c.decodeIfPresent([String: String].self, forKey: .hotkeys)) ?? [:]
         labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
+        stop_hotkey = (try? c.decodeIfPresent(String.self, forKey: .stop_hotkey)) ?? ""
         mic_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .mic_fx_preset)) ?? "clean"
         mic_reverb = (try? c.decodeIfPresent(Double.self, forKey: .mic_reverb)) ?? 0.0
         mic_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .mic_pitch_semi)) ?? 0.0
@@ -323,6 +325,7 @@ final class StudioStore: ObservableObject {
     @Published var editingClipName: String? = nil
     @Published var clipNameDraft: String = ""
     @Published var capturingHotkeyFor: String? = nil
+    @Published var capturingStopHotkey: Bool = false
     @Published var spotifyClientIdDraft: String = ""
     @Published var spotifyClientSecretDraft: String = ""
     @Published var spotifyRedirectDraft: String = "http://127.0.0.1:8888/callback"
@@ -911,6 +914,24 @@ struct ContentView: View {
         }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if store.capturingStopHotkey {
+                    if event.keyCode == 53 {
+                        store.capturingStopHotkey = false
+                        return nil
+                    }
+                    if event.keyCode == 51 || event.keyCode == 117 {
+                        store.post("settings", payload: ["stop_hotkey": ""])
+                        store.capturingStopHotkey = false
+                        return nil
+                    }
+                    if let chars = event.charactersIgnoringModifiers?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                       !chars.isEmpty {
+                        store.post("settings", payload: ["stop_hotkey": String(chars.prefix(1))])
+                        store.capturingStopHotkey = false
+                        return nil
+                    }
+                    return nil
+                }
                 if let targetFile = store.capturingHotkeyFor {
                     if event.keyCode == 53 {
                         store.capturingHotkeyFor = nil
@@ -936,9 +957,13 @@ struct ContentView: View {
                     store.post("stop_all")
                     return nil
                 }
-                if let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty,
-                   let hotkeys = store.state?.hotkeys {
-                    if let matched = hotkeys.first(where: { $0.value.lowercased() == chars })?.key {
+                if let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty {
+                    if let stopHk = store.state?.stop_hotkey.lowercased(), !stopHk.isEmpty, chars == stopHk {
+                        store.post("stop_all")
+                        return nil
+                    }
+                    if let hotkeys = store.state?.hotkeys,
+                       let matched = hotkeys.first(where: { $0.value.lowercased() == chars })?.key {
                         store.post("play", payload: ["filename": matched])
                         return nil
                     }
@@ -997,8 +1022,12 @@ struct ContentView: View {
             .buttonStyle(.bordered)
             .help(store.tr("Settings", "Ayarlar"))
 
+            let stopKeyLabel: String = {
+                let hk = (store.state?.stop_hotkey ?? "").uppercased()
+                return hk.isEmpty ? "Esc" : "Esc / \(hk)"
+            }()
             Button(action: { store.post("stop_all") }) {
-                Label(store.tr("Mute All (Esc)", "Sustur (Esc)"), systemImage: "stop.fill")
+                Label(store.tr("Mute All (\(stopKeyLabel))", "Sustur (\(stopKeyLabel))"), systemImage: "stop.fill")
             }
             .buttonStyle(.borderedProminent)
             .tint(.red)
@@ -1872,6 +1901,44 @@ struct SettingsSheetView: View {
                     get: { cur.limiter_enabled ?? true },
                     set: { store.post("settings", payload: ["limiter_enabled": $0]) }
                 ))
+
+                HStack {
+                    Text(store.tr("Global Stop / Mute Hotkey (Esc always works)", "Genel Durdurma Tuşu (Esc her zaman çalışır)"))
+                        .font(.subheadline)
+                    Spacer()
+                    if store.capturingStopHotkey {
+                        Button(action: { store.capturingStopHotkey = false }) {
+                            Label(store.tr("Press key...", "Tuşa bas..."), systemImage: "keyboard.badge.ellipsis")
+                                .font(.caption.weight(.bold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.small)
+                    } else {
+                        Button(action: {
+                            store.capturingHotkeyFor = nil
+                            store.capturingStopHotkey = true
+                        }) {
+                            Label(cur.stop_hotkey.isEmpty
+                                  ? store.tr("Set Key", "Tuş Ata")
+                                  : cur.stop_hotkey.uppercased(),
+                                  systemImage: "keyboard")
+                                .font(.caption.weight(.semibold).monospaced())
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(cur.stop_hotkey.isEmpty ? .secondary : .red)
+                        .controlSize(.small)
+
+                        if !cur.stop_hotkey.isEmpty {
+                            Button(action: { store.post("settings", payload: ["stop_hotkey": ""]) }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
 
                 HStack {
                     Text(store.tr("Mic Noise Gate Threshold", "Mikrofon Gürültü Kapısı"))

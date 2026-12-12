@@ -94,6 +94,7 @@ config = {
     "loops": {},
     "hotkeys": {},
     "labels": {},
+    "stop_hotkey": "",
     "mic_fx_preset": "clean",
     "mic_reverb": 0.0,
     "mic_pitch_semi": 0.0,
@@ -1035,6 +1036,12 @@ def trigger_sound(fn):
     name = os.path.basename(fn or "")
     if not name:
         return False
+    now = time.monotonic()
+    with audio_lock:
+        recent_same = [s for s in active_sounds if s["name"] == name and (now - float(s.get("started_at", 0.0))) <= 3.0]
+        if recent_same:
+            active_sounds[:] = [s for s in active_sounds if s["name"] != name]
+            return False
     data = load_audio(name)
     if data is None or len(data) == 0:
         return False
@@ -1049,6 +1056,7 @@ def trigger_sound(fn):
             "buf": data,
             "pos": 0.0,
             "loop": is_loop,
+            "started_at": now,
         })
     return True
 
@@ -1376,6 +1384,7 @@ def build_state():
         "loops": config.get("loops", {}),
         "hotkeys": config.get("hotkeys", {}),
         "labels": config.get("labels", {}),
+        "stop_hotkey": str(config.get("stop_hotkey", "")),
         "mic_fx_preset": str(config.get("mic_fx_preset", "clean")),
         "mic_reverb": float(config.get("mic_reverb", 0.0)),
         "mic_pitch_semi": float(config.get("mic_pitch_semi", 0.0)),
@@ -1449,7 +1458,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 "mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush",
                 "mic_echo", "mic_chorus", "mic_monitor",
                 "music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d",
-                "noise_gate", "limiter_enabled",
+                "noise_gate", "limiter_enabled", "stop_hotkey",
             ):
                 if k in body:
                     config[k] = body[k]
