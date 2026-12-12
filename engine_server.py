@@ -412,9 +412,10 @@ _sound_seq = 0
 last_mixer_status = "Hazır"
 levels = {"ear": 0.0, "send": 0.0, "music": 0.0}
 
-music_pcm_queue = queue.Queue(maxsize=90)
+music_pcm_queue = queue.Queue(maxsize=180)
 music_stop_event = threading.Event()
 music_proc_lock = threading.Lock()
+music_session_id = 0
 current_music_proc = None
 current_music_track_id = ""
 current_music_query = ""
@@ -524,20 +525,21 @@ def get_spotify_client():
 
 def stop_music_stream(clear_track_id=False):
     global current_music_proc, current_music_title, current_music_artist, current_music_art
-    global current_music_track_id, current_music_duration, current_music_pos, music_paused
-    music_stop_event.set()
+    global current_music_track_id, current_music_duration, current_music_pos, music_paused, music_session_id
     with music_proc_lock:
+        music_session_id += 1
+        music_stop_event.set()
         proc = current_music_proc
         current_music_proc = None
-        if proc is not None:
+    if proc is not None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=0.6)
+        except Exception:
             try:
-                proc.terminate()
-                proc.wait(timeout=0.8)
+                proc.kill()
             except Exception:
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
+                pass
     while not music_pcm_queue.empty():
         try:
             music_pcm_queue.get_nowait()
@@ -580,17 +582,21 @@ def play_next_in_list(step=1):
     q=f"{nxt.get('artist','')} - {nxt.get('title','')} audio".strip(" -")
     return start_music_stream(q, track_key=nxt.get("id") or q, initial_pos_sec=0.0, title=nxt.get("title",""), artist=nxt.get("artist",""), art=nxt.get("art",""), duration=float(nxt.get("duration") or 0.0), direct_url=nxt.get("url",""))
 
-def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
+def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", _retry=0):
     global current_music_proc, current_music_title, current_music_artist, current_music_art
     global current_music_track_id, current_music_query, current_music_duration, current_music_pos
-    global music_status_text, music_paused
+    global music_status_text, music_paused, music_session_id
 
     q = (query_text or "").strip()
     if not q and not direct_url:
         return False
 
     stop_music_stream(clear_track_id=False)
-    music_stop_event.clear()
+    with music_proc_lock:
+        music_session_id += 1
+        my_session = music_session_id
+        music_stop_event.clear()
+
     music_paused = False
     current_music_track_id = track_key or direct_url or q
     current_music_query = direct_url or q
@@ -599,20 +605,22 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
     current_music_art = art
     current_music_duration = float(duration or 0.0)
     current_music_pos = float(initial_pos_sec or 0.0)
-    music_status_text = f"Açılıyor: {current_music_title}"
+    music_status_text = f"Açılıyor: {current_music_title}" if _retry == 0 else f"Yeniden bağlanıyor: {current_music_title}"
+
+    def _is_active():
+        return (not stop_event.is_set()) and (not music_stop_event.is_set()) and (music_session_id == my_session)
 
     def _stream_worker():
         global current_music_proc, music_status_text, current_music_pos
-        t_start = time.monotonic()
         finished_naturally = False
+        my_proc = None
         try:
             targets = [direct_url] if direct_url else [f"ytsearch1:{q}", f"scsearch1:{q}"]
             bytes_per_block = FRAMES * 2 * 4
-            block_dur = FRAMES / float(SAMPLE_RATE)
             got_audio = False
 
             for target in targets:
-                if stop_event.is_set() or music_stop_event.is_set():
+                if not _is_active():
                     return
                 yt_cmd = [
                     YT_DLP_BIN,
@@ -624,21 +632,27 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
                     target,
                 ]
                 url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
+                if not _is_active():
+                    return
                 stream_url = (url_res.stdout or "").strip().splitlines()
                 if url_res.returncode != 0 or not stream_url:
                     if url_res.stderr:
                         print(f"[yt-dlp] {target}: {url_res.stderr.strip()}", flush=True)
                     continue
 
-                elapsed = time.monotonic() - t_start
-                seek_sec = max(0.0, float(initial_pos_sec) + (elapsed + 0.5 if not direct_url and initial_pos_sec > 0 else 0.0))
+                seek_sec = max(0.0, float(initial_pos_sec))
                 current_music_pos = seek_sec
 
-                ff_cmd = [FFMPEG_BIN, "-v", "error"]
+                ff_cmd = [
+                    FFMPEG_BIN,
+                    "-v", "error",
+                    "-reconnect", "1",
+                    "-reconnect_streamed", "1",
+                    "-reconnect_delay_max", "5",
+                ]
                 if seek_sec > 0.8:
                     ff_cmd.extend(["-ss", f"{seek_sec:.2f}"])
                 ff_cmd.extend([
-                    "-re",
                     "-i", stream_url[0],
                     "-vn",
                     "-f", "f32le",
@@ -647,13 +661,19 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
                     "-",
                 ])
                 proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                my_proc = proc
                 with music_proc_lock:
-                    if music_stop_event.is_set():
-                        proc.terminate()
+                    if not _is_active():
+                        try:
+                            proc.terminate()
+                        except Exception:
+                            pass
                         return
                     current_music_proc = proc
 
                 first_raw = proc.stdout.read(bytes_per_block)
+                if not _is_active():
+                    return
                 if not first_raw or len(first_raw) < bytes_per_block:
                     err_txt = ""
                     try:
@@ -669,50 +689,78 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
                     with music_proc_lock:
                         if current_music_proc is proc:
                             current_music_proc = None
+                    my_proc = None
                     continue
 
                 got_audio = True
                 music_status_text = f"Çalıyor • {current_music_title}"
                 raw = first_raw
-                while not stop_event.is_set() and not music_stop_event.is_set():
+                while _is_active():
                     if music_paused:
-                        time.sleep(0.08)
+                        time.sleep(0.05)
                         continue
                     arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
-                    current_music_pos += block_dur
-                    if music_pcm_queue.full():
+                    # Backpressure: tampon (180 blok ~4.1sn) dolunca bekle, paket atma!
+                    while _is_active():
+                        if music_paused:
+                            time.sleep(0.05)
+                            continue
                         try:
-                            music_pcm_queue.get_nowait()
-                        except queue.Empty:
-                            pass
-                    while not stop_event.is_set() and not music_stop_event.is_set():
-                        try:
-                            music_pcm_queue.put(arr, timeout=0.15)
+                            music_pcm_queue.put(arr, timeout=0.12)
                             break
                         except queue.Full:
                             continue
+                    if not _is_active():
+                        break
                     raw = proc.stdout.read(bytes_per_block)
                     if not raw or len(raw) < bytes_per_block:
-                        if not music_stop_event.is_set():
+                        if _is_active():
                             finished_naturally = True
                         break
                 break
 
-            if not got_audio and not music_stop_event.is_set():
+            if not got_audio and _is_active():
                 music_status_text = "Ses akışı bulunamadı"
         except Exception as e:
-            music_status_text = f"Akış hatası: {e}"
-            print(f"[stream] hata: {e}", flush=True)
+            if _is_active():
+                music_status_text = f"Akış hatası: {e}"
+                print(f"[stream] hata: {e}", flush=True)
         finally:
-            with music_proc_lock:
-                if current_music_proc is not None:
-                    try:
-                        current_music_proc.terminate()
-                    except Exception:
-                        pass
-                    current_music_proc = None
+            if my_proc is not None:
+                try:
+                    my_proc.terminate()
+                except Exception:
+                    pass
+                with music_proc_lock:
+                    if current_music_proc is my_proc:
+                        current_music_proc = None
 
-        if finished_naturally and (play_queue or (config.get("autoplay_next", True) and len(track_list) > 1)):
+        if not finished_naturally or not _is_active():
+            return
+
+        # Tampondaki son ses bloklarının bitmesini bekle
+        while _is_active() and not music_pcm_queue.empty():
+            time.sleep(0.08)
+        if not _is_active():
+            return
+
+        # Şarkı bitmeden çok erken koptuysa (CDN kopması), sonraki şarkıya atlamak yerine kaldığı yerden devam et!
+        if current_music_duration > 15.0 and current_music_pos < (current_music_duration - 8.0) and _retry < 2:
+            print(f"[stream] erken kopma ({current_music_pos:.1f}s / {current_music_duration:.1f}s), yeniden bağlanılıyor...", flush=True)
+            start_music_stream(
+                query_text,
+                track_key=track_key,
+                initial_pos_sec=current_music_pos,
+                title=title,
+                artist=artist,
+                art=art,
+                duration=duration,
+                direct_url=direct_url,
+                _retry=_retry + 1,
+            )
+            return
+
+        if play_queue or (config.get("autoplay_next", True) and len(track_list) > 1):
             play_next_in_list(1)
 
     threading.Thread(target=_stream_worker, daemon=True).start()
@@ -1130,7 +1178,7 @@ def _format_for_out(mix2, out_ch, limiter=True):
 
 
 def mixer_worker():
-    global last_mixer_status
+    global last_mixer_status, current_music_pos
     while not stop_event.is_set():
         stream_reset_event.clear()
         out_idx = int(config.get("out_device", 1))
@@ -1230,6 +1278,7 @@ def mixer_worker():
                 if not music_stop_event.is_set() and not music_paused and (music_gain > 0 or dc_music_gain > 0):
                     try:
                         raw_music = music_dsp.process(music_pcm_queue.get_nowait())
+                        current_music_pos += FRAMES / float(SAMPLE_RATE)
                     except queue.Empty:
                         pass
 
