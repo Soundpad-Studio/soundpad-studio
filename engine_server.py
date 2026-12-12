@@ -1,3 +1,4 @@
+import base64
 import glob
 import json
 import math
@@ -6,6 +7,7 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,9 +44,11 @@ try:
 except Exception:
     HAS_PEDALBOARD = False
 
-BASE_DIR = os.path.expanduser("~/soundpad")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SOUNDS_DIR = os.path.join(BASE_DIR, "sounds")
+WEB_UI_PATH = os.path.join(BASE_DIR, "web", "index.html")
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+LOG_PATH = os.path.join(tempfile.gettempdir(), "byk1lla_engine.log")
 SPOTIFY_CACHE_PATH = os.path.expanduser("~/.byk1lla_spotify_cache")
 
 SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
@@ -422,6 +426,7 @@ current_music_pos = 0.0
 music_paused = False
 music_status_text = "Hazır"
 track_list = []
+play_queue = []
 playlists = []
 active_list_title = "Arama / Liste"
 view_mode = "tracks"
@@ -549,6 +554,19 @@ def stop_music_stream(clear_track_id=False):
 
 
 def play_next_in_list(step=1):
+    if step >= 1 and play_queue:
+        nxt = play_queue.pop(0)
+        q = f"{nxt.get('artist','')} - {nxt.get('title','')} audio".strip(" -")
+        return start_music_stream(
+            q,
+            track_key=nxt.get("id") or q,
+            initial_pos_sec=0.0,
+            title=nxt.get("title", ""),
+            artist=nxt.get("artist", ""),
+            art=nxt.get("art", ""),
+            duration=float(nxt.get("duration") or 0.0),
+            direct_url=nxt.get("url", ""),
+        )
     if not track_list:
         return False
     if config.get("shuffle_mode", False) and len(track_list) > 1:
@@ -694,7 +712,7 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
                         pass
                     current_music_proc = None
 
-        if finished_naturally and config.get("autoplay_next", True) and len(track_list) > 1:
+        if finished_naturally and (play_queue or (config.get("autoplay_next", True) and len(track_list) > 1)):
             play_next_in_list(1)
 
     threading.Thread(target=_stream_worker, daemon=True).start()
@@ -907,7 +925,7 @@ _durations_cache = {"sig": None, "data": {}}
 
 def _get_engine_logs(nlines=25):
     try:
-        with open("/tmp/byk1lla_engine.log", encoding="utf-8", errors="ignore") as f:
+        with open(LOG_PATH, encoding="utf-8", errors="ignore") as f:
             return "".join(f.readlines()[-nlines:])
     except Exception as e:
         return str(e)
@@ -918,8 +936,12 @@ def _restart_engine_process():
         time.sleep(0.35)
         py_bin = sys.executable or os.path.expanduser("~/soundpad/.venv/bin/python3")
         script = os.path.abspath(__file__)
-        cmd = f"pkill -9 -f engine_server.py >/dev/null 2>&1; nohup '{py_bin}' -u '{script}' >/tmp/byk1lla_engine.log 2>&1 &"
-        subprocess.Popen(["/bin/bash", "-c", cmd], start_new_session=True)
+        if os.name == "nt":
+            subprocess.Popen([py_bin, "-u", script], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+            os._exit(0)
+        else:
+            cmd = f"pkill -9 -f engine_server.py >/dev/null 2>&1; nohup '{py_bin}' -u '{script}' >'{LOG_PATH}' 2>&1 &"
+            subprocess.Popen(["/bin/bash", "-c", cmd], start_new_session=True)
     threading.Thread(target=_run, daemon=True).start()
 
 
@@ -1415,6 +1437,7 @@ def build_state():
         "music_paused": bool(music_paused),
         "active_list_title": active_list_title,
         "search_results": track_list,
+        "queue": play_queue,
         "playlists": playlists,
         "levels": {
             "ear": round(float(levels.get("ear", 0.0)), 4),
@@ -1437,8 +1460,20 @@ class APIHandler(BaseHTTPRequestHandler):
         return
 
     def do_GET(self):
-        if urlparse(self.path).path == "/state":
+        req_path = urlparse(self.path).path
+        if req_path == "/state":
             self._send_json(build_state())
+        elif req_path in ("/", "/index.html"):
+            if os.path.exists(WEB_UI_PATH):
+                with open(WEB_UI_PATH, "rb") as f:
+                    raw = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._send_json({"ok": True, "message": "Web UI not found at web/index.html"}, code=404)
         else:
             self._send_json({"ok": True})
 
@@ -1526,6 +1561,28 @@ class APIHandler(BaseHTTPRequestHandler):
             )
         elif path == "/next_track":
             play_next_in_list(int(body.get("step") or 1))
+        elif path == "/queue_add":
+            tr = {
+                "id": body.get("id") or body.get("title") or "",
+                "uri": body.get("uri") or "",
+                "title": body.get("title") or "",
+                "artist": body.get("artist") or "",
+                "art": body.get("art") or "",
+                "duration": float(body.get("duration") or 0.0),
+                "url": body.get("url") or "",
+            }
+            if tr["title"]:
+                if body.get("front"):
+                    play_queue.insert(0, tr)
+                else:
+                    play_queue.append(tr)
+                music_status_text = f"Sıraya eklendi ({len(play_queue)}): {tr['title']}"
+        elif path == "/queue_clear":
+            play_queue.clear()
+        elif path == "/queue_remove":
+            idx = int(body.get("index", -1))
+            if 0 <= idx < len(play_queue):
+                play_queue.pop(idx)
         elif path == "/toggle_pause":
             if current_music_proc is not None:
                 if "paused" in body:
@@ -1601,6 +1658,34 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json(build_state())
             _restart_engine_process()
             return
+        elif path == "/upload_sound":
+            os.makedirs(SOUNDS_DIR, exist_ok=True)
+            fn = os.path.basename(body.get("filename") or "")
+            b64 = body.get("data_b64") or ""
+            if fn and b64:
+                try:
+                    raw_bytes = base64.b64decode(b64)
+                    ext = os.path.splitext(fn)[1].lower()
+                    if ext in (".mp4", ".mov", ".mkv", ".webm"):
+                        tmp_in = os.path.join(tempfile.gettempdir(), f"sp_upload_{int(time.time()*1000)}{ext}")
+                        with open(tmp_in, "wb") as tf:
+                            tf.write(raw_bytes)
+                        out_p = os.path.join(SOUNDS_DIR, os.path.splitext(fn)[0] + ".mp3")
+                        subprocess.run(
+                            [FFMPEG_BIN, "-y", "-i", tmp_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", out_p],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                        try:
+                            os.remove(tmp_in)
+                        except OSError:
+                            pass
+                    else:
+                        with open(os.path.join(SOUNDS_DIR, fn), "wb") as out_f:
+                            out_f.write(raw_bytes)
+                    _durations_cache["sig"] = None
+                except Exception as e:
+                    print(f"[upload_sound] hata: {e}", flush=True)
         elif path == "/import":
             os.makedirs(SOUNDS_DIR, exist_ok=True)
             for p_in in body.get("paths", []):

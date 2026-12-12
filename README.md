@@ -50,11 +50,11 @@
 
 ## Platform Support & Detailed Guides
 
-| Platform | Real-Time Audio Engine (`engine_server.py`) | Native Desktop GUI (`SwiftUI`) | Virtual Audio Cable | Setup Guide |
+| Platform | Real-Time Audio Engine (`engine_server.py`) | Desktop GUI | Virtual Audio Cable | Setup Guide |
 | :--- | :---: | :---: | :--- | :--- |
-| **macOS 14+** | Full Support | Full Native `.app` + Media Keys | BlackHole 2ch | [macOS Guide](docs/GUIDE_MACOS.md) |
-| **Windows 10/11** | Full Support (REST API) | Use REST API / Shortcuts | VB-Audio Virtual Cable | [Windows Guide](docs/GUIDE_WINDOWS.md) |
-| **Linux** | Full Support (REST API) | Use REST API / WM Hotkeys | PipeWire / PulseAudio Null Sink | [Linux Guide](docs/GUIDE_LINUX.md) |
+| **macOS 14+** | Full Support | Native SwiftUI `.app` + Media Keys (+ Web UI) | BlackHole 2ch | [macOS Guide](docs/GUIDE_MACOS.md) |
+| **Windows 10/11** | Full Support | Full Studio UI (`start_windows.bat` / `launcher.py`) | VB-Audio Virtual Cable | [Windows Guide](docs/GUIDE_WINDOWS.md) |
+| **Linux** | Full Support | Full Studio UI (`start_linux.sh` / `launcher.py`) | PipeWire / PulseAudio Null Sink | [Linux Guide](docs/GUIDE_LINUX.md) |
 
 ---
 

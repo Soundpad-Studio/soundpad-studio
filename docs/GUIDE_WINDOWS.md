@@ -1,7 +1,6 @@
 # Windows 10 / 11 Setup Guide — byk1lla Soundpad Studio
 
-> **Platform Note:** The real-time audio engine (`engine_server.py` — mixer, Pedalboard DSP, Live Mic FX, Live Music FX, Soundpad, Spotify/YouTube streaming, and REST API on `127.0.0.1:18492`) is **100% cross-platform Python** and runs natively on Windows.
-> The desktop GUI (`SwiftApp/SoundpadStudio.swift`) is macOS SwiftUI-native; on Windows you run `engine_server.py` and control it via its local REST API (`http://127.0.0.1:18492`) or any HTTP/StreamDeck/shortcut client.
+> **Full Desktop UI Included:** Double-click **`start_windows.bat`** (or run `python launcher.py`). It automatically installs dependencies, starts the real-time Python DSP audio engine (`engine_server.py`), and opens the full **byk1lla Soundpad Studio UI** (`http://127.0.0.1:18492`) in a borderless desktop app window (Chrome/Edge `--app` mode) with all features: Music Player, Right-Click Queue, Live Music FX, 14 Mic FX, Mixer, Soundpad, Hotkeys, and Settings.
 
 ---
 

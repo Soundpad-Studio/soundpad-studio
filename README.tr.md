@@ -9,10 +9,10 @@
 ## Ekran Görüntüleri
 
 ### Ana Stüdyo (Müzik Çalar, Canlı Şarkı FX, 5 Kanallı Mikser, Canlı Mikrofon FX)
-![byk1lla Soundpad Studio Ana Pencere](docs/screenshots/main-studio.png)
+![byk1lla Soundpad Studio Ana Pencere](docs/screenshots/tr/main-studio.png)
 
 ### Stüdyo ve Ses Motoru Ayarları
-![byk1lla Soundpad Studio Ayarlar](docs/screenshots/settings-modal.png)
+![byk1lla Soundpad Studio Ayarlar](docs/screenshots/tr/settings-modal.png)
 
 ---
 
@@ -74,35 +74,25 @@ Detaylı İngilizce rehber: [docs/GUIDE_MACOS.md](docs/GUIDE_MACOS.md)
 
 ---
 
-### Windows 10 / 11 (Ses Motoru + VB-Audio Virtual Cable)
+### Windows 10 / 11 (Tam Stüdyo Arayüzü + VB-Audio Virtual Cable)
 
-> **Not:** Ses motoru (`engine_server.py`) Windows'ta %100 native çalışır. Masaüstü arayüz (`SwiftUI`) macOS'a özeldir; Windows'ta motoru çalıştırıp `http://127.0.0.1:18492` REST API veya PowerShell kısayollarıyla kontrol edebilirsin.
+> **Tam Masaüstü Arayüzü:** `start_windows.bat` dosyasını çift tıklaman yeterli! Python ortamını otomatik kurar, ses motorunu başlatır ve Chrome/Edge uygulama penceresi modunda (`http://127.0.0.1:18492`) tam stüdyo arayüzünü açar.
 
 1. [Python 3.10+](https://www.python.org/downloads/) ("Add Python to PATH" işaretli) ve FFmpeg (`winget install Gyan.FFmpeg`) kur.
 2. [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) indirip `VBCABLE_Setup_x64.exe`'yi Yönetici olarak kur ve bilgisayarı yeniden başlat.
-3. Kurulum:
+3. Projeyi indir ve **`start_windows.bat`** dosyasını çalıştır:
    ```powershell
    git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
    cd $HOME\soundpad
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   Copy-Item config.example.json config.json
+   .\start_windows.bat
    ```
-4. Cihaz indekslerini listele ve `config.json` içine yaz (`send_device` = `CABLE Input`):
-   ```powershell
-   .\.venv\Scripts\python.exe -c "import sounddevice as sd; print(sd.query_devices())"
-   ```
-5. **Discord → Giriş Aygıtı** olarak `CABLE Output (VB-Audio Virtual Cable)` seç ve motoru başlat:
-   ```powershell
-   .\.venv\Scripts\python.exe -u engine_server.py
-   ```
+4. Açılan arayüzde **Ses Yönlendirme** bölümünden `Discord (SEND)` olarak `CABLE Input`, **Discord → Giriş Aygıtı** olarak `CABLE Output` seç.
 
-Detaylı Windows rehberi ve PowerShell komutları: [docs/GUIDE_WINDOWS.md](docs/GUIDE_WINDOWS.md)
+Detaylı Windows rehberi: [docs/GUIDE_WINDOWS.md](docs/GUIDE_WINDOWS.md)
 
 ---
 
-### Linux (PipeWire / PulseAudio)
+### Linux (Tam Stüdyo Arayüzü + PipeWire / PulseAudio)
 
 1. Sistem paketlerini kur (Ubuntu/Debian örneği):
    ```bash
@@ -113,18 +103,16 @@ Detaylı Windows rehberi ve PowerShell komutları: [docs/GUIDE_WINDOWS.md](docs/
    ```bash
    pactl load-module module-null-sink sink_name=soundpad_send sink_properties=device.description="Soundpad_SEND" rate=44100 channels=2
    ```
-3. Python motorunu kur ve başlat:
+3. Projeyi indir ve **`start_linux.sh`** ile tam stüdyo arayüzünü başlat:
    ```bash
    git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
    cd ~/soundpad
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
-   cp config.example.json config.json
-   ./.venv/bin/python3 -u engine_server.py
+   chmod +x start_linux.sh
+   ./start_linux.sh
    ```
 4. **Discord → Giriş Aygıtı** olarak **`Monitor of Soundpad_SEND`** seç.
 
-Detaylı Linux rehberi (Arch/Fedora dahil) ve `curl` kısayolları: [docs/GUIDE_LINUX.md](docs/GUIDE_LINUX.md)
+Detaylı Linux rehberi (Arch/Fedora dahil): [docs/GUIDE_LINUX.md](docs/GUIDE_LINUX.md)
 
 ---
 

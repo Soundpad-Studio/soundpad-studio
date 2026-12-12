@@ -165,6 +165,7 @@ struct StudioState: Codable {
     var music_paused: Bool
     var active_list_title: String
     var search_results: [TrackItem]
+    var queue: [TrackItem]
     var playlists: [PlaylistItem]
     var levels: AudioLevels
 
@@ -228,6 +229,7 @@ struct StudioState: Codable {
         music_paused = (try? c.decodeIfPresent(Bool.self, forKey: .music_paused)) ?? false
         active_list_title = (try? c.decodeIfPresent(String.self, forKey: .active_list_title)) ?? "Search / List"
         search_results = (try? c.decodeIfPresent([TrackItem].self, forKey: .search_results)) ?? []
+        queue = (try? c.decodeIfPresent([TrackItem].self, forKey: .queue)) ?? []
         playlists = (try? c.decodeIfPresent([PlaylistItem].self, forKey: .playlists)) ?? []
         levels = (try? c.decodeIfPresent(AudioLevels.self, forKey: .levels)) ?? AudioLevels()
     }
@@ -1070,6 +1072,24 @@ struct ContentView: View {
                         Text(store.trStatus(st.music_status))
                             .font(.caption)
                             .foregroundColor(.secondary)
+                        if !st.queue.isEmpty {
+                            HStack(spacing: 4) {
+                                Text(store.tr("Queue: \(st.queue.count)", "Sırada: \(st.queue.count)"))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.orange)
+                                Button(action: { store.post("queue_clear") }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundColor(.orange)
+                                }
+                                .buttonStyle(.plain)
+                                .help(store.tr("Clear queue", "Sırayı temizle"))
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.18))
+                            .cornerRadius(99)
+                        }
                     }
 
                     Text(st.current_track.isEmpty ? store.tr("No track playing", "Çalan parça yok") : st.current_track)
@@ -1395,6 +1415,45 @@ struct ContentView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button {
+                                        store.post("play_track", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": true,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": false,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
+                                    }
+
+                                    Divider()
+
+                                    Button {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
+                                    } label: {
+                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
+                                    }
+                                }
                             }
                         }
                     }
@@ -2062,9 +2121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments
         let captureIdx = args.firstIndex(of: "--capture-screenshots")
         let captureDir = (captureIdx != nil && args.count > captureIdx! + 1) ? args[captureIdx! + 1] : nil
+        let langIdx = args.firstIndex(of: "--lang")
+        let captureLang = (langIdx != nil && args.count > langIdx! + 1) ? args[langIdx! + 1] : "en"
         let prevLang = store.appLang
         if captureDir != nil {
-            store.appLang = "en"
+            store.appLang = captureLang
         }
 
         let winHeight: CGFloat = captureDir != nil ? 1320 : 840

@@ -1,7 +1,6 @@
 # Linux Setup Guide — byk1lla Soundpad Studio
 
-> **Platform Note:** The real-time audio engine (`engine_server.py` — mixer, Pedalboard DSP, Live Mic FX, Live Music FX, Soundpad, Spotify/YouTube streaming, and REST API on `127.0.0.1:18492`) runs natively on Linux with **PipeWire** or **PulseAudio**.
-> The desktop GUI (`SwiftApp/SoundpadStudio.swift`) is macOS SwiftUI-native; on Linux you run `engine_server.py` and control it via its local REST API (`http://127.0.0.1:18492`) or keybind scripts (`curl` + your window manager / DE hotkeys).
+> **Full Desktop UI Included:** Run **`./start_linux.sh`** (or `python3 launcher.py`). It sets up `.venv`, starts the real-time Python DSP audio engine (`engine_server.py`), and opens the full **byk1lla Soundpad Studio UI** (`http://127.0.0.1:18492`) in borderless app window mode (Chrome/Chromium/Brave `--app` mode) with PipeWire & PulseAudio support.
 
 ---
 

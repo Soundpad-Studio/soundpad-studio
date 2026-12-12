@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>byk1lla Soundpad Studio</title>
+<style>
+  :root {
+    --bg1: #0d121c;
+    --bg2: #141a29;
+    --card: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.09);
+    --text: #f3f6fc;
+    --muted: #93a0b8;
+    --green: #34d399;
+    --purple: #a855f7;
+    --cyan: #22d3ee;
+    --orange: #fb923c;
+    --blue: #3b82f6;
+    --red: #ef4444;
+    --indigo: #818cf8;
+    --pink: #f472b6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    color: var(--text);
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+  }
+  .card.green-border { border-color: rgba(52, 211, 153, 0.28); }
+  .card.purple-border { border-color: rgba(168, 85, 247, 0.30); }
+  .card.cyan-border { border-color: rgba(34, 211, 238, 0.26); }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .spacer { flex: 1; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, #22c55e, #34d399);
+    color: #08120c; display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 18px;
+  }
+  .title { font-size: 18px; font-weight: 700; }
+  .sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); display: inline-block; }
+  .dot.ok { background: var(--green); }
+  .section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); text-transform: uppercase; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    background: rgba(52, 211, 153, 0.18); color: var(--green);
+  }
+  .badge.cyan { background: rgba(34, 211, 238, 0.16); color: var(--cyan); border-radius: 6px; }
+  button {
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--text);
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px; padding: 7px 12px; cursor: pointer; transition: 0.14s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.14); }
+  button.primary-green { background: #16a34a; border-color: #22c55e; color: #fff; }
+  button.primary-green:hover { background: #15803d; }
+  button.primary-blue { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  button.primary-red { background: #dc2626; border-color: #ef4444; color: #fff; }
+  button.primary-orange { background: #ea580c; border-color: #fb923c; color: #fff; }
+  button.small { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+  button.preset { justify-content: center; width: 100%; padding: 8px 10px; border-radius: 10px; }
+  button.preset.active-purple { background: var(--purple); border-color: var(--purple); color: #fff; }
+  button.preset.active-cyan { background: var(--cyan); border-color: var(--cyan); color: #051318; }
+  .seg { display: inline-flex; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 2px; border: 1px solid var(--border); }
+  .seg button { border: none; background: transparent; padding: 4px 10px; font-size: 11px; border-radius: 6px; }
+  .seg button.active { background: var(--blue); color: #fff; }
+  input[type="text"], input[type="password"], select {
+    background: rgba(0, 0, 0, 0.34); color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+    padding: 7px 10px; font: inherit; font-size: 12px; outline: none;
+  }
+  input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--green); }
+  input[type="range"] { width: 100%; accent-color: var(--green); cursor: pointer; }
+  .range-purple { accent-color: var(--purple); }
+  .range-cyan { accent-color: var(--cyan); }
+  .range-orange { accent-color: var(--orange); }
+  .range-blue { accent-color: var(--blue); }
+  .range-indigo { accent-color: var(--indigo); }
+  .range-pink { accent-color: var(--pink); }
+  label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; user-select: none; }
+  .art { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; background: rgba(52,211,153,0.14); flex-shrink: 0; }
+  .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .grid-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 10px 0; }
+  .grid-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; max-height: 230px; overflow-y: auto; margin-top: 8px; }
+  .grid-sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin-top: 10px; }
+  .mini-card {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .track-card {
+    display: flex; align-items: center; gap: 10px; padding: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 11px; cursor: pointer; text-align: left;
+  }
+  .track-card:hover { background: rgba(255,255,255,0.10); }
+  .track-card.playing { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.6); }
+  .track-art { width: 40px; height: 40px; border-radius: 7px; object-fit: cover; background: rgba(255,255,255,0.08); flex-shrink: 0; }
+  .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meter-track { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 4px; }
+  .meter-fill { height: 100%; border-radius: 99px; transition: width 0.12s ease-out; }
+  .sound-card {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .sound-card.playing { border-color: rgba(52,211,153,0.75); background: rgba(52,211,153,0.12); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto;
+    background: #111827; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  }
+  pre.logs {
+    background: rgba(0,0,0,0.5); color: var(--green); border-radius: 8px;
+    padding: 10px; font-size: 11px; max-height: 130px; overflow: auto; white-space: pre-wrap;
+  }
+  .ctx-menu {
+    position: fixed; z-index: 200; min-width: 185px;
+    background: #131b2b; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px; padding: 5px; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    display: none; flex-direction: column; gap: 2px;
+  }
+  .ctx-menu.open { display: flex; }
+  .ctx-menu button {
+    border: none; background: transparent; width: 100%; justify-content: flex-start;
+    padding: 7px 10px; border-radius: 7px; font-size: 12px;
+  }
+  .ctx-menu button:hover { background: rgba(52,211,153,0.18); color: var(--green); }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- HEADER -->
+  <div class="card row between">
+    <div class="row">
+      <div class="logo">|||</div>
+      <div>
+        <div class="title">byk1lla Soundpad Studio</div>
+        <div class="sub"><span id="connDot" class="dot"></span><span id="statusText">Connecting to audio engine...</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="toggle"><input type="checkbox" id="topOverlap" /> <span data-i18n="overlap">Overlap</span></label>
+      <input type="file" id="fileUploadInput" multiple accept="audio/*,video/*" style="display:none" />
+      <button class="primary-blue" onclick="document.getElementById('fileUploadInput').click()">+ <span data-i18n="addAudio">Add Audio / MP4</span></button>
+      <div class="seg">
+        <button id="langEn" onclick="setLang('en')">EN</button>
+        <button id="langTr" onclick="setLang('tr')">TR</button>
+      </div>
+      <button onclick="openSettings()" title="Settings">⚙</button>
+      <button class="primary-red" onclick="api('stop_all')">■ <span id="muteLabel">Mute All (Esc)</span></button>
+    </div>
+  </div>
+
+  <!-- MUSIC PLAYER -->
+  <div class="card green-border" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="row between" style="align-items:flex-start;">
+      <div class="row" style="flex:1;min-width:260px;">
+        <img id="curArt" class="art" src="" alt="" />
+        <div style="flex:1;min-width:0;">
+          <div class="row" style="gap:8px;margin-bottom:4px;">
+            <span class="badge">BYK1LLA MUSIC CLIENT</span>
+            <span id="musicStatus" style="font-size:12px;color:var(--muted);">Ready</span>
+            <span id="queueBadge" class="badge" style="display:none;background:rgba(251,146,60,0.2);color:var(--orange);cursor:pointer;" onclick="api('queue_clear')" title="Click to clear queue"></span>
+          </div>
+          <div id="curTrack" class="ellipsis" style="font-size:16px;font-weight:700;">No track playing</div>
+          <div id="curArtist" class="ellipsis" style="font-size:12px;color:var(--muted);"></div>
+          <div id="seekRow" class="row" style="margin-top:6px;display:none;">
+            <span id="curPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+            <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
+            <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+        <div class="row">
+          <button onclick="api('next_track',{step:-1})">⏮</button>
+          <button id="pauseBtn" class="primary-green" onclick="api('toggle_pause')">⏸</button>
+          <button onclick="api('next_track',{step:1})">⏭</button>
+          <button class="primary-red" onclick="api('stop_music')">■</button>
+        </div>
+        <div class="row" style="gap:12px;">
+          <label class="toggle"><input type="checkbox" id="chkAutoQueue" /> <span data-i18n="autoQueue">Auto Queue</span></label>
+          <label class="toggle"><input type="checkbox" id="chkLiveFollow" /> <span data-i18n="liveFollow">Follow External Spotify</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;">
+      <input type="text" id="musicSearchInput" style="flex:1;border:none;background:transparent;" placeholder="Search song, album or artist (Enter)..." />
+      <button class="primary-green" onclick="doSearch()" data-i18n="search">Search</button>
+      <button onclick="api('spotify_liked')">♥ <span data-i18n="liked">Liked Songs</span></button>
+      <button onclick="api('spotify_playlists')">☰ <span data-i18n="playlists">My Playlists</span></button>
+    </div>
+
+    <div id="musicListWrap" style="display:none;">
+      <div class="row between">
+        <div class="row">
+          <button id="backPlaylistsBtn" class="small" style="display:none;" onclick="api('show_playlists')">◀ <span data-i18n="playlistsShort">Playlists</span></button>
+          <span id="listTitle" style="font-size:11px;font-weight:700;color:var(--green);"></span>
+          <button id="playAllBtn" class="small primary-green" style="display:none;" onclick="playFirstTrack()">▶ <span data-i18n="playAll">Play All</span></button>
+          <button id="shuffleBtn" class="small" onclick="toggleShuffle()">⇄ <span data-i18n="shuffle">Shuffle</span></button>
+        </div>
+        <input type="text" id="listFilterInput" style="width:180px;padding:4px 8px;" placeholder="Filter in list..." />
+      </div>
+      <div id="musicListGrid" class="grid-tracks"></div>
+    </div>
+  </div>
+
+  <!-- LIVE MUSIC FX -->
+  <div class="card purple-border">
+    <div class="row between">
+      <div class="section-title" data-i18n="musicFxTitle">LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)</div>
+      <button class="small" onclick="api('music_preset',{preset:'clean'})">↺ <span data-i18n="resetFx">Reset FX</span></button>
+    </div>
+    <div id="musicPresetsGrid" class="grid-presets"></div>
+    <div class="grid-5" id="musicFxSliders"></div>
+  </div>
+
+  <!-- MIXER & LEVELS -->
+  <div class="grid-5" id="mixerCards"></div>
+  <div class="card">
+    <div class="grid-4" style="grid-template-columns:repeat(3,1fr);">
+      <div>
+        <div class="row between"><span class="section-title" data-i18n="lvlMusic">Music Stream</span><span id="lvlMusicTxt" style="font-size:11px;color:var(--green);">0%</span></div>
+        <div class="meter-track"><div id="lvlMusicBar" class="meter-fill" style="width:0%;background:var(--green);"></div></div>
+      </div>
+      <div>
+        <div class="row between"><span class="section-title" data-i18n="lvlEar">Headphone Out (OUT)</span><span id="lvlEarTxt" style="font-size:11px;color:var(--cyan);">0%</span></div>
+        <div class="meter-track"><div id="lvlEarBar" class="meter-fill" style="width:0%;background:var(--cyan);"></div></div>
+      </div>
+      <div>
+        <div class="row between"><span class="section-title" data-i18n="lvlSend">Discord Line (SEND)</span><span id="lvlSendTxt" style="font-size:11px;color:var(--indigo);">0%</span></div>
+        <div class="meter-track"><div id="lvlSendBar" class="meter-fill" style="width:0%;background:var(--indigo);"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE MIC FX -->
+  <div class="card cyan-border">
+    <div class="row between">
+      <div class="row">
+        <span class="section-title" data-i18n="micFxTitle">LIVE MIC FX (AUDIO SENT TO DISCORD)</span>
+        <span id="dspBadge" class="badge cyan">Pedalboard Studio DSP</span>
+      </div>
+      <div class="row">
+        <button class="small" onclick="api('mic_preset',{preset:'clean'})">↺ <span data-i18n="reset">Reset</span></button>
+        <label class="toggle"><input type="checkbox" id="chkMicMonitor" /> <span data-i18n="monitor">Hear Yourself (Monitor)</span></label>
+      </div>
+    </div>
+    <div id="micPresetsGrid" class="grid-presets"></div>
+    <div class="grid-4" id="micFxSliders"></div>
+  </div>
+
+  <!-- AUDIO ROUTING -->
+  <div class="card">
+    <div class="row between" style="margin-bottom:10px;">
+      <span class="section-title" data-i18n="routingTitle">AUDIO ROUTING (44.1 kHz LOCKED)</span>
+      <label class="toggle"><input type="checkbox" id="chkSendEnabled" /> <span data-i18n="sendDiscord">Send to Discord / SEND line</span></label>
+    </div>
+    <div class="grid-4">
+      <div><div class="sub" style="margin-bottom:4px;" data-i18n="devOut">Headphones (OUT)</div><select id="selOut" style="width:100%;"></select></div>
+      <div><div class="sub" style="margin-bottom:4px;">Discord (SEND)</div><select id="selSend" style="width:100%;"></select></div>
+      <div><div class="sub" style="margin-bottom:4px;" data-i18n="devBh">Virtual Input (BH_IN)</div><select id="selBh" style="width:100%;"></select></div>
+      <div><div class="sub" style="margin-bottom:4px;" data-i18n="devMic">Microphone (MIC)</div><select id="selMic" style="width:100%;"></select></div>
+    </div>
+  </div>
+
+  <!-- SOUNDPAD -->
+  <div class="card">
+    <div class="row between">
+      <div class="row">
+        <span id="soundpadTitle" class="section-title">SOUNDPAD CLIPS (0)</span>
+        <div class="row" style="background:rgba(255,255,255,0.05);padding:4px 10px;border-radius:8px;">
+          <span style="font-size:11px;color:var(--orange);">Pitch: <b id="padPitchVal">1.00x</b></span>
+          <input type="range" id="padPitchSlider" class="range-orange" min="0.7" max="1.4" step="0.02" value="1.0" style="width:110px;" />
+          <button class="small" onclick="setSetting('pad_pitch',1.0)">1.0x</button>
+        </div>
+      </div>
+      <input type="text" id="soundSearchInput" style="width:220px;" placeholder="Search clips..." />
+    </div>
+    <div id="soundsGrid" class="grid-sounds"></div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="row between">
+      <div class="title" style="font-size:16px;" data-i18n="settingsTitle">Studio & Engine Settings</div>
+      <button class="primary-green small" onclick="closeSettings()" data-i18n="done">Done</button>
+    </div>
+
+    <div class="mini-card">
+      <div class="section-title" style="margin-bottom:8px;" data-i18n="engineControls">AUDIO ENGINE CONTROLS</div>
+      <div class="row">
+        <button class="primary-orange" onclick="api('restart_engine')">↻ <span data-i18n="restartEngine">Restart Engine</span></button>
+        <button onclick="api('rescan_devices')">〰 <span data-i18n="resetStreams">Reset Audio Streams</span></button>
+        <button onclick="api('clear_cache')">🗑 <span data-i18n="clearCache">Clear Sound Cache</span></button>
+      </div>
+    </div>
+
+    <div class="mini-card" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="section-title" data-i18n="prefsTitle">AUDIO & PLAYBACK PREFERENCES</div>
+      <label class="toggle"><input type="checkbox" id="setAutoQueue" /> <span data-i18n="autoQueue">Auto-Queue Next Track</span></label>
+      <label class="toggle"><input type="checkbox" id="setLiveFollow" /> <span data-i18n="liveFollow">Follow External Spotify App</span></label>
+      <label class="toggle"><input type="checkbox" id="setOverlap" /> <span data-i18n="overlap">Overlap Soundpad Clips</span></label>
+      <label class="toggle"><input type="checkbox" id="setLimiter" /> <span data-i18n="limiter">Master Output Limiter (Anti-Clip)</span></label>
+      <div class="row between">
+        <span style="font-size:12px;" data-i18n="stopHotkeyLabel">Global Stop / Mute Hotkey (Esc always works)</span>
+        <div class="row">
+          <button id="stopHkBtn" class="small" onclick="toggleCaptureStopKey()">⌨ Set Key</button>
+          <button id="stopHkClear" class="small" style="display:none;" onclick="setSetting('stop_hotkey','')">✕</button>
+        </div>
+      </div>
+      <div>
+        <div class="row between"><span style="font-size:12px;" data-i18n="noiseGate">Mic Noise Gate Threshold</span><span id="noiseGateVal" style="font-size:11px;color:var(--muted);">0%</span></div>
+        <input type="range" id="noiseGateSlider" min="0" max="0.25" step="0.005" value="0" />
+      </div>
+    </div>
+
+    <div class="mini-card" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="row between">
+        <span class="section-title" data-i18n="spotifyCreds">SPOTIFY API CREDENTIALS (LOCAL ONLY)</span>
+        <span id="spotifyStatusBadge" style="font-size:11px;font-weight:700;color:var(--orange);">Not configured</span>
+      </div>
+      <div class="row">
+        <input type="text" id="spClientId" style="flex:1;" placeholder="Spotify Client ID" />
+        <input type="password" id="spClientSecret" style="flex:1;" placeholder="Spotify Client Secret" />
+      </div>
+      <div class="row">
+        <input type="text" id="spRedirect" style="flex:1;" value="http://127.0.0.1:8888/callback" />
+        <button class="primary-green small" onclick="saveSpotifyKeys()">🔑 <span data-i18n="saveKeys">Save Keys</span></button>
+        <button id="spClearBtn" class="primary-red small" style="display:none;" onclick="api('spotify_config',{clear:true})" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+
+    <div class="mini-card">
+      <div class="row between" style="margin-bottom:6px;">
+        <span class="section-title" data-i18n="engineLogs">LIVE ENGINE LOGS (127.0.0.1:18492)</span>
+        <button class="small" onclick="fetchState()" data-i18n="refresh">Refresh</button>
+      </div>
+      <pre id="engineLogsPre" class="logs">Engine running cleanly.</pre>
+    </div>
+  </div>
+</div>
+
+<!-- TRACK RIGHT-CLICK CONTEXT MENU -->
+<div id="trackCtxMenu" class="ctx-menu">
+  <button onclick="ctxAction('play')">▶ <span id="ctxPlayLbl">Play Now</span></button>
+  <button onclick="ctxAction('next')">⤴ <span id="ctxNextLbl">Play Next</span></button>
+  <button onclick="ctxAction('queue')">＋ <span id="ctxQueueLbl">Add to Queue</span></button>
+  <button onclick="ctxAction('copy')">⎘ <span id="ctxCopyLbl">Copy Title & Artist</span></button>
+</div>
+
+<script>
+let state = null;
+let lang = localStorage.getItem('app_lang') || 'en';
+let isDragging = false;
+let isSeeking = false;
+let capturingHotkeyFor = null;
+let capturingStopHotkey = false;
+let editingClipName = null;
+
+const I18N = {
+  en: {
+    overlap: "Overlap", addAudio: "Add Audio / MP4", autoQueue: "Auto Queue", liveFollow: "Follow External Spotify",
+    search: "Search", liked: "Liked Songs", playlists: "My Playlists", playlistsShort: "Playlists", playAll: "Play All",
+    shuffle: "Shuffle", musicFxTitle: "LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)", resetFx: "Reset FX",
+    lvlMusic: "Music Stream", lvlEar: "Headphone Out (OUT)", lvlSend: "Discord Line (SEND)",
+    micFxTitle: "LIVE MIC FX (AUDIO SENT TO DISCORD)", reset: "Reset", monitor: "Hear Yourself (Monitor)",
+    routingTitle: "AUDIO ROUTING (44.1 kHz LOCKED)", sendDiscord: "Send to Discord / SEND line",
+    devOut: "Headphones (OUT)", devBh: "Virtual Input (BH_IN)", devMic: "Microphone (MIC)",
+    settingsTitle: "Studio & Engine Settings", done: "Done", engineControls: "AUDIO ENGINE CONTROLS",
+    restartEngine: "Restart Engine", resetStreams: "Reset Audio Streams", clearCache: "Clear Sound Cache",
+    prefsTitle: "AUDIO & PLAYBACK PREFERENCES", limiter: "Master Output Limiter (Anti-Clip)",
+    stopHotkeyLabel: "Global Stop / Mute Hotkey (Esc always works)", noiseGate: "Mic Noise Gate Threshold",
+    spotifyCreds: "SPOTIFY API CREDENTIALS (LOCAL ONLY)", saveKeys: "Save Keys", clear: "Clear",
+    engineLogs: "LIVE ENGINE LOGS (127.0.0.1:18492)", refresh: "Refresh",
+    noTrack: "No track playing", searchPlaceholder: "Search song, album or artist (Enter)...",
+    filterPlaceholder: "Filter in list...", searchClips: "Search clips...",
+    noClips: "No clips yet. Click 'Add Audio / MP4' at the top right.",
+    setKey: "Set Key", pressKey: "Press key...", clipName: "Clip name...", soundClip: "Sound Clip",
+    configured: "Configured", notConfigured: "Not configured", muteAll: "Mute All",
+    soundpadClips: "SOUNDPAD CLIPS"
+  },
+  tr: {
+    overlap: "Üst üste çal", addAudio: "Ses / MP4 Ekle", autoQueue: "Otomatik sıra", liveFollow: "Harici Spoti takip",
+    search: "Ara", liked: "Beğenilenler", playlists: "Playlistlerim", playlistsShort: "Playlistler", playAll: "Baştan Çal",
+    shuffle: "Karışık", musicFxTitle: "CANLI ŞARKI FX (PITCH • REVERB • BASS • 8D)", resetFx: "FX Sıfırla",
+    lvlMusic: "Müzik Akışı", lvlEar: "Kulaklık Çıkışı (OUT)", lvlSend: "Discord Hattı (SEND)",
+    micFxTitle: "CANLI MİKROFON FX (DISCORD'A GİDEN SES)", reset: "Sıfırla", monitor: "Kendini Duy (Monitör)",
+    routingTitle: "SES YÖNLENDİRME (44.1 kHz KİLİTLİ)", sendDiscord: "Discord / SEND hattına gönder",
+    devOut: "Kulaklık (OUT)", devBh: "Sanal Giriş (BH_IN)", devMic: "Mikrofon (MIC)",
+    settingsTitle: "Stüdyo ve Ses Motoru Ayarları", done: "Kapat", engineControls: "SES MOTORU YÖNETİMİ",
+    restartEngine: "Motoru Yeniden Başlat", resetStreams: "Ses Akışını Sıfırla", clearCache: "Ses Önbelleğini Temizle",
+    prefsTitle: "SES VE OYNATMA TERCİHLERİ", limiter: "Çıkış Limitleyici (Patlama Önleyici)",
+    stopHotkeyLabel: "Genel Durdurma Tuşu (Esc her zaman çalışır)", noiseGate: "Mikrofon Gürültü Kapısı",
+    spotifyCreds: "SPOTIFY API ANAHTARLARI (SADECE YEREL)", saveKeys: "Kaydet", clear: "Temizle",
+    engineLogs: "CANLI MOTOR KAYITLARI (127.0.0.1:18492)", refresh: "Yenile",
+    noTrack: "Çalan parça yok", searchPlaceholder: "Şarkı, albüm veya sanatçı ara (Enter)...",
+    filterPlaceholder: "Liste içinde ara...", searchClips: "Efekt ara...",
+    noClips: "Henüz efekt yok. Sağ üstteki 'Ses / MP4 Ekle' butonunu kullan.",
+    setKey: "Tuş Ata", pressKey: "Tuşa bas...", clipName: "Klip adı...", soundClip: "Ses Efekti",
+    configured: "Ayarlandı", notConfigured: "Ayarlanmadı", muteAll: "Sustur",
+    soundpadClips: "SOUNDPAD EFEKTLERİ"
+  }
+};
+const t = k => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+
+const MUSIC_PRESETS = [
+  {id:'clean', en:'Clean', tr:'Temiz'},
+  {id:'slowed_reverb', en:'Slowed + Reverb', tr:'Slowed + Reverb'},
+  {id:'nightcore', en:'Nightcore', tr:'Nightcore'},
+  {id:'bass_boost', en:'Bass Boost', tr:'Bass Boost'},
+  {id:'underwater', en:'Underwater', tr:'Su Altı'},
+  {id:'8d_audio', en:'8D Audio', tr:'8D Audio'},
+  {id:'lofi_radio', en:'Lo-Fi Radio', tr:'Lo-Fi Radyo'},
+  {id:'concert', en:'Concert Hall', tr:'Konser Salonu'},
+];
+
+const MIC_PRESETS = [
+  {id:'clean', en:'Clean', tr:'Temiz'},
+  {id:'studio_reverb', en:'Studio Reverb', tr:'Stüdyo Reverb'},
+  {id:'hamam', en:'Bath Echo', tr:'Hamam Yankısı'},
+  {id:'radio', en:'Police Radio', tr:'Polis Telsizi'},
+  {id:'megaphone', en:'Megaphone', tr:'Megafon'},
+  {id:'toaster', en:'Toaster', tr:'Tost Makinesi'},
+  {id:'robot', en:'Robot', tr:'Robot'},
+  {id:'alien', en:'Alien', tr:'Uzaylı'},
+  {id:'deep', en:'Deep Voice', tr:'Kalın Ses'},
+  {id:'demon', en:'Demon', tr:'Şeytan'},
+  {id:'chipmunk', en:'Chipmunk', tr:'Sincap'},
+  {id:'helium', en:'Helium', tr:'Helyum'},
+  {id:'cave', en:'Cave', tr:'Mağara'},
+  {id:'stadium', en:'Stadium', tr:'Stadyum'},
+];
+
+const MUSIC_SLIDERS = [
+  {key:'music_pitch_semi', en:'Music Pitch', tr:'Şarkı Tonu (Pitch)', min:-12, max:12, step:0.5, cls:'range-purple', fmt:v=>(v>=0?'+':'')+Number(v).toFixed(1)+' st'},
+  {key:'music_reverb', en:'Reverb / Space', tr:'Reverb / Yankı', min:0, max:1, step:0.02, cls:'range-cyan', fmt:v=>Math.round(v*100)+'%'},
+  {key:'music_bass', en:'Bass Boost', tr:'Bass Güçlendir', min:0, max:1, step:0.02, cls:'range-orange', fmt:v=>Math.round(v*100)+'%'},
+  {key:'music_lowpass', en:'Underwater (LPF)', tr:'Su Altı (Filtre)', min:0, max:1, step:0.02, cls:'range-blue', fmt:v=>Math.round(v*100)+'%'},
+  {key:'music_8d', en:'8D Surround', tr:'8D Çevresel', min:0, max:1, step:0.02, cls:'', fmt:v=>Math.round(v*100)+'%'},
+];
+
+const MIC_SLIDERS = [
+  {key:'mic_reverb', en:'Reverb / Echo', tr:'Reverb / Yankı', min:0, max:1, step:0.02, cls:'range-cyan', fmt:v=>Math.round(v*100)+'%'},
+  {key:'mic_pitch_semi', en:'Voice Pitch', tr:'Ses Tonu (Pitch)', min:-12, max:12, step:0.5, cls:'range-purple', fmt:v=>(v>=0?'+':'')+Number(v).toFixed(1)+' st'},
+  {key:'mic_drive', en:'Radio / Drive', tr:'Telsiz / Drive', min:0, max:1, step:0.02, cls:'range-orange', fmt:v=>Math.round(v*100)+'%'},
+  {key:'mic_echo', en:'Echo / Delay', tr:'Eko / Gecikme', min:0, max:1, step:0.02, cls:'', fmt:v=>Math.round(v*100)+'%'},
+  {key:'mic_chorus', en:'Chorus / Wide', tr:'Chorus / Geniş', min:0, max:1, step:0.02, cls:'range-indigo', fmt:v=>Math.round(v*100)+'%'},
+  {key:'mic_robot', en:'Robot (Ring Mod)', tr:'Robot Mod', min:0, max:1, step:0.02, cls:'range-cyan', fmt:v=>Math.round(v*100)+'%'},
+  {key:'mic_bitcrush', en:'Bitcrush / Lo-Fi', tr:'Bitcrush / Tost', min:0, max:1, step:0.02, cls:'range-pink', fmt:v=>Math.round(v*100)+'%'},
+];
+
+const MIXER_DEFS = [
+  {key:'music_gain', en:'Headphone Music', tr:'Kulaklık Müziği', subEn:'Local only', subTr:'Sadece sana', cls:''},
+  {key:'dc_music_gain', en:'Discord Music', tr:'Discord Müziği', subEn:'Sent to Discord', subTr:'Karşıya giden', cls:'range-indigo'},
+  {key:'mic_gain', en:'Microphone', tr:'Mikrofon', subEn:'Sent to Discord', subTr:'Karşıya giden', cls:'range-cyan'},
+  {key:'pad_gain', en:'Soundpad', tr:'Soundpad', subEn:'Sound clips', subTr:'Efekt sesleri', cls:'range-orange'},
+  {key:'bh_gain', en:'Virtual Input', tr:'Sanal Giriş', subEn:'BH_IN', subTr:'BH_IN', cls:'range-purple'},
+];
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+}
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('app_lang', l);
+  applyStaticI18n();
+  if (state) renderAll(state);
+}
+
+function applyStaticI18n() {
+  document.getElementById('langEn').classList.toggle('active', lang === 'en');
+  document.getElementById('langTr').classList.toggle('active', lang === 'tr');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.getElementById('musicSearchInput').placeholder = t('searchPlaceholder');
+  document.getElementById('listFilterInput').placeholder = t('filterPlaceholder');
+  document.getElementById('soundSearchInput').placeholder = t('searchClips');
+  buildSliderContainers();
+}
+
+function buildSliderContainers() {
+  document.getElementById('musicFxSliders').innerHTML = MUSIC_SLIDERS.map(s => `
+    <div>
+      <div class="row between"><span style="font-size:11px;color:var(--muted);">${s[lang]}</span><span id="val_${s.key}" style="font-size:11px;">0</span></div>
+      <input type="range" id="sl_${s.key}" class="${s.cls}" min="${s.min}" max="${s.max}" step="${s.step}" value="0" />
+    </div>
+  `).join('');
+  document.getElementById('micFxSliders').innerHTML = MIC_SLIDERS.map(s => `
+    <div>
+      <div class="row between"><span style="font-size:11px;color:var(--muted);">${s[lang]}</span><span id="val_${s.key}" style="font-size:11px;">0</span></div>
+      <input type="range" id="sl_${s.key}" class="${s.cls}" min="${s.min}" max="${s.max}" step="${s.step}" value="0" />
+    </div>
+  `).join('');
+  document.getElementById('mixerCards').innerHTML = MIXER_DEFS.map(m => `
+    <div class="mini-card">
+      <div class="row between" style="margin-bottom:6px;">
+        <div><div style="font-size:12px;font-weight:700;">${m[lang]}</div><div style="font-size:10px;color:var(--muted);">${lang==='tr'?m.subTr:m.subEn}</div></div>
+        <div id="val_${m.key}" style="font-size:13px;font-weight:700;">0%</div>
+      </div>
+      <input type="range" id="sl_${m.key}" class="${m.cls}" min="0" max="1.5" step="0.02" value="0.75" />
+    </div>
+  `).join('');
+
+  [...MUSIC_SLIDERS, ...MIC_SLIDERS].forEach(s => {
+    const el = document.getElementById('sl_' + s.key);
+    el.onpointerdown = () => isDragging = true;
+    el.onpointerup = () => isDragging = false;
+    el.oninput = () => {
+      document.getElementById('val_' + s.key).textContent = s.fmt(Number(el.value));
+      setSetting(s.key, Number(el.value));
+    };
+  });
+  MIXER_DEFS.forEach(m => {
+    const el = document.getElementById('sl_' + m.key);
+    el.onpointerdown = () => isDragging = true;
+    el.onpointerup = () => isDragging = false;
+    el.oninput = () => {
+      document.getElementById('val_' + m.key).textContent = Math.round(Number(el.value)*100) + '%';
+      setSetting(m.key, Number(el.value));
+    };
+  });
+}
+
+async function api(endpoint, payload = {}) {
+  try {
+    const res = await fetch('/' + endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      state = await res.json();
+      renderAll(state);
+    }
+  } catch (e) {}
+}
+
+function setSetting(k, v) { api('settings', {[k]: v}); }
+
+async function fetchState() {
+  try {
+    const res = await fetch('/state');
+    if (!res.ok) throw new Error('offline');
+    state = await res.json();
+    document.getElementById('connDot').classList.add('ok');
+    renderAll(state);
+  } catch (e) {
+    document.getElementById('connDot').classList.remove('ok');
+  }
+}
+
+function doSearch() {
+  const q = document.getElementById('musicSearchInput').value.trim();
+  if (q) api('search', {query: q});
+}
+
+function playFirstTrack() {
+  if (state && state.search_results && state.search_results.length) {
+    api('play_track', state.search_results[0]);
+  }
+}
+
+function toggleShuffle() {
+  if (state) setSetting('shuffle_mode', !state.shuffle_mode);
+}
+
+function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); capturingStopHotkey = false; }
+function toggleCaptureStopKey() { capturingHotkeyFor = null; capturingStopHotkey = !capturingStopHotkey; if (state) renderAll(state); }
+
+async function saveSpotifyKeys() {
+  const cid = document.getElementById('spClientId').value.trim();
+  const csec = document.getElementById('spClientSecret').value.trim();
+  const red = document.getElementById('spRedirect').value.trim();
+  await api('spotify_config', {client_id: cid, client_secret: csec, redirect_uri: red});
+  document.getElementById('spClientId').value = '';
+  document.getElementById('spClientSecret').value = '';
+}
+
+let lastDeviceSig = '';
+let lastListSig = '';
+let lastSoundsSig = '';
+
+function renderAll(st) {
+  document.getElementById('statusText').textContent = st.status || 'Active';
+  document.getElementById('topOverlap').checked = !!st.overlap;
+  document.getElementById('setOverlap').checked = !!st.overlap;
+  document.getElementById('chkAutoQueue').checked = !!st.autoplay_next;
+  document.getElementById('setAutoQueue').checked = !!st.autoplay_next;
+  document.getElementById('chkLiveFollow').checked = !!st.live_follow;
+  document.getElementById('setLiveFollow').checked = !!st.live_follow;
+  document.getElementById('setLimiter').checked = st.limiter_enabled !== false;
+  document.getElementById('chkMicMonitor').checked = !!st.mic_monitor;
+  document.getElementById('chkSendEnabled').checked = !!st.send_enabled;
+  document.getElementById('dspBadge').textContent = st.has_pedalboard ? 'Pedalboard Studio DSP' : 'Native DSP';
+
+  const stopHk = (st.stop_hotkey || '').toUpperCase();
+  const stopTxt = stopHk ? `Esc / ${stopHk}` : 'Esc';
+  document.getElementById('muteLabel').textContent = `${t('muteAll')} (${stopTxt})`;
+
+  // Stop hotkey settings button
+  const shkBtn = document.getElementById('stopHkBtn');
+  shkBtn.textContent = capturingStopHotkey ? `⌨ ${t('pressKey')}` : (stopHk ? `⌨ ${stopHk}` : `⌨ ${t('setKey')}`);
+  shkBtn.className = capturingStopHotkey ? 'small primary-orange' : 'small';
+  document.getElementById('stopHkClear').style.display = stopHk ? 'inline-flex' : 'none';
+
+  // Spotify status
+  const spBadge = document.getElementById('spotifyStatusBadge');
+  spBadge.textContent = st.spotify_configured ? `● ${t('configured')}` : `● ${t('notConfigured')}`;
+  spBadge.style.color = st.spotify_configured ? 'var(--green)' : 'var(--orange)';
+  document.getElementById('spClearBtn').style.display = st.spotify_configured ? 'inline-flex' : 'none';
+  document.getElementById('engineLogsPre').textContent = st.engine_logs || 'Engine running cleanly.';
+
+  // Music Player
+  document.getElementById('musicStatus').textContent = st.music_status || '';
+  const qLen = (st.queue || []).length;
+  const qBadge = document.getElementById('queueBadge');
+  if (qLen > 0) {
+    qBadge.style.display = 'inline-block';
+    qBadge.textContent = (lang === 'tr' ? `Sırada: ${qLen} ✕` : `Queue: ${qLen} ✕`);
+  } else {
+    qBadge.style.display = 'none';
+  }
+  document.getElementById('curTrack').textContent = st.current_track || t('noTrack');
+  document.getElementById('curArtist').textContent = st.current_artist || '';
+  document.getElementById('curArt').src = st.current_art || '';
+  document.getElementById('pauseBtn').textContent = st.music_paused ? '▶' : '⏸';
+  if (st.current_duration > 0) {
+    document.getElementById('seekRow').style.display = 'flex';
+    document.getElementById('curDur').textContent = fmtTime(st.current_duration);
+    if (!isSeeking) {
+      document.getElementById('curPos').textContent = fmtTime(st.current_pos);
+      const sl = document.getElementById('seekSlider');
+      sl.max = st.current_duration;
+      sl.value = st.current_pos;
+    }
+  } else {
+    document.getElementById('seekRow').style.display = 'none';
+  }
+
+  // Levels
+  const setLvl = (id, v) => {
+    const pct = Math.min(100, Math.round((v || 0) * 260));
+    document.getElementById(id + 'Txt').textContent = pct + '%';
+    document.getElementById(id + 'Bar').style.width = pct + '%';
+  };
+  if (st.levels) { setLvl('lvlMusic', st.levels.music); setLvl('lvlEar', st.levels.ear); setLvl('lvlSend', st.levels.send); }
+
+  // Sliders sync
+  if (!isDragging) {
+    [...MUSIC_SLIDERS, ...MIC_SLIDERS].forEach(s => {
+      const el = document.getElementById('sl_' + s.key);
+      if (el && st[s.key] !== undefined) {
+        el.value = st[s.key];
+        document.getElementById('val_' + s.key).textContent = s.fmt(st[s.key]);
+      }
+    });
+    MIXER_DEFS.forEach(m => {
+      const el = document.getElementById('sl_' + m.key);
+      if (el && st[m.key] !== undefined) {
+        el.value = st[m.key];
+        document.getElementById('val_' + m.key).textContent = Math.round(st[m.key]*100) + '%';
+      }
+    });
+    document.getElementById('padPitchSlider').value = st.pad_pitch || 1.0;
+    document.getElementById('padPitchVal').textContent = Number(st.pad_pitch || 1.0).toFixed(2) + 'x';
+    document.getElementById('noiseGateSlider').value = st.noise_gate || 0;
+    document.getElementById('noiseGateVal').textContent = Math.round((st.noise_gate || 0)*100) + '%';
+  }
+
+  // Presets
+  document.getElementById('musicPresetsGrid').innerHTML = MUSIC_PRESETS.map(p =>
+    `<button class="preset ${st.music_fx_preset===p.id?'active-purple':''}" onclick="api('music_preset',{preset:'${p.id}'})">${p[lang]}</button>`
+  ).join('');
+  document.getElementById('micPresetsGrid').innerHTML = MIC_PRESETS.map(p =>
+    `<button class="preset ${st.mic_fx_preset===p.id?'active-cyan':''}" onclick="api('mic_preset',{preset:'${p.id}'})">${p[lang]}</button>`
+  ).join('');
+
+  // Devices
+  const devSig = JSON.stringify(st.devices) + `|${st.out_device}|${st.send_device}|${st.bh_device}|${st.mic_device}`;
+  if (devSig !== lastDeviceSig && st.devices) {
+    lastDeviceSig = devSig;
+    const fill = (id, list, val) => {
+      const el = document.getElementById(id);
+      el.innerHTML = (list || []).map(d => `<option value="${d.index}">[${d.index}] ${d.name}</option>`).join('');
+      el.value = val;
+    };
+    fill('selOut', st.devices.outputs, st.out_device);
+    fill('selSend', st.devices.outputs, st.send_device);
+    fill('selBh', st.devices.inputs, st.bh_device);
+    fill('selMic', st.devices.inputs, st.mic_device);
+  }
+
+  // Music Lists (Playlists / Tracks)
+  const filterQ = (document.getElementById('listFilterInput').value || '').toLowerCase();
+  const listWrap = document.getElementById('musicListWrap');
+  const grid = document.getElementById('musicListGrid');
+  if (st.view_mode === 'playlists' && (st.playlists || []).length) {
+    listWrap.style.display = 'block';
+    document.getElementById('backPlaylistsBtn').style.display = 'none';
+    document.getElementById('playAllBtn').style.display = 'none';
+    document.getElementById('listTitle').textContent = `${t('playlists').toUpperCase()} (${st.playlists.length})`;
+    const sig = 'pl|' + st.playlists.length + '|' + filterQ;
+    if (sig !== lastListSig) {
+      lastListSig = sig;
+      grid.innerHTML = st.playlists.filter(p => !filterQ || p.name.toLowerCase().includes(filterQ)).map(p => `
+        <div class="track-card" onclick='api("spotify_playlist_tracks", ${JSON.stringify({id:p.id,name:p.name,art:p.art})})'>
+          <img class="track-art" src="${p.art || ''}" alt="" />
+          <div style="flex:1;min-width:0;">
+            <div class="ellipsis" style="font-size:12px;font-weight:700;">${esc(p.name)}</div>
+            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${p.count} tracks</div>
+          </div>
+          <span style="color:var(--green);">›</span>
+        </div>
+      `).join('');
+    }
+  } else if ((st.search_results || []).length) {
+    listWrap.style.display = 'block';
+    document.getElementById('backPlaylistsBtn').style.display = st.view_mode === 'playlist_detail' ? 'inline-flex' : 'none';
+    document.getElementById('playAllBtn').style.display = 'inline-flex';
+    document.getElementById('shuffleBtn').className = st.shuffle_mode ? 'small primary-orange' : 'small';
+    const filtered = st.search_results.filter(tr => !filterQ || tr.title.toLowerCase().includes(filterQ) || tr.artist.toLowerCase().includes(filterQ));
+    document.getElementById('listTitle').textContent = `${(st.active_list_title || '').toUpperCase()} (${filtered.length}/${st.search_results.length})`;
+    const sig = 'tr|' + st.active_list_title + '|' + st.current_track + '|' + filtered.length + '|' + filterQ;
+    if (sig !== lastListSig) {
+      lastListSig = sig;
+      grid.innerHTML = filtered.map((tr, i) => {
+        const isCur = st.current_track && tr.title === st.current_track;
+        return `<div class="track-card ${isCur?'playing':''}" onclick='api("play_track", ${JSON.stringify(tr)})' oncontextmenu='openTrackCtx(event, ${JSON.stringify(tr)})'>
+          <span style="font-size:11px;color:var(--muted);width:18px;text-align:right;">${i+1}</span>
+          <img class="track-art" src="${tr.art || ''}" alt="" />
+          <div style="flex:1;min-width:0;">
+            <div class="ellipsis" style="font-size:12px;font-weight:700;color:${isCur?'var(--green)':'var(--text)'};">${esc(tr.title)}</div>
+            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${esc(tr.artist)} • ${fmtTime(tr.duration)}</div>
+          </div>
+          <span style="color:var(--green);">${isCur?'|||':'▶'}</span>
+        </div>`;
+      }).join('');
+    }
+  } else {
+    listWrap.style.display = 'none';
+  }
+
+  // Soundpad Clips
+  const sq = (document.getElementById('soundSearchInput').value || '').toLowerCase();
+  const clips = (st.sounds || []).filter(fn => !sq || fn.toLowerCase().includes(sq) || ((st.labels||{})[fn]||'').toLowerCase().includes(sq));
+  document.getElementById('soundpadTitle').textContent = `${t('soundpadClips')} (${clips.length})`;
+  const sSig = JSON.stringify([clips, st.playing, st.loops, st.hotkeys, st.labels, capturingHotkeyFor, editingClipName, lang]);
+  if (sSig !== lastSoundsSig) {
+    lastSoundsSig = sSig;
+    const sg = document.getElementById('soundsGrid');
+    if (!clips.length) {
+      sg.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:14px 0;">${t('noClips')}</div>`;
+    } else {
+      sg.innerHTML = clips.map(fn => {
+        const isPl = (st.playing || []).includes(fn);
+        const isLoop = !!(st.loops || {})[fn];
+        const hk = ((st.hotkeys || {})[fn] || '').toUpperCase();
+        const label = ((st.labels || {})[fn] || '').trim() || fn.replace(/\.[^/.]+$/, '');
+        const dur = (st.durations || {})[fn] || 0;
+        const isEdit = editingClipName === fn;
+        const isCap = capturingHotkeyFor === fn;
+        const encFn = JSON.stringify(fn);
+        return `<div class="sound-card ${isPl?'playing':''}">
+          ${isEdit ? `
+            <div class="row">
+              <input type="text" id="renameInput" style="flex:1;" value="${esc(label)}" placeholder="${t('clipName')}" onkeydown="if(event.key==='Enter')saveRename(${encFn})" />
+              <button class="small primary-green" onclick='saveRename(${encFn})'>✓</button>
+              <button class="small" onclick="editingClipName=null;renderAll(state)">✕</button>
+            </div>
+          ` : `
+            <div class="row">
+              <button class="${isPl?'primary-green':'primary-blue'}" style="flex:1;justify-content:flex-start;min-width:0;" onclick='api("play",{filename:${encFn}})'>
+                <span>${isPl?'|||':'▶'}</span>
+                <div style="text-align:left;min-width:0;flex:1;">
+                  <div class="ellipsis">${esc(label)}</div>
+                  <div style="font-size:10px;opacity:0.8;">${dur>0?fmtTime(dur):t('soundClip')}</div>
+                </div>
+              </button>
+              <button class="small" onclick='startRename(${encFn})' title="Rename">✎</button>
+              <button class="small primary-red" onclick='api("stop_sound",{filename:${encFn}})'>■</button>
+            </div>
+          `}
+          <div class="row between">
+            <label class="toggle" style="font-size:11px;"><input type="checkbox" ${isLoop?'checked':''} onchange='api("loop",{filename:${encFn},enabled:this.checked})' /> Loop</label>
+            <div class="row" style="gap:4px;">
+              ${isCap ? `<button class="small primary-orange" onclick="capturingHotkeyFor=null;renderAll(state)">⌨ ${t('pressKey')}</button>`
+                      : `<button class="small" onclick='startCaptureKey(${encFn})'>⌨ ${hk || t('setKey')}</button>`}
+              ${hk && !isCap ? `<button class="small" onclick='api("hotkey",{filename:${encFn},hotkey:""})'>✕</button>` : ''}
+              <button class="small" style="color:var(--red);" onclick='api("delete",{filename:${encFn}})'>🗑</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function startRename(fn) { capturingHotkeyFor = null; editingClipName = fn; renderAll(state); setTimeout(()=>{const i=document.getElementById('renameInput');if(i){i.focus();i.select();}}, 20); }
+function saveRename(fn) { const i = document.getElementById('renameInput'); api('rename', {filename: fn, label: i ? i.value.trim() : ''}); editingClipName = null; }
+function startCaptureKey(fn) { editingClipName = null; capturingStopHotkey = false; capturingHotkeyFor = fn; renderAll(state); }
+
+// Event listeners
+document.getElementById('musicSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+document.getElementById('listFilterInput').addEventListener('input', () => { if (state) renderAll(state); });
+document.getElementById('soundSearchInput').addEventListener('input', () => { if (state) renderAll(state); });
+document.getElementById('topOverlap').onchange = e => setSetting('overlap', e.target.checked);
+document.getElementById('setOverlap').onchange = e => setSetting('overlap', e.target.checked);
+document.getElementById('chkAutoQueue').onchange = e => setSetting('autoplay_next', e.target.checked);
+document.getElementById('setAutoQueue').onchange = e => setSetting('autoplay_next', e.target.checked);
+document.getElementById('chkLiveFollow').onchange = e => setSetting('live_follow', e.target.checked);
+document.getElementById('setLiveFollow').onchange = e => setSetting('live_follow', e.target.checked);
+document.getElementById('setLimiter').onchange = e => setSetting('limiter_enabled', e.target.checked);
+document.getElementById('chkMicMonitor').onchange = e => setSetting('mic_monitor', e.target.checked);
+document.getElementById('chkSendEnabled').onchange = e => api('devices', {send_enabled: e.target.checked});
+document.getElementById('selOut').onchange = e => api('devices', {out_device: Number(e.target.value)});
+document.getElementById('selSend').onchange = e => api('devices', {send_device: Number(e.target.value)});
+document.getElementById('selBh').onchange = e => api('devices', {bh_device: Number(e.target.value)});
+document.getElementById('selMic').onchange = e => api('devices', {mic_device: Number(e.target.value)});
+document.getElementById('padPitchSlider').oninput = e => { document.getElementById('padPitchVal').textContent = Number(e.target.value).toFixed(2)+'x'; setSetting('pad_pitch', Number(e.target.value)); };
+document.getElementById('noiseGateSlider').oninput = e => { document.getElementById('noiseGateVal').textContent = Math.round(Number(e.target.value)*100)+'%'; setSetting('noise_gate', Number(e.target.value)); };
+document.getElementById('seekSlider').onpointerdown = () => isSeeking = true;
+document.getElementById('seekSlider').onchange = e => { isSeeking = false; api('seek_music', {seconds: Number(e.target.value)}); };
+
+document.getElementById('fileUploadInput').onchange = async e => {
+  for (const file of e.target.files) {
+    const buf = await file.arrayBuffer();
+    let bin = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 8192) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    }
+    await api('upload_sound', {filename: file.name, data_b64: btoa(bin)});
+  }
+  e.target.value = '';
+};
+
+window.addEventListener('keydown', e => {
+  if (capturingStopHotkey) {
+    e.preventDefault();
+    if (e.key === 'Escape') { capturingStopHotkey = false; renderAll(state); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { setSetting('stop_hotkey', ''); capturingStopHotkey = false; return; }
+    if (e.key.length === 1) { setSetting('stop_hotkey', e.key.toLowerCase()); capturingStopHotkey = false; }
+    return;
+  }
+  if (capturingHotkeyFor) {
+    e.preventDefault();
+    const fn = capturingHotkeyFor;
+    if (e.key === 'Escape') { capturingHotkeyFor = null; renderAll(state); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { api('hotkey', {filename: fn, hotkey: ''}); capturingHotkeyFor = null; return; }
+    if (e.key.length === 1) { api('hotkey', {filename: fn, hotkey: e.key.toLowerCase()}); capturingHotkeyFor = null; }
+    return;
+  }
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
+  if (e.key === 'Escape') { api('stop_all'); return; }
+  const k = e.key.toLowerCase();
+  if (state && state.stop_hotkey && k === state.stop_hotkey.toLowerCase()) { api('stop_all'); return; }
+  if (state && state.hotkeys) {
+    for (const [fn, hk] of Object.entries(state.hotkeys)) {
+      if (hk.toLowerCase() === k) { api('play', {filename: fn}); return; }
+    }
+  }
+});
+
+let ctxTrack = null;
+function openTrackCtx(e, tr) {
+  e.preventDefault();
+  ctxTrack = tr;
+  document.getElementById('ctxPlayLbl').textContent = lang === 'tr' ? 'Şimdi Çal' : 'Play Now';
+  document.getElementById('ctxNextLbl').textContent = lang === 'tr' ? 'Hemen Sonra Çal' : 'Play Next';
+  document.getElementById('ctxQueueLbl').textContent = lang === 'tr' ? 'Sıraya Ekle' : 'Add to Queue';
+  document.getElementById('ctxCopyLbl').textContent = lang === 'tr' ? 'Şarkı Adını Kopyala' : 'Copy Title & Artist';
+  const menu = document.getElementById('trackCtxMenu');
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 160) + 'px';
+  menu.classList.add('open');
+}
+function ctxAction(act) {
+  const menu = document.getElementById('trackCtxMenu');
+  menu.classList.remove('open');
+  if (!ctxTrack) return;
+  if (act === 'play') api('play_track', ctxTrack);
+  else if (act === 'next') api('queue_add', {...ctxTrack, front: true});
+  else if (act === 'queue') api('queue_add', {...ctxTrack, front: false});
+  else if (act === 'copy') navigator.clipboard?.writeText(`${ctxTrack.artist} - ${ctxTrack.title}`);
+}
+window.addEventListener('click', () => document.getElementById('trackCtxMenu').classList.remove('open'));
+
+applyStaticI18n();
+fetchState();
+setInterval(fetchState, 300);
+</script>
+</body>
+</html>
