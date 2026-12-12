@@ -1364,6 +1364,7 @@ struct ContentView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 8)], spacing: 8) {
                             ForEach(Array(filteredTracks.enumerated()), id: \.element.id) { idx, item in
                                 let isCurrent = (item.title == st.current_track && !st.current_track.isEmpty)
+                                HStack(spacing: 6) {
                                 Button(action: {
                                     store.post("play_track", payload: [
                                         "id": item.id,
@@ -1406,15 +1407,64 @@ struct ContentView: View {
                                             .font(.title3)
                                             .foregroundColor(.green)
                                     }
-                                    .padding(8)
-                                    .background(isCurrent ? Color.green.opacity(0.16) : Color.white.opacity(0.06))
-                                    .cornerRadius(12)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
-                                    )
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+
+                                Menu {
+                                    Button {
+                                        store.post("play_track", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": true,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": false,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
+                                    }
+
+                                    Divider()
+
+                                    Button {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
+                                    } label: {
+                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .font(.system(size: 16))
+                                        .foregroundColor(.secondary)
+                                }
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+                                }
+                                .padding(8)
+                                .background(isCurrent ? Color.green.opacity(0.16) : Color.white.opacity(0.06))
+                                .cornerRadius(12)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
+                                )
                                 .contextMenu {
                                     Button {
                                         store.post("play_track", payload: [

@@ -757,6 +757,7 @@ function renderAll(st) {
             <div class="ellipsis" style="font-size:11px;color:var(--muted);">${esc(tr.artist)} • ${fmtTime(tr.duration)}</div>
           </div>
           <span style="color:var(--green);">${isCur?'|||':'▶'}</span>
+          <button class="small" style="padding:3px 7px;background:transparent;border:none;color:var(--muted);font-size:15px;" onclick='event.stopPropagation();openTrackCtx(event, ${JSON.stringify(tr)})' title="Options">⋮</button>
         </div>`;
       }).join('');
     }
