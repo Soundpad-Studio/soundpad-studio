@@ -93,6 +93,7 @@ config = {
     "overlap": True,
     "loops": {},
     "hotkeys": {},
+    "labels": {},
     "mic_fx_preset": "clean",
     "mic_reverb": 0.0,
     "mic_pitch_semi": 0.0,
@@ -1343,8 +1344,15 @@ def build_state():
                 prog = min(1.0, max(0.0, float(s.get("pos", 0.0)) / float(buf_len)))
                 playing_progress[s["name"]] = round(prog, 3)
 
+    _sp_cid = (os.environ.get("SPOTIFY_CLIENT_ID") or config.get("spotify_client_id") or SPOTIFY_CLIENT_ID or "").strip()
+    _sp_sec = (os.environ.get("SPOTIFY_CLIENT_SECRET") or config.get("spotify_client_secret") or SPOTIFY_CLIENT_SECRET or "").strip()
+    _sp_red = (os.environ.get("SPOTIFY_REDIRECT_URI") or config.get("spotify_redirect_uri") or SPOTIFY_REDIRECT_URI or "http://127.0.0.1:8888/callback").strip()
+
     return {
         "devices": devs,
+        "spotify_configured": bool(_sp_cid and _sp_sec),
+        "spotify_client_id_hint": (_sp_cid[:6] + "...") if len(_sp_cid) >= 6 else "",
+        "spotify_redirect_uri": _sp_red,
         "mic_device": int(config.get("mic_device", 7)),
         "bh_device": int(config.get("bh_device", 6)),
         "out_device": int(config.get("out_device", 1)),
@@ -1367,6 +1375,7 @@ def build_state():
         "overlap": bool(config.get("overlap", True)),
         "loops": config.get("loops", {}),
         "hotkeys": config.get("hotkeys", {}),
+        "labels": config.get("labels", {}),
         "mic_fx_preset": str(config.get("mic_fx_preset", "clean")),
         "mic_reverb": float(config.get("mic_reverb", 0.0)),
         "mic_pitch_semi": float(config.get("mic_pitch_semi", 0.0)),
@@ -1425,7 +1434,7 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True})
 
     def do_POST(self):
-        global music_paused, view_mode
+        global music_paused, view_mode, _spotify_client
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
         try:
@@ -1469,6 +1478,26 @@ class APIHandler(BaseHTTPRequestHandler):
             view_mode = "playlists"
         elif path == "/spotify_playlist_tracks":
             load_playlist_tracks(body.get("id", ""), body.get("name", "Playlist"), body.get("art", ""))
+        elif path == "/spotify_config":
+            if body.get("clear"):
+                config["spotify_client_id"] = ""
+                config["spotify_client_secret"] = ""
+            else:
+                cid = (body.get("client_id") or "").strip()
+                csec = (body.get("client_secret") or "").strip()
+                redir = (body.get("redirect_uri") or "").strip()
+                if cid:
+                    config["spotify_client_id"] = cid
+                if csec:
+                    config["spotify_client_secret"] = csec
+                if redir:
+                    config["spotify_redirect_uri"] = redir
+            _spotify_client = None
+            save_config()
+            try:
+                os.chmod(CONFIG_PATH, 0o600)
+            except Exception:
+                pass
         elif path == "/play_track":
             title = body.get("title", "")
             artist = body.get("artist", "")
@@ -1532,6 +1561,15 @@ class APIHandler(BaseHTTPRequestHandler):
                 else:
                     config.setdefault("hotkeys", {}).pop(fn, None)
                 save_config()
+        elif path == "/rename":
+            fn = os.path.basename(body.get("filename", ""))
+            lbl = (body.get("label") or "").strip()
+            if fn:
+                if lbl:
+                    config.setdefault("labels", {})[fn] = lbl
+                else:
+                    config.setdefault("labels", {}).pop(fn, None)
+                save_config()
         elif path == "/delete":
             fn = os.path.basename(body.get("filename", ""))
             target = os.path.join(SOUNDS_DIR, fn)
@@ -1539,6 +1577,10 @@ class APIHandler(BaseHTTPRequestHandler):
                 with audio_lock:
                     active_sounds[:] = [s for s in active_sounds if s["name"] != fn]
                 audio_cache.pop(fn, None)
+                config.setdefault("labels", {}).pop(fn, None)
+                config.setdefault("hotkeys", {}).pop(fn, None)
+                config.setdefault("loops", {}).pop(fn, None)
+                save_config()
                 _durations_cache["sig"] = None
                 os.remove(target)
         elif path == "/clear_cache":

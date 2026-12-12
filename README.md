@@ -1,6 +1,10 @@
 # byk1lla Soundpad Studio
 
 <p align="center">
+  <strong>English</strong> | <a href="README.tr.md">Türkçe Rehber (README.tr.md)</a>
+</p>
+
+<p align="center">
   <strong>Real-time Soundpad, Live Mic Voice Changer (14 Presets), Live Music FX (Pitch / Slowed+Reverb / 8D / Bass Boost), and Spotify/YouTube Discord Audio Mixer</strong>
 </p>
 

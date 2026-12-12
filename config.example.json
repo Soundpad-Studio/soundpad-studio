@@ -16,6 +16,7 @@
   "overlap": true,
   "loops": {},
   "hotkeys": {},
+  "labels": {},
   "mic_fx_preset": "clean",
   "mic_reverb": 0.0,
   "mic_pitch_semi": 0.0,

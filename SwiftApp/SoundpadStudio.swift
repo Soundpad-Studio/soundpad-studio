@@ -125,11 +125,15 @@ struct StudioState: Codable {
     var noise_gate: Double?
     var limiter_enabled: Bool?
     var engine_logs: String?
+    var spotify_configured: Bool
+    var spotify_client_id_hint: String
+    var spotify_redirect_uri: String
     var view_mode: String
     var active_playlist: ActivePlaylistInfo?
     var overlap: Bool
     var loops: [String: Bool]
     var hotkeys: [String: String]
+    var labels: [String: String]
     var mic_fx_preset: String
     var mic_reverb: Double
     var mic_pitch_semi: Double
@@ -183,11 +187,15 @@ struct StudioState: Codable {
         noise_gate = try? c.decodeIfPresent(Double.self, forKey: .noise_gate)
         limiter_enabled = try? c.decodeIfPresent(Bool.self, forKey: .limiter_enabled)
         engine_logs = try? c.decodeIfPresent(String.self, forKey: .engine_logs)
+        spotify_configured = (try? c.decodeIfPresent(Bool.self, forKey: .spotify_configured)) ?? false
+        spotify_client_id_hint = (try? c.decodeIfPresent(String.self, forKey: .spotify_client_id_hint)) ?? ""
+        spotify_redirect_uri = (try? c.decodeIfPresent(String.self, forKey: .spotify_redirect_uri)) ?? "http://127.0.0.1:8888/callback"
         view_mode = (try? c.decodeIfPresent(String.self, forKey: .view_mode)) ?? "tracks"
         active_playlist = try? c.decodeIfPresent(ActivePlaylistInfo.self, forKey: .active_playlist)
         overlap = (try? c.decodeIfPresent(Bool.self, forKey: .overlap)) ?? true
         loops = (try? c.decodeIfPresent([String: Bool].self, forKey: .loops)) ?? [:]
         hotkeys = (try? c.decodeIfPresent([String: String].self, forKey: .hotkeys)) ?? [:]
+        labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
         mic_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .mic_fx_preset)) ?? "clean"
         mic_reverb = (try? c.decodeIfPresent(Double.self, forKey: .mic_reverb)) ?? 0.0
         mic_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .mic_pitch_semi)) ?? 0.0
@@ -312,6 +320,12 @@ final class StudioStore: ObservableObject {
     @Published var music8D: Double = 0.0
     @Published var seekDraft: Double = 0.0
     @Published var hotkeyDrafts: [String: String] = [:]
+    @Published var editingClipName: String? = nil
+    @Published var clipNameDraft: String = ""
+    @Published var capturingHotkeyFor: String? = nil
+    @Published var spotifyClientIdDraft: String = ""
+    @Published var spotifyClientSecretDraft: String = ""
+    @Published var spotifyRedirectDraft: String = "http://127.0.0.1:8888/callback"
 
     private let baseURL = URL(string: "http://127.0.0.1:18492")!
     private var timer: Timer?
@@ -634,6 +648,7 @@ struct GainCard: View {
 
 struct SoundCardView: View {
     let fname: String
+    let customLabel: String
     let duration: Double
     let progress: Double
     let isPlaying: Bool
@@ -645,48 +660,89 @@ struct SoundCardView: View {
         (fname as NSString).deletingPathExtension
     }
 
+    var displayName: String {
+        customLabel.isEmpty ? cleanName : customLabel
+    }
+
+    private func commitRename() {
+        store.post("rename", payload: ["filename": fname, "label": store.clipNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)])
+        store.editingClipName = nil
+    }
+
     var body: some View {
-        let draftBinding = Binding<String>(
-            get: { store.hotkeyDrafts[fname] ?? savedHotkey },
-            set: { store.hotkeyDrafts[fname] = $0 }
-        )
+        let isEditingName = (store.editingClipName == fname)
+        let isCapturingKey = (store.capturingHotkeyFor == fname)
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Button(action: {
-                    store.post("play", payload: ["filename": fname])
-                }) {
-                    HStack(spacing: 8) {
-                        ZStack {
-                            Circle()
-                                .fill(isPlaying ? Color.white.opacity(0.22) : Color.blue.opacity(0.25))
-                                .frame(width: 28, height: 28)
-                            Image(systemName: isPlaying ? "waveform" : "play.fill")
-                                .font(.system(size: 12, weight: .bold))
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(cleanName)
-                                .font(.system(size: 13, weight: .semibold))
-                                .lineLimit(1)
-                            Text(duration > 0 ? formatTime(duration) : store.tr("Sound Clip", "Ses Efekti"))
-                                .font(.system(size: 10, design: .monospaced))
-                                .opacity(0.8)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(isPlaying ? .green : .blue)
+            if isEditingName {
+                HStack(spacing: 6) {
+                    TextField(store.tr("Clip name...", "Klip adı..."), text: $store.clipNameDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                        .onSubmit { commitRename() }
 
-                Button(action: {
-                    store.post("stop_sound", payload: ["filename": fname])
-                }) {
-                    Image(systemName: "stop.fill")
-                        .frame(width: 18, height: 26)
+                    Button(action: { commitRename() }) {
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.bold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .controlSize(.small)
+
+                    Button(action: { store.editingClipName = nil }) {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .tint(.red)
+            } else {
+                HStack(spacing: 8) {
+                    Button(action: {
+                        store.post("play", payload: ["filename": fname])
+                    }) {
+                        HStack(spacing: 8) {
+                            ZStack {
+                                Circle()
+                                    .fill(isPlaying ? Color.white.opacity(0.22) : Color.blue.opacity(0.25))
+                                    .frame(width: 28, height: 28)
+                                Image(systemName: isPlaying ? "waveform" : "play.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(displayName)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1)
+                                Text(duration > 0 ? formatTime(duration) : store.tr("Sound Clip", "Ses Efekti"))
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .opacity(0.8)
+                            }
+                            Spacer()
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(isPlaying ? .green : .blue)
+
+                    Button(action: {
+                        store.clipNameDraft = displayName
+                        store.editingClipName = fname
+                    }) {
+                        Image(systemName: "pencil")
+                            .frame(width: 16, height: 26)
+                    }
+                    .buttonStyle(.bordered)
+                    .help(store.tr("Rename clip", "İsmi düzenle"))
+
+                    Button(action: {
+                        store.post("stop_sound", payload: ["filename": fname])
+                    }) {
+                        Image(systemName: "stop.fill")
+                            .frame(width: 18, height: 26)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.red)
+                }
             }
 
             GeometryReader { geo in
@@ -711,19 +767,46 @@ struct SoundCardView: View {
                 Spacer()
 
                 HStack(spacing: 4) {
-                    Image(systemName: "keyboard")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    TextField(store.tr("Key", "Tuş"), text: draftBinding)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 38)
-                        .font(.caption.monospaced())
-                    Button("OK") {
-                        let val = store.hotkeyDrafts[fname] ?? savedHotkey
-                        store.post("hotkey", payload: ["filename": fname, "hotkey": val])
+                    if isCapturingKey {
+                        Button(action: { store.capturingHotkeyFor = nil }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "keyboard.badge.ellipsis")
+                                Text(store.tr("Press key...", "Tuşa bas..."))
+                            }
+                            .font(.caption2.weight(.bold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.small)
+                    } else {
+                        Button(action: {
+                            store.editingClipName = nil
+                            store.capturingHotkeyFor = fname
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "keyboard")
+                                Text(savedHotkey.isEmpty
+                                     ? store.tr("Set Key", "Tuş Ata")
+                                     : savedHotkey.uppercased())
+                            }
+                            .font(.caption2.weight(.semibold).monospaced())
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(savedHotkey.isEmpty ? .secondary : .cyan)
+                        .controlSize(.small)
+
+                        if !savedHotkey.isEmpty {
+                            Button(action: {
+                                store.post("hotkey", payload: ["filename": fname, "hotkey": ""])
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.tr("Clear hotkey", "Tuşu kaldır"))
+                        }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
 
                 Button(action: {
@@ -828,6 +911,24 @@ struct ContentView: View {
         }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if let targetFile = store.capturingHotkeyFor {
+                    if event.keyCode == 53 {
+                        store.capturingHotkeyFor = nil
+                        return nil
+                    }
+                    if event.keyCode == 51 || event.keyCode == 117 {
+                        store.post("hotkey", payload: ["filename": targetFile, "hotkey": ""])
+                        store.capturingHotkeyFor = nil
+                        return nil
+                    }
+                    if let chars = event.charactersIgnoringModifiers?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                       !chars.isEmpty {
+                        store.post("hotkey", payload: ["filename": targetFile, "hotkey": String(chars.prefix(1))])
+                        store.capturingHotkeyFor = nil
+                        return nil
+                    }
+                    return nil
+                }
                 if let responder = NSApp.keyWindow?.firstResponder, responder is NSTextView {
                     return event
                 }
@@ -1623,7 +1724,11 @@ struct ContentView: View {
     }
 
     private func soundpadSection(_ st: StudioState) -> some View {
-        let filtered = st.sounds.filter { store.soundSearch.isEmpty || $0.localizedCaseInsensitiveContains(store.soundSearch) }
+        let filtered = st.sounds.filter { fn in
+            store.soundSearch.isEmpty
+            || fn.localizedCaseInsensitiveContains(store.soundSearch)
+            || (st.labels[fn] ?? "").localizedCaseInsensitiveContains(store.soundSearch)
+        }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Text(store.tr("SOUNDPAD CLIPS (\(filtered.count))", "SOUNDPAD EFEKTLERİ (\(filtered.count))"))
@@ -1675,6 +1780,7 @@ struct ContentView: View {
                     ForEach(filtered, id: \.self) { fname in
                         SoundCardView(
                             fname: fname,
+                            customLabel: st.labels[fname] ?? "",
                             duration: st.durations[fname] ?? 0.0,
                             progress: st.playing_progress[fname] ?? 0.0,
                             isPlaying: st.playing.contains(fname),
@@ -1785,6 +1891,70 @@ struct SettingsSheetView: View {
             .background(Color.white.opacity(0.05))
             .cornerRadius(12)
 
+            // Spotify API Credentials (stored locally in config.json with 0600 permissions)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(store.tr("SPOTIFY API CREDENTIALS (LOCAL ONLY)", "SPOTIFY API ANAHTARLARI (SADECE YEREL)"))
+                        .font(.caption.bold())
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(cur.spotify_configured ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                        Text(cur.spotify_configured
+                             ? store.tr("Configured", "Ayarlandı")
+                             : store.tr("Not configured", "Ayarlanmadı"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(cur.spotify_configured ? .green : .orange)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    TextField(store.tr("Spotify Client ID", "Spotify Client ID"), text: $store.spotifyClientIdDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption.monospaced())
+                    SecureField(store.tr("Spotify Client Secret", "Spotify Client Secret"), text: $store.spotifyClientSecretDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption.monospaced())
+                }
+
+                HStack(spacing: 8) {
+                    TextField("Redirect URI", text: $store.spotifyRedirectDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption.monospaced())
+
+                    Button(action: {
+                        store.post("spotify_config", payload: [
+                            "client_id": store.spotifyClientIdDraft,
+                            "client_secret": store.spotifyClientSecretDraft,
+                            "redirect_uri": store.spotifyRedirectDraft,
+                        ]) {
+                            store.spotifyClientIdDraft = ""
+                            store.spotifyClientSecretDraft = ""
+                        }
+                    }) {
+                        Label(store.tr("Save Keys", "Kaydet"), systemImage: "key.fill")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .controlSize(.small)
+
+                    if cur.spotify_configured {
+                        Button(store.tr("Clear", "Temizle")) {
+                            store.post("spotify_config", payload: ["clear": true])
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+
             // Engine Logs
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -1812,7 +1982,7 @@ struct SettingsSheetView: View {
             }
         }
         .padding(18)
-        .frame(width: 560)
+        .frame(width: 620)
     }
 }
 
@@ -1825,6 +1995,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments
         let captureIdx = args.firstIndex(of: "--capture-screenshots")
         let captureDir = (captureIdx != nil && args.count > captureIdx! + 1) ? args[captureIdx! + 1] : nil
+        let prevLang = store.appLang
+        if captureDir != nil {
+            store.appLang = "en"
+        }
 
         let winHeight: CGFloat = captureDir != nil ? 1320 : 840
         window = NSWindow(
@@ -1855,7 +2029,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         .preferredColorScheme(.dark)
                         .background(Color(red: 0.08, green: 0.10, blue: 0.15))
                     let host = NSHostingView(rootView: settingsView)
-                    host.frame = NSRect(x: 0, y: 0, width: 580, height: 540)
+                    host.frame = NSRect(x: 0, y: 0, width: 640, height: 690)
                     let tempWin = NSWindow(
                         contentRect: host.frame,
                         styleMask: [.borderless],
@@ -1867,6 +2041,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.saveViewPNG(host, to: "\(outDir)/settings-modal.png")
                     tempWin.close()
                 }
+                self.store.appLang = prevLang
                 NSApp.terminate(nil)
             }
         }
