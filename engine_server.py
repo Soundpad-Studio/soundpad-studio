@@ -1,0 +1,1582 @@
+import glob
+import json
+import math
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+import numpy as np
+import sounddevice as sd
+
+try:
+    import soundfile as sf
+except ImportError:
+    sf = None
+
+try:
+    import spotipy
+    from spotipy.oauth2 import SpotifyOAuth
+except ImportError:
+    spotipy = None
+    SpotifyOAuth = None
+
+try:
+    from pedalboard import (
+        Pedalboard,
+        Reverb as PBReverb,
+        PitchShift as PBPitchShift,
+        Distortion as PBDistortion,
+        HighpassFilter,
+        LowpassFilter,
+        Chorus as PBChorus,
+        Delay as PBDelay,
+        LowShelfFilter,
+    )
+    HAS_PEDALBOARD = True
+except Exception:
+    HAS_PEDALBOARD = False
+
+BASE_DIR = os.path.expanduser("~/soundpad")
+SOUNDS_DIR = os.path.join(BASE_DIR, "sounds")
+CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+SPOTIFY_CACHE_PATH = os.path.expanduser("~/.byk1lla_spotify_cache")
+
+SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
+SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
+SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
+SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
+
+SAMPLE_RATE = 44100
+FRAMES = 1024
+
+
+def resolve_bin(name, fallback):
+    for candidate in (
+        os.path.join(os.path.dirname(sys.executable), name),
+        os.path.join(BASE_DIR, ".venv", "bin", name),
+    ):
+        if os.path.exists(candidate):
+            return candidate
+    found = shutil.which(name)
+    if found:
+        return found
+    hb_candidate = os.path.join("/opt/homebrew/bin", name)
+    if os.path.exists(hb_candidate):
+        return hb_candidate
+    return fallback
+
+
+YT_DLP_BIN = resolve_bin("yt-dlp", "/opt/homebrew/bin/yt-dlp")
+FFMPEG_BIN = resolve_bin("ffmpeg", "/opt/homebrew/bin/ffmpeg")
+
+config = {
+    "mic_device": 7,
+    "bh_device": 6,
+    "out_device": 1,
+    "send_device": 5,
+    "send_enabled": True,
+    "mic_gain": 0.85,
+    "bh_gain": 0.85,
+    "pad_gain": 1.0,
+    "pad_pitch": 1.0,
+    "music_gain": 0.75,
+    "dc_music_gain": 0.75,
+    "live_follow": False,
+    "autoplay_next": True,
+    "shuffle_mode": False,
+    "overlap": True,
+    "loops": {},
+    "hotkeys": {},
+    "mic_fx_preset": "clean",
+    "mic_reverb": 0.0,
+    "mic_pitch_semi": 0.0,
+    "mic_drive": 0.0,
+    "mic_robot": 0.0,
+    "mic_bitcrush": 0.0,
+    "mic_echo": 0.0,
+    "mic_chorus": 0.0,
+    "mic_monitor": False,
+    "music_fx_preset": "clean",
+    "music_pitch_semi": 0.0,
+    "music_reverb": 0.0,
+    "music_bass": 0.0,
+    "music_lowpass": 0.0,
+    "music_8d": 0.0,
+    "noise_gate": 0.0,
+    "limiter_enabled": True,
+}
+
+if os.path.exists(CONFIG_PATH):
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            config.update(json.load(f))
+    except Exception:
+        pass
+
+
+def save_config():
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(config, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+class LiveMicDSP:
+    def __init__(self, sr=SAMPLE_RATE):
+        self.sr = sr
+        delays = [1323, 1987, 2741, 3697, 5113]
+        self.comb_bufs = [np.zeros((d, 2), dtype=np.float32) for d in delays]
+        self.comb_pos = [0 for _ in delays]
+        self.ring_phase = 0.0
+        self.bp_low_state = np.zeros(2, dtype=np.float32)
+        self.bp_high_state = np.zeros(2, dtype=np.float32)
+        # Gerçek zamanlı sıfır gecikmeli çift okuyuculu pitch shift tamponu
+        self.ps_len = 4096
+        self.ps_buf = np.zeros((self.ps_len, 2), dtype=np.float32)
+        self.ps_write = 0
+        self.ps_phase = 0.0
+        self._pb_sig = None
+        self._pb_board = None
+
+    def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
+        n = x.shape[0]
+        L = self.ps_len
+        w_idx = (self.ps_write + np.arange(n, dtype=np.int32)) % L
+        self.ps_buf[w_idx] = x
+        self.ps_write = (self.ps_write + n) % L
+
+        ratio = 2.0 ** (semitones / 12.0)
+        # Okuma hızı farkı: ratio > 1 ise tampona yaklaşır, < 1 ise uzaklaşır
+        step = (1.0 - ratio) / float(L // 2)
+        phases = (self.ps_phase + np.arange(n, dtype=np.float32) * step) % 1.0
+        self.ps_phase = float((self.ps_phase + n * step) % 1.0)
+
+        p1 = phases
+        p2 = (phases + 0.5) % 1.0
+        # Üçgen pencere (Hann/Triangle crossfade) ile tıkırtısız geçiş
+        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
+        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+
+        half_L = float(L // 2)
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+
+        i1_0 = np.floor(r1).astype(np.int32)
+        f1 = (r1 - i1_0)[:, None]
+        s1 = self.ps_buf[i1_0] * (1.0 - f1) + self.ps_buf[(i1_0 + 1) % L] * f1
+
+        i2_0 = np.floor(r2).astype(np.int32)
+        f2 = (r2 - i2_0)[:, None]
+        s2 = self.ps_buf[i2_0] * (1.0 - f2) + self.ps_buf[(i2_0 + 1) % L] * f2
+
+        return (s1 * g1[:, None] + s2 * g2[:, None]).astype(np.float32)
+
+    def _get_pb_board(self, reverb_amt, drive_amt, radio_mode, echo_amt=0.0, chorus_amt=0.0):
+        if not HAS_PEDALBOARD:
+            return None
+        sig = (round(reverb_amt, 2), round(drive_amt, 2), radio_mode, round(echo_amt, 2), round(chorus_amt, 2))
+        if sig == self._pb_sig and self._pb_board is not None:
+            return self._pb_board
+        chain = []
+        if radio_mode:
+            chain.append(HighpassFilter(cutoff_frequency_hz=380.0))
+            chain.append(LowpassFilter(cutoff_frequency_hz=3100.0))
+        if chorus_amt > 0.02:
+            chain.append(PBChorus(rate_hz=1.4 + chorus_amt * 1.8, depth=min(0.9, 0.25 + chorus_amt * 0.65), mix=min(0.75, chorus_amt * 0.75)))
+        if drive_amt > 0.02:
+            chain.append(PBDistortion(drive_db=float(drive_amt * 24.0)))
+        if echo_amt > 0.02:
+            chain.append(PBDelay(delay_seconds=0.22 + echo_amt * 0.16, feedback=min(0.75, 0.25 + echo_amt * 0.45), mix=min(0.65, echo_amt * 0.6)))
+        if reverb_amt > 0.02:
+            room = min(0.96, 0.35 + reverb_amt * 0.6)
+            chain.append(PBReverb(room_size=room, damping=0.45, wet_level=min(0.85, reverb_amt * 0.75), dry_level=1.0))
+        self._pb_board = Pedalboard(chain) if chain else None
+        self._pb_sig = sig
+        return self._pb_board
+
+    def process(self, block: np.ndarray) -> np.ndarray:
+        preset = str(config.get("mic_fx_preset", "clean"))
+        reverb_amt = float(config.get("mic_reverb", 0.0))
+        pitch_semi = float(config.get("mic_pitch_semi", 0.0))
+        drive_amt = float(config.get("mic_drive", 0.0))
+        robot_amt = float(config.get("mic_robot", 0.0))
+        crush_amt = float(config.get("mic_bitcrush", 0.0))
+        echo_amt = float(config.get("mic_echo", 0.0))
+        chorus_amt = float(config.get("mic_chorus", 0.0))
+        radio_mode = preset in ("radio", "megaphone")
+
+        if (
+            preset == "clean"
+            and reverb_amt <= 0.01
+            and abs(pitch_semi) < 0.2
+            and drive_amt <= 0.01
+            and robot_amt <= 0.01
+            and crush_amt <= 0.01
+            and echo_amt <= 0.01
+            and chorus_amt <= 0.01
+        ):
+            return np.clip(block, -1.0, 1.0).astype(np.float32)
+
+        x = block.astype(np.float32, copy=True)
+        n = x.shape[0]
+
+        # Önce canlı dual-tap pitch shift uygula
+        if abs(pitch_semi) >= 0.2:
+            x = self._pitch_shift_realtime(x, pitch_semi)
+
+        board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt)
+        if board is not None:
+            try:
+                x = board(x, self.sr, reset=False)
+            except Exception:
+                pass
+        else:
+            if radio_mode:
+                alpha_hp = 0.94
+                out_bp = np.empty_like(x)
+                lp_s = self.bp_low_state.copy()
+                hp_s = self.bp_high_state.copy()
+                for i in range(n):
+                    hp_s = alpha_hp * (hp_s + x[i] - lp_s)
+                    lp_s = x[i]
+                    out_bp[i] = hp_s
+                self.bp_low_state = lp_s
+                self.bp_high_state = hp_s
+                x = np.tanh(out_bp * (2.5 + drive_amt * 6.0)) * 0.75
+            elif drive_amt > 0.01:
+                gain_d = 1.0 + drive_amt * 9.0
+                x = np.tanh(x * gain_d) / math.tanh(min(5.0, gain_d))
+
+            if reverb_amt > 0.01:
+                wet = np.zeros_like(x)
+                fb = min(0.84, 0.35 + reverb_amt * 0.48)
+                for b_idx, buf in enumerate(self.comb_bufs):
+                    d_len = buf.shape[0]
+                    p = self.comb_pos[b_idx]
+                    for i in range(n):
+                        delayed = buf[p]
+                        buf[p] = x[i] + delayed * fb
+                        wet[i] += delayed
+                        p = (p + 1) % d_len
+                    self.comb_pos[b_idx] = p
+                x = x + (wet / len(self.comb_bufs)) * (reverb_amt * 1.15)
+
+        if robot_amt > 0.01:
+            t = (np.arange(n, dtype=np.float32) + self.ring_phase) / float(self.sr)
+            self.ring_phase = (self.ring_phase + n) % self.sr
+            carrier = np.sin(2.0 * np.pi * 52.0 * t)[:, None]
+            x = x * (1.0 - robot_amt * 0.7) + (x * carrier) * (robot_amt * 1.2)
+
+        if crush_amt > 0.01:
+            step_hold = max(1, int(1 + crush_amt * 14))
+            levels_q = max(4.0, 64.0 * (1.0 - crush_amt * 0.88))
+            crushed = x[::step_hold]
+            crushed = np.repeat(crushed, step_hold, axis=0)[:n]
+            x = np.round(crushed * levels_q) / levels_q
+
+        return np.clip(x, -1.0, 1.0).astype(np.float32)
+
+
+mic_dsp = LiveMicDSP(SAMPLE_RATE)
+
+
+class LiveMusicDSP:
+    def __init__(self, sr=SAMPLE_RATE):
+        self.sr = sr
+        self.ps_len = 8192
+        self.ps_buf = np.zeros((self.ps_len, 2), dtype=np.float32)
+        self.ps_write = 0
+        self.ps_phase = 0.0
+        self.pan_phase = 0.0
+        self._pb_sig = None
+        self._pb_board = None
+
+    def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
+        n = x.shape[0]
+        L = self.ps_len
+        w_idx = (self.ps_write + np.arange(n, dtype=np.int32)) % L
+        self.ps_buf[w_idx] = x
+        self.ps_write = (self.ps_write + n) % L
+
+        ratio = 2.0 ** (semitones / 12.0)
+        step = (1.0 - ratio) / float(L // 2)
+        phases = (self.ps_phase + np.arange(n, dtype=np.float32) * step) % 1.0
+        self.ps_phase = float((self.ps_phase + n * step) % 1.0)
+
+        p1 = phases
+        p2 = (phases + 0.5) % 1.0
+        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
+        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+
+        half_L = float(L // 2)
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+
+        i1_0 = np.floor(r1).astype(np.int32)
+        f1 = (r1 - i1_0)[:, None]
+        s1 = self.ps_buf[i1_0] * (1.0 - f1) + self.ps_buf[(i1_0 + 1) % L] * f1
+
+        i2_0 = np.floor(r2).astype(np.int32)
+        f2 = (r2 - i2_0)[:, None]
+        s2 = self.ps_buf[i2_0] * (1.0 - f2) + self.ps_buf[(i2_0 + 1) % L] * f2
+
+        return (s1 * g1[:, None] + s2 * g2[:, None]).astype(np.float32)
+
+    def _get_pb_board(self, reverb_amt, bass_amt, lowpass_amt, lofi_mode):
+        if not HAS_PEDALBOARD:
+            return None
+        sig = (round(reverb_amt, 2), round(bass_amt, 2), round(lowpass_amt, 2), lofi_mode)
+        if sig == self._pb_sig and self._pb_board is not None:
+            return self._pb_board
+        chain = []
+        if lofi_mode:
+            chain.append(HighpassFilter(cutoff_frequency_hz=320.0))
+        if bass_amt > 0.02:
+            chain.append(LowShelfFilter(cutoff_frequency_hz=125.0, gain_db=float(bass_amt * 14.0), q=0.8))
+        if lowpass_amt > 0.02:
+            # 18000 Hz -> 420 Hz logaritmik su altı filtresi
+            cutoff = 18000.0 * ((420.0 / 18000.0) ** lowpass_amt)
+            chain.append(LowpassFilter(cutoff_frequency_hz=float(cutoff)))
+        if reverb_amt > 0.02:
+            room = min(0.95, 0.35 + reverb_amt * 0.58)
+            chain.append(PBReverb(room_size=room, damping=0.4, wet_level=min(0.8, reverb_amt * 0.65), dry_level=1.0))
+        self._pb_board = Pedalboard(chain) if chain else None
+        self._pb_sig = sig
+        return self._pb_board
+
+    def process(self, block: np.ndarray) -> np.ndarray:
+        preset = str(config.get("music_fx_preset", "clean"))
+        pitch_semi = float(config.get("music_pitch_semi", 0.0))
+        reverb_amt = float(config.get("music_reverb", 0.0))
+        bass_amt = float(config.get("music_bass", 0.0))
+        lowpass_amt = float(config.get("music_lowpass", 0.0))
+        pan8d_amt = float(config.get("music_8d", 0.0))
+        lofi_mode = (preset == "lofi_radio")
+
+        if (
+            preset == "clean"
+            and abs(pitch_semi) < 0.15
+            and reverb_amt <= 0.01
+            and bass_amt <= 0.01
+            and lowpass_amt <= 0.01
+            and pan8d_amt <= 0.01
+        ):
+            return block
+
+        x = block.astype(np.float32, copy=True)
+        n = x.shape[0]
+
+        if abs(pitch_semi) >= 0.15:
+            x = self._pitch_shift_realtime(x, pitch_semi)
+
+        board = self._get_pb_board(reverb_amt, bass_amt, lowpass_amt, lofi_mode)
+        if board is not None:
+            try:
+                x = board(x, self.sr, reset=False)
+            except Exception:
+                pass
+
+        if pan8d_amt > 0.01:
+            t = (np.arange(n, dtype=np.float32) + self.pan_phase) / float(self.sr)
+            self.pan_phase = (self.pan_phase + n) % (self.sr * 100)
+            lfo = np.sin(2.0 * np.pi * 0.18 * t)  # -1..+1 yavaş 8D dönüş
+            left_gain = 1.0 - pan8d_amt * 0.45 * (1.0 + lfo)
+            right_gain = 1.0 - pan8d_amt * 0.45 * (1.0 - lfo)
+            x[:, 0] *= left_gain
+            x[:, 1] *= right_gain
+
+        return x
+
+
+music_dsp = LiveMusicDSP(SAMPLE_RATE)
+
+active_sounds = []
+audio_cache = {}
+audio_lock = threading.Lock()
+stream_reset_event = threading.Event()
+stop_event = threading.Event()
+_sound_seq = 0
+last_mixer_status = "Hazır"
+levels = {"ear": 0.0, "send": 0.0, "music": 0.0}
+
+music_pcm_queue = queue.Queue(maxsize=90)
+music_stop_event = threading.Event()
+music_proc_lock = threading.Lock()
+current_music_proc = None
+current_music_track_id = ""
+current_music_query = ""
+current_music_title = ""
+current_music_artist = ""
+current_music_art = ""
+current_music_duration = 0.0
+current_music_pos = 0.0
+music_paused = False
+music_status_text = "Hazır"
+track_list = []
+playlists = []
+active_list_title = "Arama / Liste"
+view_mode = "tracks"
+active_playlist_info = {}
+_spotify_client = None
+
+
+def apply_mic_preset(preset_name: str):
+    p = (preset_name or "clean").lower()
+    config["mic_fx_preset"] = p
+    base = {"mic_reverb": 0.0, "mic_pitch_semi": 0.0, "mic_drive": 0.0, "mic_robot": 0.0, "mic_bitcrush": 0.0, "mic_echo": 0.0, "mic_chorus": 0.0}
+    if p == "clean":
+        pass
+    elif p == "studio_reverb":
+        base.update({"mic_reverb": 0.38, "mic_drive": 0.05})
+    elif p == "hamam":
+        base.update({"mic_reverb": 0.88, "mic_pitch_semi": -0.5, "mic_echo": 0.25})
+    elif p == "radio":
+        base.update({"mic_reverb": 0.08, "mic_drive": 0.55, "mic_bitcrush": 0.12})
+    elif p == "toaster":
+        base.update({"mic_drive": 0.65, "mic_bitcrush": 0.82})
+    elif p == "robot":
+        base.update({"mic_reverb": 0.22, "mic_pitch_semi": -2.0, "mic_drive": 0.25, "mic_robot": 0.88, "mic_bitcrush": 0.15})
+    elif p == "deep":
+        base.update({"mic_reverb": 0.20, "mic_pitch_semi": -4.5, "mic_drive": 0.15})
+    elif p == "chipmunk":
+        base.update({"mic_reverb": 0.10, "mic_pitch_semi": 5.5})
+    elif p == "demon":
+        base.update({"mic_reverb": 0.55, "mic_pitch_semi": -6.5, "mic_drive": 0.45, "mic_chorus": 0.65})
+    elif p == "helium":
+        base.update({"mic_reverb": 0.10, "mic_pitch_semi": 8.0})
+    elif p == "cave":
+        base.update({"mic_reverb": 0.92, "mic_echo": 0.75})
+    elif p == "megaphone":
+        base.update({"mic_drive": 0.72, "mic_echo": 0.25, "mic_reverb": 0.15})
+    elif p == "alien":
+        base.update({"mic_reverb": 0.30, "mic_pitch_semi": 3.5, "mic_robot": 0.75, "mic_chorus": 0.70})
+    elif p == "stadium":
+        base.update({"mic_reverb": 0.65, "mic_echo": 0.85})
+    config.update(base)
+    save_config()
+
+
+def apply_music_preset(preset_name: str):
+    p = (preset_name or "clean").lower()
+    config["music_fx_preset"] = p
+    base = {"music_pitch_semi": 0.0, "music_reverb": 0.0, "music_bass": 0.0, "music_lowpass": 0.0, "music_8d": 0.0}
+    if p == "clean":
+        pass
+    elif p == "slowed_reverb":
+        base.update({"music_pitch_semi": -2.5, "music_reverb": 0.62, "music_bass": 0.25})
+    elif p == "nightcore":
+        base.update({"music_pitch_semi": 3.5, "music_reverb": 0.12})
+    elif p == "bass_boost":
+        base.update({"music_bass": 0.85})
+    elif p == "underwater":
+        base.update({"music_lowpass": 0.82, "music_reverb": 0.45})
+    elif p == "8d_audio":
+        base.update({"music_8d": 0.90, "music_reverb": 0.32})
+    elif p == "lofi_radio":
+        base.update({"music_pitch_semi": -1.0, "music_reverb": 0.22, "music_lowpass": 0.48})
+    elif p == "concert":
+        base.update({"music_reverb": 0.78, "music_bass": 0.30})
+    config.update(base)
+    save_config()
+
+
+def get_spotify_client():
+    global _spotify_client, music_status_text
+    if spotipy is None or SpotifyOAuth is None:
+        return None
+    if _spotify_client is not None:
+        return _spotify_client
+    client_id = (os.environ.get("SPOTIFY_CLIENT_ID") or config.get("spotify_client_id") or SPOTIFY_CLIENT_ID or "").strip()
+    client_secret = (os.environ.get("SPOTIFY_CLIENT_SECRET") or config.get("spotify_client_secret") or SPOTIFY_CLIENT_SECRET or "").strip()
+    redirect_uri = (os.environ.get("SPOTIFY_REDIRECT_URI") or config.get("spotify_redirect_uri") or SPOTIFY_REDIRECT_URI or "http://127.0.0.1:8888/callback").strip()
+    if not client_id or not client_secret:
+        music_status_text = "Spotify credentials not set (config.json / env)"
+        return None
+    try:
+        auth_manager = SpotifyOAuth(
+            client_id=client_id,
+            client_secret=client_secret,
+            redirect_uri=redirect_uri,
+            scope=SPOTIFY_SCOPE,
+            cache_path=SPOTIFY_CACHE_PATH,
+            open_browser=True,
+        )
+        _spotify_client = spotipy.Spotify(auth_manager=auth_manager)
+        return _spotify_client
+    except Exception as e:
+        music_status_text = f"Spotify bağlantı hatası: {e}"
+        return None
+
+
+def stop_music_stream(clear_track_id=False):
+    global current_music_proc, current_music_title, current_music_artist, current_music_art
+    global current_music_track_id, current_music_duration, current_music_pos, music_paused
+    music_stop_event.set()
+    with music_proc_lock:
+        proc = current_music_proc
+        current_music_proc = None
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=0.8)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+    while not music_pcm_queue.empty():
+        try:
+            music_pcm_queue.get_nowait()
+        except queue.Empty:
+            break
+    music_paused = False
+    if clear_track_id:
+        current_music_track_id = ""
+        current_music_title = ""
+        current_music_artist = ""
+        current_music_art = ""
+        current_music_duration = 0.0
+        current_music_pos = 0.0
+
+
+def play_next_in_list(step=1):
+    if not track_list:
+        return False
+    if config.get("shuffle_mode", False) and len(track_list) > 1:
+        import random
+        c=[i for i,t in enumerate(track_list) if t.get("title") != current_music_title]
+        ni=random.choice(c) if c else 0
+    else:
+        ci=next((i for i,t in enumerate(track_list) if t.get("id")==current_music_track_id or t.get("title")==current_music_title), -1)
+        ni=(ci+step)%len(track_list)
+    nxt=track_list[ni]
+    q=f"{nxt.get('artist','')} - {nxt.get('title','')} audio".strip(" -")
+    return start_music_stream(q, track_key=nxt.get("id") or q, initial_pos_sec=0.0, title=nxt.get("title",""), artist=nxt.get("artist",""), art=nxt.get("art",""), duration=float(nxt.get("duration") or 0.0), direct_url=nxt.get("url",""))
+
+def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
+    global current_music_proc, current_music_title, current_music_artist, current_music_art
+    global current_music_track_id, current_music_query, current_music_duration, current_music_pos
+    global music_status_text, music_paused
+
+    q = (query_text or "").strip()
+    if not q and not direct_url:
+        return False
+
+    stop_music_stream(clear_track_id=False)
+    music_stop_event.clear()
+    music_paused = False
+    current_music_track_id = track_key or direct_url or q
+    current_music_query = direct_url or q
+    current_music_title = title or q.replace(" audio", "")
+    current_music_artist = artist
+    current_music_art = art
+    current_music_duration = float(duration or 0.0)
+    current_music_pos = float(initial_pos_sec or 0.0)
+    music_status_text = f"Açılıyor: {current_music_title}"
+
+    def _stream_worker():
+        global current_music_proc, music_status_text, current_music_pos
+        t_start = time.monotonic()
+        finished_naturally = False
+        try:
+            targets = [direct_url] if direct_url else [f"ytsearch1:{q}", f"scsearch1:{q}"]
+            bytes_per_block = FRAMES * 2 * 4
+            block_dur = FRAMES / float(SAMPLE_RATE)
+            got_audio = False
+
+            for target in targets:
+                if stop_event.is_set() or music_stop_event.is_set():
+                    return
+                yt_cmd = [
+                    YT_DLP_BIN,
+                    "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best",
+                    "-g",
+                    "--no-playlist",
+                    "--no-warnings",
+                    "--quiet",
+                    target,
+                ]
+                url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
+                stream_url = (url_res.stdout or "").strip().splitlines()
+                if url_res.returncode != 0 or not stream_url:
+                    if url_res.stderr:
+                        print(f"[yt-dlp] {target}: {url_res.stderr.strip()}", flush=True)
+                    continue
+
+                elapsed = time.monotonic() - t_start
+                seek_sec = max(0.0, float(initial_pos_sec) + (elapsed + 0.5 if not direct_url and initial_pos_sec > 0 else 0.0))
+                current_music_pos = seek_sec
+
+                ff_cmd = [FFMPEG_BIN, "-v", "error"]
+                if seek_sec > 0.8:
+                    ff_cmd.extend(["-ss", f"{seek_sec:.2f}"])
+                ff_cmd.extend([
+                    "-re",
+                    "-i", stream_url[0],
+                    "-vn",
+                    "-f", "f32le",
+                    "-ac", "2",
+                    "-ar", str(SAMPLE_RATE),
+                    "-",
+                ])
+                proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                with music_proc_lock:
+                    if music_stop_event.is_set():
+                        proc.terminate()
+                        return
+                    current_music_proc = proc
+
+                first_raw = proc.stdout.read(bytes_per_block)
+                if not first_raw or len(first_raw) < bytes_per_block:
+                    err_txt = ""
+                    try:
+                        err_txt = (proc.stderr.read() or b"").decode("utf-8", errors="ignore").strip()
+                    except Exception:
+                        pass
+                    if err_txt:
+                        print(f"[ffmpeg] {target}: {err_txt}", flush=True)
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
+                    with music_proc_lock:
+                        if current_music_proc is proc:
+                            current_music_proc = None
+                    continue
+
+                got_audio = True
+                music_status_text = f"Çalıyor • {current_music_title}"
+                raw = first_raw
+                while not stop_event.is_set() and not music_stop_event.is_set():
+                    if music_paused:
+                        time.sleep(0.08)
+                        continue
+                    arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
+                    current_music_pos += block_dur
+                    if music_pcm_queue.full():
+                        try:
+                            music_pcm_queue.get_nowait()
+                        except queue.Empty:
+                            pass
+                    while not stop_event.is_set() and not music_stop_event.is_set():
+                        try:
+                            music_pcm_queue.put(arr, timeout=0.15)
+                            break
+                        except queue.Full:
+                            continue
+                    raw = proc.stdout.read(bytes_per_block)
+                    if not raw or len(raw) < bytes_per_block:
+                        if not music_stop_event.is_set():
+                            finished_naturally = True
+                        break
+                break
+
+            if not got_audio and not music_stop_event.is_set():
+                music_status_text = "Ses akışı bulunamadı"
+        except Exception as e:
+            music_status_text = f"Akış hatası: {e}"
+            print(f"[stream] hata: {e}", flush=True)
+        finally:
+            with music_proc_lock:
+                if current_music_proc is not None:
+                    try:
+                        current_music_proc.terminate()
+                    except Exception:
+                        pass
+                    current_music_proc = None
+
+        if finished_naturally and config.get("autoplay_next", True) and len(track_list) > 1:
+            play_next_in_list(1)
+
+    threading.Thread(target=_stream_worker, daemon=True).start()
+    return True
+
+
+def search_tracks(query):
+    global track_list, music_status_text, active_list_title, view_mode
+    q = (query or "").strip()
+    if not q:
+        return []
+    music_status_text = f"Spotify'da aranıyor: {q}..."
+    sp = get_spotify_client()
+    if sp is not None:
+        try:
+            res = sp.search(q=q, type="track", limit=10)
+            items = (res.get("tracks") or {}).get("items") or []
+            out = _extract_spotify_tracks(items)
+            if out:
+                track_list = out
+                active_list_title = f"Spotify Arama: {q}"
+                view_mode = "tracks"
+                music_status_text = f"Spotify: {len(out)} şarkı bulundu"
+                return out
+        except Exception as e:
+            print(f"Spotify search fallback ({q}): {e}", flush=True)
+    try:
+        cmd = [
+            YT_DLP_BIN,
+            f"ytsearch10:{q}",
+            "--dump-single-json",
+            "--flat-playlist",
+            "--no-warnings",
+            "--quiet",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        if res.returncode != 0 or not res.stdout:
+            music_status_text = "Arama sonucu bulunamadı"
+            return []
+        data = json.loads(res.stdout)
+        entries = data.get("entries") or []
+        out = []
+        for e in entries:
+            vid = e.get("id") or ""
+            url = e.get("url") or (f"https://www.youtube.com/watch?v={vid}" if vid else "")
+            if not url:
+                continue
+            thumbs = e.get("thumbnails") or []
+            art = thumbs[-1]["url"] if thumbs else (f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else "")
+            out.append({
+                "id": vid or url,
+                "title": e.get("title") or q,
+                "artist": e.get("uploader") or e.get("channel") or "Audio",
+                "duration": float(e.get("duration") or 0),
+                "art": art,
+                "url": url,
+            })
+        track_list = out
+        active_list_title = f"Arama: {q}"
+        view_mode = "tracks"
+        music_status_text = f"{len(out)} şarkı bulundu"
+        return out
+    except Exception as e:
+        music_status_text = f"Arama hatası: {e}"
+        return []
+
+
+def _extract_spotify_tracks(items):
+    out=[]
+    for it in items or []:
+        if not isinstance(it,dict): continue
+        tr=it.get("item") if isinstance(it.get("item"),dict) else (it.get("track") if isinstance(it.get("track"),dict) else it)
+        if not isinstance(tr,dict): continue
+        title=(tr.get("name") or "").strip()
+        if not title: continue
+        tid=tr.get("id") or ""
+        artists=", ".join(a.get("name","") for a in (tr.get("artists") or []) if isinstance(a,dict) and a.get("name"))
+        dur=round(float(tr.get("duration_ms") or 0.0)/1000.0,1)
+        album=tr.get("album") if isinstance(tr.get("album"),dict) else {}
+        imgs=album.get("images") or tr.get("images") or []
+        art=imgs[0].get("url","") if imgs and isinstance(imgs[0],dict) else ""
+        out.append({"id":tid or title,"uri":tr.get("uri") or (f"spotify:track:{tid}" if tid else ""),"title":title,"artist":artists,"duration":dur,"art":art,"url":""})
+    return out
+
+def load_spotify_liked():
+    global track_list, music_status_text, active_list_title, view_mode
+    sp = get_spotify_client()
+    if sp is None:
+        music_status_text = "Spotify bağlı değil"
+        return []
+    try:
+        items_all = []
+        for offset in (0, 50, 100, 150):
+            res = sp.current_user_saved_tracks(limit=50, offset=offset)
+            batch = res.get("items") or []
+            items_all.extend(batch)
+            if len(batch) < 50:
+                break
+        track_list = _extract_spotify_tracks(items_all)
+        active_list_title = "Spotify Beğenilen Şarkılar"
+        view_mode = "tracks"
+        music_status_text = f"Beğenilenler yüklendi ({len(track_list)} parça)"
+        return track_list
+    except Exception as e:
+        music_status_text = f"Spotify liste hatası: {e}"
+        return []
+
+
+def load_spotify_playlists():
+    global playlists, music_status_text, view_mode
+    sp = get_spotify_client()
+    if sp is None:
+        music_status_text = "Spotify bağlı değil"
+        return []
+    try:
+        res = sp.current_user_playlists(limit=50)
+        out = []
+        for pl in res.get("items", []):
+            if not pl:
+                continue
+            imgs = pl.get("images") or []
+            tr_info = pl.get("tracks") or pl.get("items") or {}
+            cnt = int(tr_info.get("total") or 0) if isinstance(tr_info, dict) else 0
+            owner = (pl.get("owner") or {}).get("display_name") or ""
+            out.append({
+                "id": pl.get("id") or "",
+                "name": pl.get("name") or "Playlist",
+                "owner": owner,
+                "count": cnt,
+                "art": imgs[0]["url"] if imgs else "",
+            })
+        playlists = out
+        view_mode = "playlists"
+        music_status_text = f"{len(out)} playlist listelendi"
+        return out
+    except Exception as e:
+        music_status_text = f"Playlist hatası: {e}"
+        return []
+
+
+def load_playlist_tracks(playlist_id, playlist_name="Playlist", playlist_art=""):
+    global track_list, music_status_text, active_list_title, view_mode, active_playlist_info
+    sp = get_spotify_client()
+    if sp is None:
+        music_status_text = "Spotify bağlı değil"
+        return []
+    if not playlist_id:
+        music_status_text = "Playlist ID bulunamadı"
+        return []
+    music_status_text = f"Açılıyor: {playlist_name}..."
+    last_err = None
+    try:
+        items_all = []
+        offset = 0
+        while offset < 1000:
+            res = None
+            try:
+                res = sp._get(f"playlists/{playlist_id}/items", limit=100, offset=offset)
+            except Exception as e1:
+                last_err = e1
+                try:
+                    res = sp.playlist_items(playlist_id, limit=100, offset=offset)
+                except Exception as e2:
+                    last_err = e2
+                    res = None
+            if not isinstance(res, dict):
+                break
+            batch = res.get("items") or []
+            if not batch:
+                break
+            items_all.extend(batch)
+            if len(batch) < 100 and not res.get("next"):
+                break
+            offset += len(batch)
+
+        if not items_all:
+            try:
+                pl_obj = sp._get(f"playlists/{playlist_id}")
+                if isinstance(pl_obj, dict):
+                    tr_root = pl_obj.get("items") or pl_obj.get("tracks") or {}
+                    if isinstance(tr_root, dict):
+                        items_all = tr_root.get("items") or []
+                    elif isinstance(tr_root, list):
+                        items_all = tr_root
+            except Exception as e3:
+                last_err = e3
+
+        extracted = _extract_spotify_tracks(items_all)
+        track_list = extracted
+        active_list_title = playlist_name
+        view_mode = "playlist_detail"
+        active_playlist_info = {
+            "id": playlist_id,
+            "name": playlist_name,
+            "art": playlist_art,
+            "count": len(extracted),
+        }
+        if not extracted and last_err is not None:
+            music_status_text = f"Playlist hatası ({playlist_name}): {last_err}"
+        else:
+            music_status_text = f"{playlist_name} • {len(extracted)} parça"
+        return track_list
+    except Exception as e:
+        music_status_text = f"Playlist hatası ({playlist_name}): {e}"
+        return []
+
+
+_durations_cache = {"sig": None, "data": {}}
+
+
+def _get_engine_logs(nlines=25):
+    try:
+        with open("/tmp/byk1lla_engine.log", encoding="utf-8", errors="ignore") as f:
+            return "".join(f.readlines()[-nlines:])
+    except Exception as e:
+        return str(e)
+
+
+def _restart_engine_process():
+    def _run():
+        time.sleep(0.35)
+        py_bin = sys.executable or os.path.expanduser("~/soundpad/.venv/bin/python3")
+        script = os.path.abspath(__file__)
+        cmd = f"pkill -9 -f engine_server.py >/dev/null 2>&1; nohup '{py_bin}' -u '{script}' >/tmp/byk1lla_engine.log 2>&1 &"
+        subprocess.Popen(["/bin/bash", "-c", cmd], start_new_session=True)
+    threading.Thread(target=_run, daemon=True).start()
+
+
+def enumerate_devices():
+    inputs = []
+    outputs = []
+    try:
+        devs = sd.query_devices()
+        for idx, d in enumerate(devs):
+            name = d.get("name", f"Device {idx}")
+            max_in = int(d.get("max_input_channels", 0))
+            max_out = int(d.get("max_output_channels", 0))
+            if max_in > 0:
+                inputs.append({"index": idx, "name": name, "channels": max_in})
+            if max_out > 0:
+                outputs.append({"index": idx, "name": name, "channels": max_out})
+    except Exception as e:
+        print("Cihazlar okunamadı:", e, flush=True)
+    return {"inputs": inputs, "outputs": outputs}
+
+
+def list_sound_files():
+    os.makedirs(SOUNDS_DIR, exist_ok=True)
+    files = []
+    for ext in ("*.wav", "*.mp3", "*.ogg", "*.flac", "*.m4a"):
+        files.extend(glob.glob(os.path.join(SOUNDS_DIR, ext)))
+    return sorted([os.path.basename(p) for p in files])
+
+
+def get_sound_durations(sound_files):
+    sig = []
+    for fn in sound_files:
+        p = os.path.join(SOUNDS_DIR, fn)
+        try:
+            sig.append((fn, os.path.getmtime(p)))
+        except OSError:
+            sig.append((fn, 0))
+    sig_tuple = tuple(sig)
+    if _durations_cache["sig"] == sig_tuple:
+        return _durations_cache["data"]
+
+    durs = {}
+    for fn in sound_files:
+        p = os.path.join(SOUNDS_DIR, fn)
+        dur = 0.0
+        if fn in audio_cache:
+            dur = round(len(audio_cache[fn]["data"]) / float(SAMPLE_RATE), 2)
+        elif sf is not None:
+            try:
+                info = sf.info(p)
+                if info.frames > 0 and info.samplerate > 0:
+                    dur = round(float(info.frames) / float(info.samplerate), 2)
+            except Exception:
+                dur = 0.0
+        durs[fn] = dur
+    _durations_cache["sig"] = sig_tuple
+    _durations_cache["data"] = durs
+    return durs
+
+
+def load_audio(filename):
+    fn = os.path.basename(filename or "")
+    if not fn:
+        return None
+    path = os.path.join(SOUNDS_DIR, fn)
+    if not os.path.exists(path):
+        return None
+    mtime = os.path.getmtime(path)
+    cached = audio_cache.get(fn)
+    if cached and cached["mtime"] == mtime:
+        return cached["data"]
+
+    data = None
+    if sf is not None:
+        try:
+            arr, sr = sf.read(path, dtype="float32", always_2d=True)
+            if arr.shape[1] == 1:
+                arr = np.repeat(arr, 2, axis=1)
+            elif arr.shape[1] > 2:
+                arr = arr[:, :2]
+            if sr != SAMPLE_RATE and len(arr) > 1:
+                new_len = max(1, int(round(len(arr) * float(SAMPLE_RATE) / float(sr))))
+                xp = np.linspace(0.0, 1.0, len(arr), dtype=np.float32)
+                x_new = np.linspace(0.0, 1.0, new_len, dtype=np.float32)
+                resampled = np.empty((new_len, 2), dtype=np.float32)
+                resampled[:, 0] = np.interp(x_new, xp, arr[:, 0])
+                resampled[:, 1] = np.interp(x_new, xp, arr[:, 1])
+                arr = resampled
+            data = arr.astype(np.float32, copy=False)
+        except Exception:
+            data = None
+
+    if data is None:
+        try:
+            cmd = [
+                FFMPEG_BIN, "-v", "error", "-i", path,
+                "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SAMPLE_RATE), "-"
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20)
+            if res.returncode == 0 and res.stdout:
+                n_samples = len(res.stdout) // 8
+                if n_samples > 0:
+                    data = np.frombuffer(res.stdout[: n_samples * 8], dtype=np.float32).reshape(n_samples, 2).copy()
+        except Exception:
+            data = None
+
+    if data is not None:
+        audio_cache[fn] = {"mtime": mtime, "data": data}
+    return data
+
+
+def trigger_sound(fn):
+    global _sound_seq
+    name = os.path.basename(fn or "")
+    if not name:
+        return False
+    data = load_audio(name)
+    if data is None or len(data) == 0:
+        return False
+    is_loop = bool(config.get("loops", {}).get(name, False))
+    with audio_lock:
+        if not config.get("overlap", True):
+            active_sounds[:] = [s for s in active_sounds if s["name"] != name]
+        _sound_seq += 1
+        active_sounds.append({
+            "id": _sound_seq,
+            "name": name,
+            "buf": data,
+            "pos": 0.0,
+            "loop": is_loop,
+        })
+    return True
+
+
+def _open_stream_safe(factory, label):
+    global last_mixer_status
+    try:
+        st = factory()
+        st.start()
+        return st
+    except Exception as e:
+        last_mixer_status = f"{label}: {e}"
+        print(f"[{label}] açılamadı: {e}", flush=True)
+        return None
+
+
+def _close_stream_safe(st):
+    if st is not None:
+        try:
+            st.stop()
+            st.close()
+        except Exception:
+            pass
+
+
+def _get_dev_channels(dev_index, is_input, fallback):
+    try:
+        info = sd.query_devices(dev_index)
+        ch = int(info.get("max_input_channels" if is_input else "max_output_channels", fallback))
+        if is_input:
+            return 1 if ch == 1 else min(2, max(1, ch))
+        return 2 if ch >= 2 else max(1, ch)
+    except Exception:
+        return fallback
+
+
+def _format_for_out(mix2, out_ch, limiter=True):
+    if limiter:
+        m = np.tanh(mix2).astype(np.float32)
+    else:
+        m = np.clip(mix2, -1.0, 1.0).astype(np.float32)
+    if out_ch == 1:
+        return np.mean(m, axis=1, keepdims=True)
+    if out_ch > 2:
+        padded = np.zeros((m.shape[0], out_ch), dtype=np.float32)
+        padded[:, :2] = m
+        return padded
+    return m
+
+
+def mixer_worker():
+    global last_mixer_status
+    while not stop_event.is_set():
+        stream_reset_event.clear()
+        out_idx = int(config.get("out_device", 1))
+        send_idx = int(config.get("send_device", 5))
+        send_enabled = bool(config.get("send_enabled", True))
+        bh_idx = int(config.get("bh_device", 6))
+        mic_idx = int(config.get("mic_device", 7))
+
+        out_ch = _get_dev_channels(out_idx, False, 2)
+        send_ch = _get_dev_channels(send_idx, False, 2)
+        bh_ch = _get_dev_channels(bh_idx, True, 2)
+        mic_ch = _get_dev_channels(mic_idx, True, 1)
+
+        out_stream = _open_stream_safe(
+            lambda: sd.OutputStream(
+                device=out_idx, samplerate=SAMPLE_RATE, channels=out_ch, dtype="float32", blocksize=FRAMES
+            ),
+            f"OUT({out_idx})",
+        )
+        send_stream = None
+        if send_enabled and send_idx != out_idx:
+            send_stream = _open_stream_safe(
+                lambda: sd.OutputStream(
+                    device=send_idx, samplerate=SAMPLE_RATE, channels=send_ch, dtype="float32", blocksize=FRAMES
+                ),
+                f"SEND({send_idx})",
+            )
+
+        bh_stream = _open_stream_safe(
+            lambda: sd.InputStream(
+                device=bh_idx, samplerate=SAMPLE_RATE, channels=bh_ch, dtype="float32", blocksize=FRAMES
+            ),
+            f"BH({bh_idx})",
+        )
+        mic_stream = None
+
+        if out_stream is None and send_stream is None:
+            last_mixer_status = "Hiçbir çıkış cihazı açılamadı"
+            _close_stream_safe(bh_stream)
+            time.sleep(0.8)
+            continue
+
+        last_mixer_status = f"Aktif • Kulak:{out_idx} | SEND:{send_idx if send_stream else 'Off'} | BH:{bh_idx}"
+
+        try:
+            while not stop_event.is_set() and not stream_reset_event.is_set():
+                mic_gain = float(config.get("mic_gain", 0.85))
+                bh_gain = float(config.get("bh_gain", 0.85))
+                pad_gain = float(config.get("pad_gain", 1.0))
+                pad_pitch = max(0.5, min(2.0, float(config.get("pad_pitch", 1.0))))
+                music_gain = float(config.get("music_gain", 0.75))
+                dc_music_gain = float(config.get("dc_music_gain", 0.75))
+                mic_monitor = bool(config.get("mic_monitor", False))
+                noise_gate = float(config.get("noise_gate", 0.0))
+                limiter_enabled = bool(config.get("limiter_enabled", True))
+
+                if mic_gain > 0 and mic_stream is None:
+                    mic_stream = _open_stream_safe(
+                        lambda: sd.InputStream(
+                            device=mic_idx, samplerate=SAMPLE_RATE, channels=mic_ch, dtype="float32", blocksize=FRAMES
+                        ),
+                        f"MIC({mic_idx})",
+                    )
+                elif mic_gain <= 0 and mic_stream is not None:
+                    _close_stream_safe(mic_stream)
+                    mic_stream = None
+
+                mic_stereo = np.zeros((FRAMES, 2), dtype="float32")
+                bh_stereo = np.zeros((FRAMES, 2), dtype="float32")
+                pad_stereo = np.zeros((FRAMES, 2), dtype="float32")
+                raw_music = np.zeros((FRAMES, 2), dtype="float32")
+
+                if mic_stream is not None and mic_gain > 0:
+                    try:
+                        mic_buf, _ = mic_stream.read(FRAMES)
+                        m_in = np.repeat(mic_buf, 2, axis=1) if mic_buf.shape[1] == 1 else mic_buf[:, :2]
+                        if noise_gate > 0.001:
+                            rms = float(np.sqrt(np.mean(m_in * m_in)))
+                            if rms < noise_gate:
+                                m_in = np.zeros_like(m_in)
+                        m_fx = mic_dsp.process(m_in)
+                        mic_stereo = m_fx * mic_gain
+                    except Exception:
+                        _close_stream_safe(mic_stream)
+                        mic_stream = None
+
+                bh_loop_conflict = (send_stream is not None and send_idx == bh_idx)
+                if bh_stream is not None and bh_gain > 0 and not bh_loop_conflict:
+                    try:
+                        bh_buf, _ = bh_stream.read(FRAMES)
+                        b_in = np.repeat(bh_buf, 2, axis=1) if bh_buf.shape[1] == 1 else bh_buf[:, :2]
+                        bh_stereo = b_in * bh_gain
+                    except Exception:
+                        _close_stream_safe(bh_stream)
+                        bh_stream = None
+
+                if not music_stop_event.is_set() and not music_paused and (music_gain > 0 or dc_music_gain > 0):
+                    try:
+                        raw_music = music_dsp.process(music_pcm_queue.get_nowait())
+                    except queue.Empty:
+                        pass
+
+                with audio_lock:
+                    still = []
+                    for item in active_sounds:
+                        buf = item["buf"]
+                        buf_len = len(buf)
+                        if buf_len == 0:
+                            continue
+                        pos = float(item["pos"])
+                        is_loop = bool(config.get("loops", {}).get(item["name"], item.get("loop", False)))
+                        item["loop"] = is_loop
+
+                        if abs(pad_pitch - 1.0) < 0.005:
+                            p_int = int(pos)
+                            needed = FRAMES
+                            out_chunks = []
+                            while needed > 0:
+                                avail = buf_len - p_int
+                                take = min(needed, avail)
+                                if take > 0:
+                                    out_chunks.append(buf[p_int : p_int + take])
+                                    p_int += take
+                                    needed -= take
+                                if p_int >= buf_len:
+                                    if is_loop:
+                                        p_int = 0
+                                    else:
+                                        break
+                            if out_chunks:
+                                chunk = np.vstack(out_chunks) * pad_gain
+                                if len(chunk) < FRAMES:
+                                    chunk = np.vstack((chunk, np.zeros((FRAMES - len(chunk), 2), dtype="float32")))
+                                pad_stereo += chunk
+                            pos = float(p_int)
+                        else:
+                            idx_f = pos + np.arange(FRAMES, dtype=np.float32) * pad_pitch
+                            if is_loop:
+                                idx_f = np.mod(idx_f, float(buf_len))
+                                valid_n = FRAMES
+                            else:
+                                valid_mask = idx_f < (buf_len - 1)
+                                valid_n = int(np.sum(valid_mask))
+                                idx_f = idx_f[:valid_n]
+                            if valid_n > 0:
+                                i0 = np.floor(idx_f).astype(np.int32)
+                                i1 = np.minimum(i0 + 1, buf_len - 1)
+                                frac = (idx_f - i0)[:, None]
+                                chunk = (buf[i0] * (1.0 - frac) + buf[i1] * frac) * pad_gain
+                                if valid_n < FRAMES:
+                                    pad_stereo[:valid_n] += chunk
+                                else:
+                                    pad_stereo += chunk
+                            pos = pos + FRAMES * pad_pitch
+                            if is_loop:
+                                pos = pos % float(buf_len)
+
+                        if is_loop or pos < buf_len:
+                            item["pos"] = pos
+                            still.append(item)
+
+                    active_sounds[:] = still
+
+                ear_music = raw_music * music_gain
+                dc_music = raw_music * dc_music_gain
+
+                ear_mix = bh_stereo + pad_stereo + ear_music + (mic_stereo if mic_monitor else 0.0)
+                send_mix = mic_stereo + bh_stereo + pad_stereo + dc_music
+
+                levels["music"] = float(np.sqrt(np.mean(raw_music * raw_music)))
+                levels["ear"] = float(np.sqrt(np.mean(ear_mix * ear_mix)))
+                levels["send"] = float(np.sqrt(np.mean(send_mix * send_mix))) if send_stream is not None else 0.0
+
+                if out_stream is not None:
+                    out_stream.write(_format_for_out(ear_mix, out_ch, limiter=limiter_enabled))
+                if send_stream is not None:
+                    send_stream.write(_format_for_out(send_mix, send_ch, limiter=limiter_enabled))
+        except Exception as e:
+            last_mixer_status = f"Akış yenileniyor: {e}"
+            print("Mixer hatası:", e, flush=True)
+            time.sleep(0.4)
+        finally:
+            _close_stream_safe(mic_stream)
+            _close_stream_safe(bh_stream)
+            _close_stream_safe(send_stream)
+            _close_stream_safe(out_stream)
+
+
+def spotify_watcher_worker():
+    global music_status_text
+    while not stop_event.is_set():
+        try:
+            if not config.get("live_follow", False):
+                time.sleep(1.2)
+                continue
+            sp = get_spotify_client()
+            if sp is None:
+                time.sleep(2.5)
+                continue
+            pb = sp.current_playback()
+            if not pb or not pb.get("is_playing") or not pb.get("item"):
+                if current_music_track_id:
+                    stop_music_stream(clear_track_id=True)
+                    music_status_text = "Spotify duraklatıldı"
+                time.sleep(1.5)
+                continue
+            item = pb["item"]
+            track_id = item.get("id") or item.get("uri") or item.get("name", "")
+            track_name = item.get("name", "")
+            artists = ", ".join(a.get("name", "") for a in (item.get("artists") or []) if isinstance(a, dict) and a.get("name"))
+            dur = round(float(item.get("duration_ms") or 0.0) / 1000.0, 1)
+            imgs = ((item.get("album") or {}).get("images") or [])
+            art = imgs[0].get("url", "") if imgs and isinstance(imgs[0], dict) else ""
+            progress_sec = float(pb.get("progress_ms") or 0) / 1000.0
+            full_label = f"{artists} - {track_name}" if artists else track_name
+            if track_id and track_id != current_music_track_id and full_label:
+                start_music_stream(
+                    f"{full_label} audio",
+                    track_key=track_id,
+                    initial_pos_sec=progress_sec,
+                    title=track_name,
+                    artist=artists,
+                    art=art,
+                    duration=dur,
+                )
+        except Exception as e:
+            music_status_text = f"Spotify takip hatası: {e}"
+        time.sleep(1.5)
+
+
+def build_state():
+    devs = enumerate_devices()
+    sounds = list_sound_files()
+    durations = get_sound_durations(sounds)
+    with audio_lock:
+        playing = sorted(list({s["name"] for s in active_sounds}))
+        playing_progress = {}
+        for s in active_sounds:
+            buf_len = len(s.get("buf", []))
+            if buf_len > 0:
+                prog = min(1.0, max(0.0, float(s.get("pos", 0.0)) / float(buf_len)))
+                playing_progress[s["name"]] = round(prog, 3)
+
+    return {
+        "devices": devs,
+        "mic_device": int(config.get("mic_device", 7)),
+        "bh_device": int(config.get("bh_device", 6)),
+        "out_device": int(config.get("out_device", 1)),
+        "send_device": int(config.get("send_device", 5)),
+        "send_enabled": bool(config.get("send_enabled", True)),
+        "mic_gain": float(config.get("mic_gain", 0.85)),
+        "bh_gain": float(config.get("bh_gain", 0.85)),
+        "pad_gain": float(config.get("pad_gain", 1.0)),
+        "pad_pitch": float(config.get("pad_pitch", 1.0)),
+        "music_gain": float(config.get("music_gain", 0.75)),
+        "dc_music_gain": float(config.get("dc_music_gain", 0.75)),
+        "live_follow": bool(config.get("live_follow", False)),
+        "autoplay_next": bool(config.get("autoplay_next", True)),
+        "shuffle_mode": bool(config.get("shuffle_mode", False)),
+        "noise_gate": float(config.get("noise_gate", 0.0)),
+        "limiter_enabled": bool(config.get("limiter_enabled", True)),
+        "engine_logs": _get_engine_logs(25),
+        "view_mode": view_mode,
+        "active_playlist": active_playlist_info if active_playlist_info else None,
+        "overlap": bool(config.get("overlap", True)),
+        "loops": config.get("loops", {}),
+        "hotkeys": config.get("hotkeys", {}),
+        "mic_fx_preset": str(config.get("mic_fx_preset", "clean")),
+        "mic_reverb": float(config.get("mic_reverb", 0.0)),
+        "mic_pitch_semi": float(config.get("mic_pitch_semi", 0.0)),
+        "mic_drive": float(config.get("mic_drive", 0.0)),
+        "mic_robot": float(config.get("mic_robot", 0.0)),
+        "mic_bitcrush": float(config.get("mic_bitcrush", 0.0)),
+        "mic_echo": float(config.get("mic_echo", 0.0)),
+        "mic_chorus": float(config.get("mic_chorus", 0.0)),
+        "mic_monitor": bool(config.get("mic_monitor", False)),
+        "music_fx_preset": str(config.get("music_fx_preset", "clean")),
+        "music_pitch_semi": float(config.get("music_pitch_semi", 0.0)),
+        "music_reverb": float(config.get("music_reverb", 0.0)),
+        "music_bass": float(config.get("music_bass", 0.0)),
+        "music_lowpass": float(config.get("music_lowpass", 0.0)),
+        "music_8d": float(config.get("music_8d", 0.0)),
+        "has_pedalboard": bool(HAS_PEDALBOARD),
+        "sounds": sounds,
+        "durations": durations,
+        "playing": playing,
+        "playing_progress": playing_progress,
+        "status": last_mixer_status,
+        "music_status": music_status_text,
+        "current_track": current_music_title,
+        "current_artist": current_music_artist,
+        "current_art": current_music_art,
+        "current_duration": float(current_music_duration),
+        "current_pos": float(current_music_pos),
+        "music_paused": bool(music_paused),
+        "active_list_title": active_list_title,
+        "search_results": track_list,
+        "playlists": playlists,
+        "levels": {
+            "ear": round(float(levels.get("ear", 0.0)), 4),
+            "send": round(float(levels.get("send", 0.0)), 4),
+            "music": round(float(levels.get("music", 0.0)), 4),
+        },
+    }
+
+
+class APIHandler(BaseHTTPRequestHandler):
+    def _send_json(self, payload, code=200):
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, fmt, *args):
+        return
+
+    def do_GET(self):
+        if urlparse(self.path).path == "/state":
+            self._send_json(build_state())
+        else:
+            self._send_json({"ok": True})
+
+    def do_POST(self):
+        global music_paused, view_mode
+        path = urlparse(self.path).path
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+        except Exception:
+            body = {}
+
+        if path == "/settings":
+            for k in (
+                "mic_gain", "bh_gain", "pad_gain", "pad_pitch", "music_gain", "dc_music_gain",
+                "live_follow", "autoplay_next", "shuffle_mode", "overlap",
+                "mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush",
+                "mic_echo", "mic_chorus", "mic_monitor",
+                "music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d",
+                "noise_gate", "limiter_enabled",
+            ):
+                if k in body:
+                    config[k] = body[k]
+            if any(k in body for k in ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")):
+                config["mic_fx_preset"] = "custom"
+            if any(k in body for k in ("music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d")):
+                config["music_fx_preset"] = "custom"
+            save_config()
+        elif path == "/mic_preset":
+            apply_mic_preset(body.get("preset", "clean"))
+        elif path == "/music_preset":
+            apply_music_preset(body.get("preset", "clean"))
+        elif path == "/devices":
+            for k in ("mic_device", "bh_device", "out_device", "send_device", "send_enabled"):
+                if k in body:
+                    config[k] = body[k]
+            save_config()
+            stream_reset_event.set()
+        elif path == "/search":
+            search_tracks(body.get("query", ""))
+        elif path == "/spotify_liked":
+            load_spotify_liked()
+        elif path == "/spotify_playlists":
+            load_spotify_playlists()
+        elif path == "/show_playlists":
+            view_mode = "playlists"
+        elif path == "/spotify_playlist_tracks":
+            load_playlist_tracks(body.get("id", ""), body.get("name", "Playlist"), body.get("art", ""))
+        elif path == "/play_track":
+            title = body.get("title", "")
+            artist = body.get("artist", "")
+            art = body.get("art", "")
+            dur = float(body.get("duration") or 0.0)
+            url = body.get("url", "")
+            q = f"{artist} - {title} audio".strip(" -")
+            start_music_stream(
+                q,
+                track_key=body.get("id") or url or q,
+                initial_pos_sec=0.0,
+                title=title,
+                artist=artist,
+                art=art,
+                duration=dur,
+                direct_url=url,
+            )
+        elif path == "/next_track":
+            play_next_in_list(int(body.get("step") or 1))
+        elif path == "/toggle_pause":
+            if current_music_proc is not None:
+                if "paused" in body:
+                    music_paused = bool(body["paused"])
+                else:
+                    music_paused = not music_paused
+        elif path == "/seek_music":
+            sec = max(0.0, float(body.get("seconds") or 0.0))
+            if current_music_title:
+                is_direct = current_music_query.startswith("http")
+                start_music_stream(
+                    "" if is_direct else current_music_query,
+                    track_key=current_music_track_id,
+                    initial_pos_sec=sec,
+                    title=current_music_title,
+                    artist=current_music_artist,
+                    art=current_music_art,
+                    duration=current_music_duration,
+                    direct_url=current_music_query if is_direct else "",
+                )
+        elif path == "/play":
+            trigger_sound(body.get("filename", ""))
+        elif path == "/stop_sound":
+            fn = body.get("filename", "")
+            with audio_lock:
+                active_sounds[:] = [s for s in active_sounds if s["name"] != fn]
+        elif path == "/stop_all":
+            with audio_lock:
+                active_sounds.clear()
+            stop_music_stream(clear_track_id=True)
+        elif path == "/stop_music":
+            stop_music_stream(clear_track_id=True)
+        elif path == "/loop":
+            config.setdefault("loops", {})[body.get("filename", "")] = bool(body.get("enabled", False))
+            save_config()
+        elif path == "/hotkey":
+            fn = body.get("filename", "")
+            hk = (body.get("hotkey") or "").strip().lower()
+            if fn:
+                if hk:
+                    config.setdefault("hotkeys", {})[fn] = hk
+                else:
+                    config.setdefault("hotkeys", {}).pop(fn, None)
+                save_config()
+        elif path == "/delete":
+            fn = os.path.basename(body.get("filename", ""))
+            target = os.path.join(SOUNDS_DIR, fn)
+            if fn and os.path.exists(target):
+                with audio_lock:
+                    active_sounds[:] = [s for s in active_sounds if s["name"] != fn]
+                audio_cache.pop(fn, None)
+                _durations_cache["sig"] = None
+                os.remove(target)
+        elif path == "/clear_cache":
+            audio_cache.clear()
+            _durations_cache["sig"] = None
+        elif path == "/rescan_devices":
+            stream_reset_event.set()
+        elif path == "/restart_engine":
+            self._send_json(build_state())
+            _restart_engine_process()
+            return
+        elif path == "/import":
+            os.makedirs(SOUNDS_DIR, exist_ok=True)
+            for p_in in body.get("paths", []):
+                if os.path.exists(p_in):
+                    ext = os.path.splitext(p_in)[1].lower()
+                    if ext in (".mp4", ".mov", ".mkv", ".webm"):
+                        out_p = os.path.join(SOUNDS_DIR, os.path.splitext(os.path.basename(p_in))[0] + ".mp3")
+                        subprocess.run(
+                            [FFMPEG_BIN, "-y", "-i", p_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", out_p],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                    else:
+                        shutil.copy2(p_in, os.path.join(SOUNDS_DIR, os.path.basename(p_in)))
+            _durations_cache["sig"] = None
+
+        self._send_json(build_state())
+
+
+if __name__ == "__main__":
+    os.makedirs(SOUNDS_DIR, exist_ok=True)
+    threading.Thread(target=mixer_worker, daemon=True).start()
+    threading.Thread(target=spotify_watcher_worker, daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)
+    print("byk1lla Audio Engine 127.0.0.1:18492 aktif", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        stop_event.set()
+        stop_music_stream(clear_track_id=True)

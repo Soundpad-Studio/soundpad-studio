@@ -1,0 +1,1895 @@
+import SwiftUI
+import AppKit
+import Combine
+import MediaPlayer
+import UniformTypeIdentifiers
+
+struct AudioDeviceItem: Codable, Identifiable, Hashable {
+    let index: Int
+    let name: String
+    let channels: Int
+    var id: Int { index }
+
+    init(index: Int = 0, name: String = "", channels: Int = 2) {
+        self.index = index
+        self.name = name
+        self.channels = channels
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        index = try c.decodeIfPresent(Int.self, forKey: .index) ?? 0
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Device"
+        channels = try c.decodeIfPresent(Int.self, forKey: .channels) ?? 2
+    }
+}
+
+struct DeviceList: Codable {
+    let inputs: [AudioDeviceItem]
+    let outputs: [AudioDeviceItem]
+
+    init(inputs: [AudioDeviceItem] = [], outputs: [AudioDeviceItem] = []) {
+        self.inputs = inputs
+        self.outputs = outputs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        inputs = try c.decodeIfPresent([AudioDeviceItem].self, forKey: .inputs) ?? []
+        outputs = try c.decodeIfPresent([AudioDeviceItem].self, forKey: .outputs) ?? []
+    }
+}
+
+struct AudioLevels: Codable {
+    let ear: Double
+    let send: Double
+    let music: Double
+
+    init(ear: Double = 0, send: Double = 0, music: Double = 0) {
+        self.ear = ear
+        self.send = send
+        self.music = music
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ear = try c.decodeIfPresent(Double.self, forKey: .ear) ?? 0.0
+        send = try c.decodeIfPresent(Double.self, forKey: .send) ?? 0.0
+        music = try c.decodeIfPresent(Double.self, forKey: .music) ?? 0.0
+    }
+}
+
+struct TrackItem: Codable, Identifiable, Hashable {
+    let id: String
+    let uri: String?
+    let title: String
+    let artist: String
+    let duration: Double
+    let art: String
+    let url: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedTitle = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        title = decodedTitle
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? decodedTitle
+        uri = try c.decodeIfPresent(String.self, forKey: .uri)
+        artist = try c.decodeIfPresent(String.self, forKey: .artist) ?? ""
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0.0
+        art = try c.decodeIfPresent(String.self, forKey: .art) ?? ""
+        url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
+    }
+}
+
+struct ActivePlaylistInfo: Codable {
+    let id: String?
+    let name: String?
+    let art: String?
+    let count: Int?
+}
+
+struct PlaylistItem: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let owner: String?
+    let count: Int
+    let art: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedName = try c.decodeIfPresent(String.self, forKey: .name) ?? "Playlist"
+        name = decodedName
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? decodedName
+        owner = try c.decodeIfPresent(String.self, forKey: .owner)
+        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
+        art = try c.decodeIfPresent(String.self, forKey: .art) ?? ""
+    }
+}
+
+struct StudioState: Codable {
+    let devices: DeviceList
+    var mic_device: Int
+    var bh_device: Int
+    var out_device: Int
+    var send_device: Int
+    var send_enabled: Bool
+    var mic_gain: Double
+    var bh_gain: Double
+    var pad_gain: Double
+    var pad_pitch: Double
+    var music_gain: Double
+    var dc_music_gain: Double
+    var live_follow: Bool
+    var autoplay_next: Bool
+    var shuffle_mode: Bool
+    var noise_gate: Double?
+    var limiter_enabled: Bool?
+    var engine_logs: String?
+    var view_mode: String
+    var active_playlist: ActivePlaylistInfo?
+    var overlap: Bool
+    var loops: [String: Bool]
+    var hotkeys: [String: String]
+    var mic_fx_preset: String
+    var mic_reverb: Double
+    var mic_pitch_semi: Double
+    var mic_drive: Double
+    var mic_robot: Double
+    var mic_bitcrush: Double
+    var mic_echo: Double
+    var mic_chorus: Double
+    var mic_monitor: Bool
+    var music_fx_preset: String
+    var music_pitch_semi: Double
+    var music_reverb: Double
+    var music_bass: Double
+    var music_lowpass: Double
+    var music_8d: Double
+    var has_pedalboard: Bool
+    var sounds: [String]
+    var durations: [String: Double]
+    var playing: [String]
+    var playing_progress: [String: Double]
+    var status: String
+    var music_status: String
+    var current_track: String
+    var current_artist: String
+    var current_art: String
+    var current_duration: Double
+    var current_pos: Double
+    var music_paused: Bool
+    var active_list_title: String
+    var search_results: [TrackItem]
+    var playlists: [PlaylistItem]
+    var levels: AudioLevels
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        devices = (try? c.decodeIfPresent(DeviceList.self, forKey: .devices)) ?? DeviceList()
+        mic_device = (try? c.decodeIfPresent(Int.self, forKey: .mic_device)) ?? 7
+        bh_device = (try? c.decodeIfPresent(Int.self, forKey: .bh_device)) ?? 6
+        out_device = (try? c.decodeIfPresent(Int.self, forKey: .out_device)) ?? 1
+        send_device = (try? c.decodeIfPresent(Int.self, forKey: .send_device)) ?? 5
+        send_enabled = (try? c.decodeIfPresent(Bool.self, forKey: .send_enabled)) ?? true
+        mic_gain = (try? c.decodeIfPresent(Double.self, forKey: .mic_gain)) ?? 0.85
+        bh_gain = (try? c.decodeIfPresent(Double.self, forKey: .bh_gain)) ?? 0.85
+        pad_gain = (try? c.decodeIfPresent(Double.self, forKey: .pad_gain)) ?? 1.0
+        pad_pitch = (try? c.decodeIfPresent(Double.self, forKey: .pad_pitch)) ?? 1.0
+        music_gain = (try? c.decodeIfPresent(Double.self, forKey: .music_gain)) ?? 0.75
+        dc_music_gain = (try? c.decodeIfPresent(Double.self, forKey: .dc_music_gain)) ?? 0.75
+        live_follow = (try? c.decodeIfPresent(Bool.self, forKey: .live_follow)) ?? false
+        autoplay_next = (try? c.decodeIfPresent(Bool.self, forKey: .autoplay_next)) ?? true
+        shuffle_mode = (try? c.decodeIfPresent(Bool.self, forKey: .shuffle_mode)) ?? false
+        noise_gate = try? c.decodeIfPresent(Double.self, forKey: .noise_gate)
+        limiter_enabled = try? c.decodeIfPresent(Bool.self, forKey: .limiter_enabled)
+        engine_logs = try? c.decodeIfPresent(String.self, forKey: .engine_logs)
+        view_mode = (try? c.decodeIfPresent(String.self, forKey: .view_mode)) ?? "tracks"
+        active_playlist = try? c.decodeIfPresent(ActivePlaylistInfo.self, forKey: .active_playlist)
+        overlap = (try? c.decodeIfPresent(Bool.self, forKey: .overlap)) ?? true
+        loops = (try? c.decodeIfPresent([String: Bool].self, forKey: .loops)) ?? [:]
+        hotkeys = (try? c.decodeIfPresent([String: String].self, forKey: .hotkeys)) ?? [:]
+        mic_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .mic_fx_preset)) ?? "clean"
+        mic_reverb = (try? c.decodeIfPresent(Double.self, forKey: .mic_reverb)) ?? 0.0
+        mic_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .mic_pitch_semi)) ?? 0.0
+        mic_drive = (try? c.decodeIfPresent(Double.self, forKey: .mic_drive)) ?? 0.0
+        mic_robot = (try? c.decodeIfPresent(Double.self, forKey: .mic_robot)) ?? 0.0
+        mic_bitcrush = (try? c.decodeIfPresent(Double.self, forKey: .mic_bitcrush)) ?? 0.0
+        mic_echo = (try? c.decodeIfPresent(Double.self, forKey: .mic_echo)) ?? 0.0
+        mic_chorus = (try? c.decodeIfPresent(Double.self, forKey: .mic_chorus)) ?? 0.0
+        mic_monitor = (try? c.decodeIfPresent(Bool.self, forKey: .mic_monitor)) ?? false
+        music_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .music_fx_preset)) ?? "clean"
+        music_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .music_pitch_semi)) ?? 0.0
+        music_reverb = (try? c.decodeIfPresent(Double.self, forKey: .music_reverb)) ?? 0.0
+        music_bass = (try? c.decodeIfPresent(Double.self, forKey: .music_bass)) ?? 0.0
+        music_lowpass = (try? c.decodeIfPresent(Double.self, forKey: .music_lowpass)) ?? 0.0
+        music_8d = (try? c.decodeIfPresent(Double.self, forKey: .music_8d)) ?? 0.0
+        has_pedalboard = (try? c.decodeIfPresent(Bool.self, forKey: .has_pedalboard)) ?? false
+        sounds = (try? c.decodeIfPresent([String].self, forKey: .sounds)) ?? []
+        durations = (try? c.decodeIfPresent([String: Double].self, forKey: .durations)) ?? [:]
+        playing = (try? c.decodeIfPresent([String].self, forKey: .playing)) ?? []
+        playing_progress = (try? c.decodeIfPresent([String: Double].self, forKey: .playing_progress)) ?? [:]
+        status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? "Active"
+        music_status = (try? c.decodeIfPresent(String.self, forKey: .music_status)) ?? "Ready"
+        current_track = (try? c.decodeIfPresent(String.self, forKey: .current_track)) ?? ""
+        current_artist = (try? c.decodeIfPresent(String.self, forKey: .current_artist)) ?? ""
+        current_art = (try? c.decodeIfPresent(String.self, forKey: .current_art)) ?? ""
+        current_duration = (try? c.decodeIfPresent(Double.self, forKey: .current_duration)) ?? 0.0
+        current_pos = (try? c.decodeIfPresent(Double.self, forKey: .current_pos)) ?? 0.0
+        music_paused = (try? c.decodeIfPresent(Bool.self, forKey: .music_paused)) ?? false
+        active_list_title = (try? c.decodeIfPresent(String.self, forKey: .active_list_title)) ?? "Search / List"
+        search_results = (try? c.decodeIfPresent([TrackItem].self, forKey: .search_results)) ?? []
+        playlists = (try? c.decodeIfPresent([PlaylistItem].self, forKey: .playlists)) ?? []
+        levels = (try? c.decodeIfPresent(AudioLevels.self, forKey: .levels)) ?? AudioLevels()
+    }
+}
+
+final class StudioStore: ObservableObject {
+    @Published var state: StudioState?
+    @Published var soundSearch: String = ""
+    @Published var musicQuery: String = ""
+    @Published var listFilterQuery: String = ""
+    @Published var showSettings: Bool = false
+    @AppStorage("app_lang") var appLang: String = "en"
+    func tr(_ en: String, _ tr: String) -> String { appLang == "tr" ? tr : en }
+    func trPreset(_ id: String, _ fallback: String) -> String {
+        if appLang == "tr" { return fallback }
+        switch id {
+        case "clean": return "Clean"
+        case "studio_reverb", "reverb": return "Studio Reverb"
+        case "hamam": return "Bath Echo"
+        case "radio": return "Police Radio"
+        case "toaster": return "Toaster"
+        case "robot": return "Robot"
+        case "deep": return "Deep Voice"
+        case "chipmunk": return "Chipmunk"
+        case "demon": return "Demon"
+        case "helium": return "Helium"
+        case "cave": return "Cave"
+        case "megaphone": return "Megaphone"
+        case "alien": return "Alien"
+        case "stadium": return "Stadium"
+        default: return fallback
+        }
+    }
+    func trMusicPreset(_ id: String, _ fallback: String) -> String {
+        if appLang == "tr" { return fallback }
+        switch id {
+        case "clean": return "Clean"
+        case "slowed_reverb": return "Slowed + Reverb"
+        case "nightcore": return "Nightcore"
+        case "bass_boost": return "Bass Boost"
+        case "underwater": return "Underwater"
+        case "8d_audio": return "8D Audio"
+        case "lofi_radio": return "Lo-Fi Radio"
+        case "concert": return "Concert Hall"
+        default: return fallback
+        }
+    }
+    func trStatus(_ raw: String) -> String {
+        if appLang == "tr" { return raw }
+        return raw
+            .replacingOccurrences(of: "Aktif", with: "Active")
+            .replacingOccurrences(of: "Kulak:", with: "Out:")
+            .replacingOccurrences(of: "Gönder:", with: "Send:")
+            .replacingOccurrences(of: "Kapalı", with: "Off")
+            .replacingOccurrences(of: "Çalıyor • ", with: "Playing • ")
+            .replacingOccurrences(of: "Arama / Liste", with: "Search / List")
+            .replacingOccurrences(of: "Spotify Arama:", with: "Spotify Search:")
+            .replacingOccurrences(of: "Arama:", with: "Search:")
+            .replacingOccurrences(of: "ARAMA:", with: "SEARCH:")
+            .replacingOccurrences(of: "Spotify Beğenilen Şarkılar", with: "Spotify Liked Songs")
+            .replacingOccurrences(of: "Beğenilenler yüklendi", with: "Liked songs loaded")
+            .replacingOccurrences(of: "playlist listelendi", with: "playlists loaded")
+            .replacingOccurrences(of: "şarkı bulundu", with: "tracks found")
+            .replacingOccurrences(of: "parça", with: "tracks")
+            .replacingOccurrences(of: "Açılıyor:", with: "Opening:")
+            .replacingOccurrences(of: "Spotify bağlı değil", with: "Spotify not connected")
+            .replacingOccurrences(of: "Spotify duraklatıldı", with: "Spotify paused")
+            .replacingOccurrences(of: "Playlist hatası", with: "Playlist error")
+            .replacingOccurrences(of: "Ses akışı bulunamadı", with: "Audio stream not found")
+            .replacingOccurrences(of: "Hazır", with: "Ready")
+    }
+    @Published var engineConnected: Bool = false
+    @Published var isSearchingMusic: Bool = false
+
+    @Published var micGain: Double = 0.85
+    @Published var earMusicGain: Double = 0.75
+    @Published var dcMusicGain: Double = 0.75
+    @Published var bhGain: Double = 0.85
+    @Published var padGain: Double = 1.0
+    @Published var padPitch: Double = 1.0
+    @Published var micReverb: Double = 0.0
+    @Published var micPitchSemi: Double = 0.0
+    @Published var micDrive: Double = 0.0
+    @Published var micRobot: Double = 0.0
+    @Published var micBitcrush: Double = 0.0
+    @Published var micEcho: Double = 0.0
+    @Published var micChorus: Double = 0.0
+    @Published var musicPitchSemi: Double = 0.0
+    @Published var musicReverb: Double = 0.0
+    @Published var musicBass: Double = 0.0
+    @Published var musicLowpass: Double = 0.0
+    @Published var music8D: Double = 0.0
+    @Published var seekDraft: Double = 0.0
+    @Published var hotkeyDrafts: [String: String] = [:]
+
+    private let baseURL = URL(string: "http://127.0.0.1:18492")!
+    private var timer: Timer?
+    private var isDraggingSlider = false
+    private var isSeeking = false
+    private var lastArtworkURL: String = ""
+    private var cachedArtwork: MPMediaItemArtwork?
+
+    init() {
+        setupRemoteCommands()
+        ensureEngineRunning()
+        startPolling()
+    }
+
+    func setupRemoteCommands() {
+        let cc = MPRemoteCommandCenter.shared()
+
+        cc.togglePlayPauseCommand.isEnabled = true
+        cc.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            if let st = self.state, st.current_track.isEmpty, !st.search_results.isEmpty {
+                self.post("next_track", payload: ["step": 1])
+            } else {
+                self.post("toggle_pause")
+            }
+            return .success
+        }
+
+        cc.playCommand.isEnabled = true
+        cc.playCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            if let st = self.state, st.current_track.isEmpty, !st.search_results.isEmpty {
+                self.post("next_track", payload: ["step": 1])
+            } else {
+                self.post("toggle_pause", payload: ["paused": false])
+            }
+            return .success
+        }
+
+        cc.pauseCommand.isEnabled = true
+        cc.pauseCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            self.post("toggle_pause", payload: ["paused": true])
+            return .success
+        }
+
+        cc.stopCommand.isEnabled = true
+        cc.stopCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            self.post("stop_music")
+            return .success
+        }
+
+        cc.nextTrackCommand.isEnabled = true
+        cc.nextTrackCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            self.post("next_track", payload: ["step": 1])
+            return .success
+        }
+
+        cc.previousTrackCommand.isEnabled = true
+        cc.previousTrackCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            self.post("next_track", payload: ["step": -1])
+            return .success
+        }
+
+        cc.changePlaybackPositionCommand.isEnabled = true
+        cc.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let self = self,
+                  let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            self.post("seek_music", payload: ["seconds": posEvent.positionTime])
+            return .success
+        }
+    }
+
+    func updateNowPlaying(_ st: StudioState) {
+        let center = MPNowPlayingInfoCenter.default()
+        guard !st.current_track.isEmpty else {
+            center.playbackState = .stopped
+            center.nowPlayingInfo = nil
+            return
+        }
+
+        if st.current_art != lastArtworkURL {
+            lastArtworkURL = st.current_art
+            cachedArtwork = nil
+            if let url = URL(string: st.current_art), !st.current_art.isEmpty {
+                URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+                    guard let self = self, let data = data, let img = NSImage(data: data) else { return }
+                    let art = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
+                    DispatchQueue.main.async {
+                        if self.lastArtworkURL == st.current_art {
+                            self.cachedArtwork = art
+                        }
+                    }
+                }.resume()
+            }
+        }
+
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: st.current_track,
+            MPMediaItemPropertyArtist: st.current_artist.isEmpty ? "byk1lla Soundpad Studio" : st.current_artist,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: st.current_pos,
+            MPNowPlayingInfoPropertyPlaybackRate: st.music_paused ? 0.0 : 1.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        if st.current_duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = st.current_duration
+        }
+        if let art = cachedArtwork {
+            info[MPMediaItemPropertyArtwork] = art
+        }
+        center.nowPlayingInfo = info
+        center.playbackState = st.music_paused ? .paused : .playing
+    }
+
+    func setDragging(_ dragging: Bool) {
+        isDraggingSlider = dragging
+    }
+
+    func setSeeking(_ seeking: Bool) {
+        isSeeking = seeking
+    }
+
+    func ensureEngineRunning() {
+        var req = URLRequest(url: baseURL.appendingPathComponent("state"))
+        req.timeoutInterval = 0.5
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            let ok = (resp as? HTTPURLResponse)?.statusCode == 200
+            if !ok {
+                let proc = Process()
+                let home = FileManager.default.homeDirectoryForCurrentUser.path
+                proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                proc.arguments = ["-lc", "cd \(home)/soundpad && source .venv/bin/activate && nohup python3 engine_server.py >/tmp/byk1lla_engine.log 2>&1 &"]
+                try? proc.run()
+            }
+        }.resume()
+    }
+
+    func startPolling() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            self?.fetchState()
+        }
+    }
+
+    func fetchState() {
+        URLSession.shared.dataTask(with: baseURL.appendingPathComponent("state")) { [weak self] data, _, _ in
+            guard let self = self else { return }
+            guard let data = data, let decoded = try? JSONDecoder().decode(StudioState.self, from: data) else {
+                DispatchQueue.main.async { self.engineConnected = false }
+                return
+            }
+            DispatchQueue.main.async {
+                self.state = decoded
+                self.engineConnected = true
+                self.updateNowPlaying(decoded)
+                if !self.isSeeking {
+                    self.seekDraft = decoded.current_pos
+                }
+                if !self.isDraggingSlider {
+                    if abs(self.micGain - decoded.mic_gain) > 0.03 { self.micGain = decoded.mic_gain }
+                    if abs(self.earMusicGain - decoded.music_gain) > 0.03 { self.earMusicGain = decoded.music_gain }
+                    if abs(self.dcMusicGain - decoded.dc_music_gain) > 0.03 { self.dcMusicGain = decoded.dc_music_gain }
+                    if abs(self.bhGain - decoded.bh_gain) > 0.03 { self.bhGain = decoded.bh_gain }
+                    if abs(self.padGain - decoded.pad_gain) > 0.03 { self.padGain = decoded.pad_gain }
+                    if abs(self.padPitch - decoded.pad_pitch) > 0.02 { self.padPitch = decoded.pad_pitch }
+                    if abs(self.micReverb - decoded.mic_reverb) > 0.03 { self.micReverb = decoded.mic_reverb }
+                    if abs(self.micPitchSemi - decoded.mic_pitch_semi) > 0.2 { self.micPitchSemi = decoded.mic_pitch_semi }
+                    if abs(self.micDrive - decoded.mic_drive) > 0.03 { self.micDrive = decoded.mic_drive }
+                    if abs(self.micRobot - decoded.mic_robot) > 0.03 { self.micRobot = decoded.mic_robot }
+                    if abs(self.micBitcrush - decoded.mic_bitcrush) > 0.03 { self.micBitcrush = decoded.mic_bitcrush }
+                    if abs(self.micEcho - decoded.mic_echo) > 0.03 { self.micEcho = decoded.mic_echo }
+                    if abs(self.micChorus - decoded.mic_chorus) > 0.03 { self.micChorus = decoded.mic_chorus }
+                    if abs(self.musicPitchSemi - decoded.music_pitch_semi) > 0.2 { self.musicPitchSemi = decoded.music_pitch_semi }
+                    if abs(self.musicReverb - decoded.music_reverb) > 0.03 { self.musicReverb = decoded.music_reverb }
+                    if abs(self.musicBass - decoded.music_bass) > 0.03 { self.musicBass = decoded.music_bass }
+                    if abs(self.musicLowpass - decoded.music_lowpass) > 0.03 { self.musicLowpass = decoded.music_lowpass }
+                    if abs(self.music8D - decoded.music_8d) > 0.03 { self.music8D = decoded.music_8d }
+                }
+            }
+        }.resume()
+    }
+
+    func post(_ endpoint: String, payload: [String: Any] = [:], completion: (() -> Void)? = nil) {
+        var req = URLRequest(url: baseURL.appendingPathComponent(endpoint))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            DispatchQueue.main.async { completion?() }
+            guard let self = self, let data = data,
+                  let decoded = try? JSONDecoder().decode(StudioState.self, from: data) else { return }
+            DispatchQueue.main.async {
+                self.state = decoded
+                self.engineConnected = true
+                self.updateNowPlaying(decoded)
+            }
+        }.resume()
+    }
+
+    func searchMusicNow() {
+        let q = musicQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        isSearchingMusic = true
+        post("search", payload: ["query": q]) { [weak self] in
+            self?.isSearchingMusic = false
+        }
+    }
+
+    func loadLikedTracks() {
+        listFilterQuery = ""
+        isSearchingMusic = true
+        post("spotify_liked") { [weak self] in
+            self?.isSearchingMusic = false
+        }
+    }
+
+    func loadPlaylists() {
+        listFilterQuery = ""
+        isSearchingMusic = true
+        post("spotify_playlists") { [weak self] in
+            self?.isSearchingMusic = false
+        }
+    }
+
+    func openFilePicker() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.audio, .mpeg4Movie, .movie, .mp3, .wav]
+        if panel.runModal() == .OK {
+            let paths = panel.urls.map { $0.path }
+            post("import", payload: ["paths": paths])
+        }
+    }
+}
+
+func formatTime(_ sec: Double) -> String {
+    let total = max(0, Int(sec))
+    return String(format: "%d:%02d", total / 60, total % 60)
+}
+
+struct LevelMeterBar: View {
+    let title: String
+    let value: Double
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.secondary)
+                Spacer()
+                Text("\(min(100, Int(value * 260)))%")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundColor(tint)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(LinearGradient(colors: [tint.opacity(0.75), tint], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(4, min(geo.size.width, geo.size.width * CGFloat(value * 2.6))))
+                        .animation(.easeOut(duration: 0.14), value: value)
+                }
+            }
+            .frame(height: 6)
+        }
+    }
+}
+
+struct GainCard: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    let accent: Color
+    @Binding var value: Double
+    let onEditing: (Bool) -> Void
+    let onCommit: (Double) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(accent)
+                    .frame(width: 28, height: 28)
+                    .background(accent.opacity(0.15))
+                    .cornerRadius(8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                    Text(subtitle).font(.system(size: 10)).foregroundColor(.secondary)
+                }
+                Spacer()
+                Text("\(Int(round(value * 100)))%")
+                    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundColor(accent)
+            }
+            Slider(value: $value, in: 0...1.5, step: 0.02) { editing in
+                onEditing(editing)
+                onCommit(value)
+            }
+            .tint(accent)
+            .onChange(of: value) { _, newVal in
+                onCommit(newVal)
+            }
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(14)
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+}
+
+struct SoundCardView: View {
+    let fname: String
+    let duration: Double
+    let progress: Double
+    let isPlaying: Bool
+    let isLoop: Bool
+    let savedHotkey: String
+    @ObservedObject var store: StudioStore
+
+    var cleanName: String {
+        (fname as NSString).deletingPathExtension
+    }
+
+    var body: some View {
+        let draftBinding = Binding<String>(
+            get: { store.hotkeyDrafts[fname] ?? savedHotkey },
+            set: { store.hotkeyDrafts[fname] = $0 }
+        )
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button(action: {
+                    store.post("play", payload: ["filename": fname])
+                }) {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(isPlaying ? Color.white.opacity(0.22) : Color.blue.opacity(0.25))
+                                .frame(width: 28, height: 28)
+                            Image(systemName: isPlaying ? "waveform" : "play.fill")
+                                .font(.system(size: 12, weight: .bold))
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(cleanName)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                            Text(duration > 0 ? formatTime(duration) : store.tr("Sound Clip", "Ses Efekti"))
+                                .font(.system(size: 10, design: .monospaced))
+                                .opacity(0.8)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(isPlaying ? .green : .blue)
+
+                Button(action: {
+                    store.post("stop_sound", payload: ["filename": fname])
+                }) {
+                    Image(systemName: "stop.fill")
+                        .frame(width: 18, height: 26)
+                }
+                .buttonStyle(.bordered)
+                .tint(.red)
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(isPlaying ? Color.green : Color.blue.opacity(0.35))
+                        .frame(width: isPlaying ? max(6, geo.size.width * CGFloat(progress)) : 0)
+                        .animation(.linear(duration: 0.2), value: progress)
+                }
+            }
+            .frame(height: 4)
+
+            HStack(spacing: 6) {
+                Toggle("Loop", isOn: Binding(
+                    get: { isLoop },
+                    set: { store.post("loop", payload: ["filename": fname, "enabled": $0]) }
+                ))
+                .toggleStyle(.checkbox)
+                .font(.caption)
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Image(systemName: "keyboard")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                    TextField(store.tr("Key", "Tuş"), text: draftBinding)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 38)
+                        .font(.caption.monospaced())
+                    Button("OK") {
+                        let val = store.hotkeyDrafts[fname] ?? savedHotkey
+                        store.post("hotkey", payload: ["filename": fname, "hotkey": val])
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                Button(action: {
+                    store.post("delete", payload: ["filename": fname])
+                }) {
+                    Image(systemName: "trash")
+                        .font(.caption2)
+                        .foregroundColor(.red.opacity(0.85))
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 4)
+            }
+        }
+        .padding(12)
+        .background(
+            LinearGradient(
+                colors: isPlaying
+                    ? [Color.green.opacity(0.14), Color.white.opacity(0.04)]
+                    : [Color.white.opacity(0.06), Color.white.opacity(0.03)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isPlaying ? Color.green.opacity(0.75) : Color.white.opacity(0.09), lineWidth: isPlaying ? 1.5 : 1)
+        )
+    }
+}
+
+struct ContentView: View {
+    @ObservedObject var store: StudioStore
+
+    private let micPresets: [(id: String, label: String, icon: String)] = [
+        ("clean", "Temiz", "mic.fill"),
+        ("studio_reverb", "Stüdyo Reverb", "waveform.path.ecg"),
+        ("hamam", "Hamam Yankısı", "building.columns.fill"),
+        ("radio", "Polis Telsizi", "antenna.radiowaves.left.and.right"),
+        ("megaphone", "Megafon", "megaphone.fill"),
+        ("toaster", "Tost Makinesi", "cpu"),
+        ("robot", "Robot", "desktopcomputer"),
+        ("alien", "Uzaylı", "sparkles"),
+        ("deep", "Kalın Ses", "arrow.down.circle.fill"),
+        ("demon", "Şeytan", "flame.fill"),
+        ("chipmunk", "Sincap", "arrow.up.circle.fill"),
+        ("helium", "Helyum", "balloon.fill"),
+        ("cave", "Mağara", "mountain.2.fill"),
+        ("stadium", "Stadyum", "sportscourt.fill"),
+    ]
+
+    private let musicPresets: [(id: String, label: String, icon: String)] = [
+        ("clean", "Temiz", "music.note"),
+        ("slowed_reverb", "Slowed + Reverb", "moon.stars.fill"),
+        ("nightcore", "Nightcore", "bolt.fill"),
+        ("bass_boost", "Bass Boost", "hifispeaker.fill"),
+        ("underwater", "Su Altı", "drop.fill"),
+        ("8d_audio", "8D Audio", "headphones"),
+        ("lofi_radio", "Lo-Fi Radyo", "radio.fill"),
+        ("concert", "Konser Salonu", "music.mic"),
+    ]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.05, green: 0.07, blue: 0.11), Color(red: 0.08, green: 0.10, blue: 0.16)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                headerBar
+
+                if let st = store.state {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            musicPlayerDeck(st)
+                            musicFxSection(st)
+                            mixerGrid(st)
+                            micFxSection(st)
+                            routingPanel(st)
+                            soundpadSection(st)
+                        }
+                        .padding(.bottom, 16)
+                    }
+                } else {
+                    Spacer()
+                    ProgressView(store.tr("Connecting to audio engine...", "Ses motoruna bağlanılıyor..."))
+                        .controlSize(.large)
+                    Spacer()
+                }
+            }
+            .padding(18)
+        }
+        .frame(minWidth: 1060, minHeight: 820)
+        .sheet(isPresented: $store.showSettings) {
+            if let st = store.state {
+                SettingsSheetView(store: store, st: st)
+                    .preferredColorScheme(.dark)
+            }
+        }
+        .onAppear {
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if let responder = NSApp.keyWindow?.firstResponder, responder is NSTextView {
+                    return event
+                }
+                if event.keyCode == 53 {
+                    store.post("stop_all")
+                    return nil
+                }
+                if let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty,
+                   let hotkeys = store.state?.hotkeys {
+                    if let matched = hotkeys.first(where: { $0.value.lowercased() == chars })?.key {
+                        store.post("play", payload: ["filename": matched])
+                        return nil
+                    }
+                }
+                return event
+            }
+        }
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(LinearGradient(colors: [.green, .mint], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 40, height: 40)
+                Image(systemName: "waveform")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.black)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("byk1lla Soundpad Studio")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(store.engineConnected ? Color.green : Color.orange)
+                        .frame(width: 7, height: 7)
+                    Text(store.trStatus(store.state?.status ?? store.tr("Starting engine...", "Motor başlatılıyor...")))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+
+            Spacer()
+
+            if let st = store.state {
+                Toggle(store.tr("Overlap", "Üst üste çal"), isOn: Binding(
+                    get: { st.overlap },
+                    set: { store.post("settings", payload: ["overlap": $0]) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            Button(action: { store.openFilePicker() }) {
+                Label(store.tr("Add Audio / MP4", "Ses / MP4 Ekle"), systemImage: "plus.circle.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.blue)
+
+            Picker("", selection: $store.appLang) { Text("EN").tag("en"); Text("TR").tag("tr") }.pickerStyle(.segmented).frame(width: 84)
+            Button(action: { store.showSettings = true }) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .help(store.tr("Settings", "Ayarlar"))
+
+            Button(action: { store.post("stop_all") }) {
+                Label(store.tr("Mute All (Esc)", "Sustur (Esc)"), systemImage: "stop.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.09), lineWidth: 1))
+    }
+
+    private func musicPlayerDeck(_ st: StudioState) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Group {
+                    if let url = URL(string: st.current_art), !st.current_art.isEmpty {
+                        AsyncImage(url: url) { img in
+                            img.resizable().scaledToFill()
+                        } placeholder: {
+                            Color.white.opacity(0.08)
+                        }
+                    } else {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14).fill(Color.green.opacity(0.15))
+                            Image(systemName: "music.note").font(.title).foregroundColor(.green)
+                        }
+                    }
+                }
+                .frame(width: 74, height: 74)
+                .cornerRadius(14)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text("BYK1LLA MUSIC CLIENT")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.green.opacity(0.2))
+                            .foregroundColor(.green)
+                            .cornerRadius(99)
+                        Text(store.trStatus(st.music_status))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Text(st.current_track.isEmpty ? store.tr("No track playing", "Çalan parça yok") : st.current_track)
+                        .font(.system(size: 16, weight: .bold))
+                        .lineLimit(1)
+
+                    if !st.current_artist.isEmpty {
+                        Text(st.current_artist)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    if st.current_duration > 0 {
+                        HStack(spacing: 8) {
+                            Text(formatTime(store.seekDraft))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundColor(.secondary)
+                            Slider(
+                                value: $store.seekDraft,
+                                in: 0...max(1.0, st.current_duration),
+                                onEditingChanged: { editing in
+                                    store.setSeeking(editing)
+                                    if !editing {
+                                        store.post("seek_music", payload: ["seconds": store.seekDraft])
+                                    }
+                                }
+                            )
+                            .tint(.green)
+                            Text(formatTime(st.current_duration))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button(action: { store.post("next_track", payload: ["step": -1]) }) {
+                            Image(systemName: "backward.fill")
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button(action: { store.post("toggle_pause") }) {
+                            Image(systemName: st.music_paused ? "play.fill" : "pause.fill")
+                                .frame(width: 24)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.green)
+
+                        Button(action: { store.post("next_track", payload: ["step": 1]) }) {
+                            Image(systemName: "forward.fill")
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button(action: { store.post("stop_music") }) {
+                            Image(systemName: "stop.fill")
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                    }
+
+                    HStack(spacing: 12) {
+                        Toggle(store.tr("Auto Queue", "Otomatik sıra"), isOn: Binding(
+                            get: { st.autoplay_next },
+                            set: { store.post("settings", payload: ["autoplay_next": $0]) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+
+                        Toggle(store.tr("Follow External Spotify", "Harici Spoti takip"), isOn: Binding(
+                            get: { st.live_follow },
+                            set: { store.post("settings", payload: ["live_follow": $0]) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.secondary)
+                TextField(store.tr("Search song, album or artist (Enter)...", "Şarkı, albüm veya sanatçı ara (Enter)..."), text: $store.musicQuery)
+                    .textFieldStyle(.plain)
+                    .onSubmit {
+                        store.searchMusicNow()
+                    }
+
+                if store.isSearchingMusic {
+                    ProgressView().controlSize(.small)
+                }
+
+                Button(store.tr("Search", "Ara")) {
+                    store.searchMusicNow()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+
+                Button(action: { store.loadLikedTracks() }) {
+                    Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
+                }
+                .buttonStyle(.bordered)
+
+                Button(action: { store.loadPlaylists() }) {
+                    Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(10)
+            .background(Color.black.opacity(0.28))
+            .cornerRadius(10)
+
+            if st.view_mode == "playlists" && !st.playlists.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(store.tr("YOUR PLAYLISTS (\(st.playlists.count)) — CLICK TO OPEN", "PLAYLISTLERİN (\(st.playlists.count)) — AÇMAK İÇİN TIKLA"))
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
+                            ForEach(st.playlists) { pl in
+                                Button(action: {
+                                    store.listFilterQuery = ""
+                                    store.post("spotify_playlist_tracks", payload: [
+                                        "id": pl.id,
+                                        "name": pl.name,
+                                        "art": pl.art,
+                                    ])
+                                }) {
+                                    HStack(spacing: 10) {
+                                        Group {
+                                            if let url = URL(string: pl.art), !pl.art.isEmpty {
+                                                AsyncImage(url: url) { img in
+                                                    img.resizable().scaledToFill()
+                                                } placeholder: {
+                                                    Color.white.opacity(0.1)
+                                                }
+                                            } else {
+                                                ZStack {
+                                                    Color.green.opacity(0.2)
+                                                    Image(systemName: "music.note.list").foregroundColor(.green)
+                                                }
+                                            }
+                                        }
+                                        .frame(width: 48, height: 48)
+                                        .cornerRadius(8)
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(pl.name)
+                                                .font(.system(size: 13, weight: .bold))
+                                                .foregroundColor(.primary)
+                                                .lineLimit(1)
+                                            Text(pl.count > 0 ? store.tr("\(pl.count) tracks", "\(pl.count) parça") : (pl.owner ?? "Playlist"))
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(1)
+                                        }
+
+                                        Spacer(minLength: 4)
+
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundColor(.green)
+                                    }
+                                    .padding(8)
+                                    .background(Color.white.opacity(0.06))
+                                    .cornerRadius(12)
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.09), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 220)
+                }
+            } else if !st.search_results.isEmpty {
+                let filteredTracks = st.search_results.filter {
+                    store.listFilterQuery.isEmpty
+                    || $0.title.localizedCaseInsensitiveContains(store.listFilterQuery)
+                    || $0.artist.localizedCaseInsensitiveContains(store.listFilterQuery)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        if st.view_mode == "playlist_detail" {
+                            Button(action: {
+                                store.listFilterQuery = ""
+                                store.post("show_playlists")
+                            }) {
+                                Label(store.tr("Playlists", "Playlistler"), systemImage: "chevron.left")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+
+                            if let artStr = st.active_playlist?.art, let url = URL(string: artStr), !artStr.isEmpty {
+                                AsyncImage(url: url) { img in
+                                    img.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.white.opacity(0.1)
+                                }
+                                .frame(width: 28, height: 28)
+                                .cornerRadius(6)
+                            }
+                        }
+
+                        Text("\(store.trStatus(st.active_list_title).uppercased()) (\(filteredTracks.count)/\(st.search_results.count))")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.green)
+                            .lineLimit(1)
+
+                        if let first = filteredTracks.first {
+                            Button(action: {
+                                store.post("play_track", payload: [
+                                    "id": first.id,
+                                    "uri": first.uri ?? "",
+                                    "title": first.title,
+                                    "artist": first.artist,
+                                    "art": first.art,
+                                    "duration": first.duration,
+                                    "url": first.url,
+                                ])
+                            }) {
+                                Label(store.tr("Play All", "Baştan Çal"), systemImage: "play.fill")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.green)
+                            .controlSize(.small)
+                        }
+
+                        Toggle(isOn: Binding(
+                            get: { st.shuffle_mode },
+                            set: { store.post("settings", payload: ["shuffle_mode": $0]) }
+                        )) {
+                            Label(store.tr("Shuffle", "Karışık"), systemImage: "shuffle")
+                                .font(.caption2)
+                        }
+                        .toggleStyle(.button)
+                        .tint(.orange)
+                        .controlSize(.small)
+
+                        Spacer()
+
+                        HStack(spacing: 5) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                                .font(.caption)
+                                .foregroundColor(.green)
+                            TextField(store.tr("Filter in list...", "Liste içinde ara..."), text: $store.listFilterQuery)
+                                .textFieldStyle(.plain)
+                                .font(.caption)
+                                .frame(width: 165)
+                            if !store.listFilterQuery.isEmpty {
+                                Button(action: { store.listFilterQuery = "" }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.3))
+                        .cornerRadius(8)
+                    }
+
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 8)], spacing: 8) {
+                            ForEach(Array(filteredTracks.enumerated()), id: \.element.id) { idx, item in
+                                let isCurrent = (item.title == st.current_track && !st.current_track.isEmpty)
+                                Button(action: {
+                                    store.post("play_track", payload: [
+                                        "id": item.id,
+                                        "uri": item.uri ?? "",
+                                        "title": item.title,
+                                        "artist": item.artist,
+                                        "art": item.art,
+                                        "duration": item.duration,
+                                        "url": item.url,
+                                    ])
+                                }) {
+                                    HStack(spacing: 10) {
+                                        Text("\(idx + 1)")
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundColor(isCurrent ? .green : .secondary)
+                                            .frame(width: 22, alignment: .trailing)
+
+                                        AsyncImage(url: URL(string: item.art)) { img in
+                                            img.resizable().scaledToFill()
+                                        } placeholder: {
+                                            Color.white.opacity(0.1)
+                                        }
+                                        .frame(width: 40, height: 40)
+                                        .cornerRadius(7)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.title)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundColor(isCurrent ? .green : .primary)
+                                                .lineLimit(1)
+                                            Text("\(item.artist) • \(formatTime(item.duration))")
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(1)
+                                        }
+
+                                        Spacer(minLength: 4)
+
+                                        Image(systemName: isCurrent ? "waveform" : "play.circle.fill")
+                                            .font(.title3)
+                                            .foregroundColor(.green)
+                                    }
+                                    .padding(8)
+                                    .background(isCurrent ? Color.green.opacity(0.16) : Color.white.opacity(0.06))
+                                    .cornerRadius(12)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 225)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.25), lineWidth: 1))
+    }
+
+    private func mixerGrid(_ st: StudioState) -> some View {
+        VStack(spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
+                GainCard(icon: "headphones", title: store.tr("Headphone Music", "Kulaklık Müziği"), subtitle: store.tr("Local only", "Sadece sana"), accent: .green, value: $store.earMusicGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["music_gain": $0])
+                }
+                GainCard(icon: "bubble.left.and.waveform.fill", title: store.tr("Discord Music", "Discord Müziği"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .indigo, value: $store.dcMusicGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["dc_music_gain": $0])
+                }
+                GainCard(icon: "mic.fill", title: store.tr("Microphone", "Mikrofon"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .cyan, value: $store.micGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["mic_gain": $0])
+                }
+                GainCard(icon: "sparkles", title: "Soundpad", subtitle: store.tr("Sound clips", "Efekt sesleri"), accent: .orange, value: $store.padGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["pad_gain": $0])
+                }
+                GainCard(icon: "cable.connector", title: store.tr("Virtual Input", "Sanal Giriş"), subtitle: "BH_IN", accent: .purple, value: $store.bhGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["bh_gain": $0])
+                }
+            }
+
+            HStack(spacing: 16) {
+                LevelMeterBar(title: store.tr("Music Stream", "Müzik Akışı"), value: st.levels.music, tint: .green)
+                LevelMeterBar(title: store.tr("Headphone Out (OUT)", "Kulaklık Çıkışı (OUT)"), value: st.levels.ear, tint: .mint)
+                LevelMeterBar(title: store.tr("Discord Line (SEND)", "Discord Hattı (SEND)"), value: st.levels.send, tint: .indigo)
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+        }
+    }
+
+    private func fxSlider(
+        title: String,
+        valueText: String,
+        tint: Color,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double,
+        settingKey: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.caption2).foregroundColor(.secondary)
+                Spacer()
+                Text(valueText).font(.caption2.monospacedDigit()).foregroundColor(tint)
+            }
+            Slider(value: value, in: range, step: step) { editing in
+                store.setDragging(editing)
+                store.post("settings", payload: [settingKey: value.wrappedValue])
+            }
+            .tint(tint)
+            .onChange(of: value.wrappedValue) { _, v in
+                store.post("settings", payload: [settingKey: v])
+            }
+        }
+    }
+
+    private func musicFxSection(_ st: StudioState) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "waveform.and.magnifyingglass")
+                        .foregroundColor(.purple)
+                    Text(store.tr("LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)", "CANLI ŞARKI FX (PITCH • REVERB • BASS • 8D)"))
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    store.post("music_preset", payload: ["preset": "clean"])
+                }) {
+                    Label(store.tr("Reset FX", "FX Sıfırla"), systemImage: "arrow.counterclockwise")
+                        .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], spacing: 8) {
+                ForEach(musicPresets, id: \.id) { preset in
+                    let selected = (st.music_fx_preset == preset.id)
+                    Button(action: {
+                        store.post("music_preset", payload: ["preset": preset.id])
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: preset.icon)
+                                .font(.caption)
+                            Text(store.trMusicPreset(preset.id, preset.label))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(selected ? Color.purple : Color.white.opacity(0.07))
+                        .foregroundColor(selected ? .white : .primary)
+                        .cornerRadius(10)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 5), spacing: 10) {
+                fxSlider(
+                    title: store.tr("Music Pitch", "Şarkı Tonu (Pitch)"),
+                    valueText: String(format: "%+.1f st", store.musicPitchSemi),
+                    tint: .purple,
+                    value: $store.musicPitchSemi,
+                    range: -12...12,
+                    step: 0.5,
+                    settingKey: "music_pitch_semi"
+                )
+                fxSlider(
+                    title: store.tr("Reverb / Space", "Reverb / Yankı"),
+                    valueText: "\(Int(store.musicReverb * 100))%",
+                    tint: .cyan,
+                    value: $store.musicReverb,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "music_reverb"
+                )
+                fxSlider(
+                    title: store.tr("Bass Boost", "Bass Güçlendir"),
+                    valueText: "\(Int(store.musicBass * 100))%",
+                    tint: .orange,
+                    value: $store.musicBass,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "music_bass"
+                )
+                fxSlider(
+                    title: store.tr("Underwater (LPF)", "Su Altı (Filtre)"),
+                    valueText: "\(Int(store.musicLowpass * 100))%",
+                    tint: .blue,
+                    value: $store.musicLowpass,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "music_lowpass"
+                )
+                fxSlider(
+                    title: store.tr("8D Surround", "8D Çevresel"),
+                    valueText: "\(Int(store.music8D * 100))%",
+                    tint: .mint,
+                    value: $store.music8D,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "music_8d"
+                )
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.purple.opacity(0.28), lineWidth: 1))
+    }
+
+    private func micFxSection(_ st: StudioState) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "wand.and.stars")
+                        .foregroundColor(.cyan)
+                    Text(store.tr("LIVE MIC FX (AUDIO SENT TO DISCORD)", "CANLI MİKROFON FX (DISCORD'A GİDEN SES)"))
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.secondary)
+                    Text(st.has_pedalboard ? "Pedalboard Studio DSP" : "Native DSP")
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.cyan.opacity(0.16))
+                        .foregroundColor(.cyan)
+                        .cornerRadius(6)
+                }
+
+                Spacer()
+
+                Button(action: {
+                    store.post("mic_preset", payload: ["preset": "clean"])
+                }) {
+                    Label(store.tr("Reset", "Sıfırla"), systemImage: "arrow.counterclockwise")
+                        .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Toggle(store.tr("Hear Yourself (Monitor)", "Kendini Duy (Monitör)"), isOn: Binding(
+                    get: { st.mic_monitor },
+                    set: { store.post("settings", payload: ["mic_monitor": $0]) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], spacing: 8) {
+                ForEach(micPresets, id: \.id) { preset in
+                    let selected = (st.mic_fx_preset == preset.id)
+                    Button(action: {
+                        store.post("mic_preset", payload: ["preset": preset.id])
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: preset.icon)
+                                .font(.caption)
+                            Text(store.trPreset(preset.id, preset.label))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(selected ? Color.cyan : Color.white.opacity(0.07))
+                        .foregroundColor(selected ? .black : .primary)
+                        .cornerRadius(10)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 10) {
+                fxSlider(
+                    title: store.tr("Reverb / Echo", "Reverb / Yankı"),
+                    valueText: "\(Int(store.micReverb * 100))%",
+                    tint: .cyan,
+                    value: $store.micReverb,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_reverb"
+                )
+                fxSlider(
+                    title: store.tr("Voice Pitch", "Ses Tonu (Pitch)"),
+                    valueText: String(format: "%+.1f st", store.micPitchSemi),
+                    tint: .purple,
+                    value: $store.micPitchSemi,
+                    range: -12...12,
+                    step: 0.5,
+                    settingKey: "mic_pitch_semi"
+                )
+                fxSlider(
+                    title: store.tr("Radio / Drive", "Telsiz / Drive"),
+                    valueText: "\(Int(store.micDrive * 100))%",
+                    tint: .orange,
+                    value: $store.micDrive,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_drive"
+                )
+                fxSlider(
+                    title: store.tr("Echo / Delay", "Eko / Gecikme"),
+                    valueText: "\(Int(store.micEcho * 100))%",
+                    tint: .mint,
+                    value: $store.micEcho,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_echo"
+                )
+                fxSlider(
+                    title: store.tr("Chorus / Wide", "Chorus / Geniş"),
+                    valueText: "\(Int(store.micChorus * 100))%",
+                    tint: .indigo,
+                    value: $store.micChorus,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_chorus"
+                )
+                fxSlider(
+                    title: store.tr("Robot (Ring Mod)", "Robot Mod"),
+                    valueText: "\(Int(store.micRobot * 100))%",
+                    tint: .teal,
+                    value: $store.micRobot,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_robot"
+                )
+                fxSlider(
+                    title: store.tr("Bitcrush / Lo-Fi", "Bitcrush / Tost"),
+                    valueText: "\(Int(store.micBitcrush * 100))%",
+                    tint: .pink,
+                    value: $store.micBitcrush,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_bitcrush"
+                )
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.22), lineWidth: 1))
+    }
+
+    private func routingPanel(_ st: StudioState) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(store.tr("AUDIO ROUTING (44.1 kHz LOCKED)", "SES YÖNLENDİRME (44.1 kHz KİLİTLİ)"))
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.secondary)
+                Spacer()
+                Toggle(store.tr("Send to Discord / SEND line", "Discord / SEND hattına gönder"), isOn: Binding(
+                    get: { st.send_enabled },
+                    set: { store.post("devices", payload: ["send_enabled": $0]) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 12) {
+                devicePicker(store.tr("Headphones (OUT)", "Kulaklık (OUT)"), items: st.devices.outputs, selection: Binding(
+                    get: { st.out_device },
+                    set: { store.post("devices", payload: ["out_device": $0]) }
+                ))
+                devicePicker("Discord (SEND)", items: st.devices.outputs, selection: Binding(
+                    get: { st.send_device },
+                    set: { store.post("devices", payload: ["send_device": $0]) }
+                ))
+                devicePicker(store.tr("Virtual Input (BH_IN)", "Sanal Giriş (BH_IN)"), items: st.devices.inputs, selection: Binding(
+                    get: { st.bh_device },
+                    set: { store.post("devices", payload: ["bh_device": $0]) }
+                ))
+                devicePicker(store.tr("Microphone (MIC)", "Mikrofon (MIC)"), items: st.devices.inputs, selection: Binding(
+                    get: { st.mic_device },
+                    set: { store.post("devices", payload: ["mic_device": $0]) }
+                ))
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    private func devicePicker(_ label: String, items: [AudioDeviceItem], selection: Binding<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption2).foregroundColor(.secondary)
+            Picker(label, selection: selection) {
+                ForEach(items) { item in
+                    Text("[\(item.index)] \(item.name)").tag(item.index)
+                }
+            }
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func soundpadSection(_ st: StudioState) -> some View {
+        let filtered = st.sounds.filter { store.soundSearch.isEmpty || $0.localizedCaseInsensitiveContains(store.soundSearch) }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text(store.tr("SOUNDPAD CLIPS (\(filtered.count))", "SOUNDPAD EFEKTLERİ (\(filtered.count))"))
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 6) {
+                    Image(systemName: "tuningfork")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                    Text("Pitch: \(String(format: "%.2fx", store.padPitch))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(.orange)
+                    Slider(value: $store.padPitch, in: 0.7...1.4, step: 0.02) { editing in
+                        store.setDragging(editing)
+                        store.post("settings", payload: ["pad_pitch": store.padPitch])
+                    }
+                    .frame(width: 110)
+                    .tint(.orange)
+                    .onChange(of: store.padPitch) { _, val in
+                        store.post("settings", payload: ["pad_pitch": val])
+                    }
+                    Button("1.0x") {
+                        store.padPitch = 1.0
+                        store.post("settings", payload: ["pad_pitch": 1.0])
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.white.opacity(0.05))
+                .cornerRadius(8)
+
+                Spacer()
+
+                TextField(store.tr("Search clips...", "Efekt ara..."), text: $store.soundSearch)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 210)
+            }
+
+            if filtered.isEmpty {
+                Text(store.tr("No clips yet. Use 'Add Audio / MP4' at the top right.", "Henüz efekt yok. Sağ üstteki 'Ses / MP4 Ekle' butonunu kullan."))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .padding(.vertical, 20)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 10)], spacing: 10) {
+                    ForEach(filtered, id: \.self) { fname in
+                        SoundCardView(
+                            fname: fname,
+                            duration: st.durations[fname] ?? 0.0,
+                            progress: st.playing_progress[fname] ?? 0.0,
+                            isPlaying: st.playing.contains(fname),
+                            isLoop: st.loops[fname] ?? false,
+                            savedHotkey: st.hotkeys[fname] ?? "",
+                            store: store
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct SettingsSheetView: View {
+    @ObservedObject var store: StudioStore
+    let st: StudioState
+    @Environment(\.dismiss) var dismiss
+
+    private var liveState: StudioState { store.state ?? st }
+
+    var body: some View {
+        let cur = liveState
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundColor(.green)
+                    .font(.title2)
+                Text(store.tr("Studio & Engine Settings", "Stüdyo ve Ses Motoru Ayarları"))
+                    .font(.title3.bold())
+                Spacer()
+                Button(store.tr("Done", "Kapat")) { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+            }
+
+            Divider()
+
+            // Engine Actions
+            VStack(alignment: .leading, spacing: 8) {
+                Text(store.tr("AUDIO ENGINE CONTROLS", "SES MOTORU YÖNETİMİ"))
+                    .font(.caption.bold())
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    Button(action: { store.post("restart_engine") }) {
+                        Label(store.tr("Restart Engine", "Motoru Yeniden Başlat"), systemImage: "arrow.clockwise.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+
+                    Button(action: { store.post("rescan_devices") }) {
+                        Label(store.tr("Reset Audio Streams", "Ses Akışını Sıfırla"), systemImage: "waveform.path.ecg")
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(action: { store.post("clear_cache") }) {
+                        Label(store.tr("Clear Sound Cache", "Ses Önbelleğini Temizle"), systemImage: "trash")
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+
+            // DSP & Playback Preferences
+            VStack(alignment: .leading, spacing: 10) {
+                Text(store.tr("AUDIO & PLAYBACK PREFERENCES", "SES VE OYNATMA TERCİHLERİ"))
+                    .font(.caption.bold())
+                    .foregroundColor(.secondary)
+
+                Toggle(store.tr("Auto-Queue Next Track", "Otomatik Sıradaki Şarkıya Geç"), isOn: Binding(
+                    get: { cur.autoplay_next },
+                    set: { store.post("settings", payload: ["autoplay_next": $0]) }
+                ))
+
+                Toggle(store.tr("Follow External Spotify App", "Harici Spotify Uygulamasını Takip Et"), isOn: Binding(
+                    get: { cur.live_follow },
+                    set: { store.post("settings", payload: ["live_follow": $0]) }
+                ))
+
+                Toggle(store.tr("Overlap Soundpad Clips", "Soundpad Seslerini Üst Üste Çal"), isOn: Binding(
+                    get: { cur.overlap },
+                    set: { store.post("settings", payload: ["overlap": $0]) }
+                ))
+
+                Toggle(store.tr("Master Output Limiter (Anti-Clip)", "Çıkış Limitleyici (Patlama Önleyici)"), isOn: Binding(
+                    get: { cur.limiter_enabled ?? true },
+                    set: { store.post("settings", payload: ["limiter_enabled": $0]) }
+                ))
+
+                HStack {
+                    Text(store.tr("Mic Noise Gate Threshold", "Mikrofon Gürültü Kapısı"))
+                        .font(.subheadline)
+                    Spacer()
+                    Text(String(format: "%.0f%%", (cur.noise_gate ?? 0.0) * 100))
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
+                Slider(value: Binding(
+                    get: { cur.noise_gate ?? 0.0 },
+                    set: { store.post("settings", payload: ["noise_gate": $0]) }
+                ), in: 0...0.25)
+                .tint(.green)
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+
+            // Engine Logs
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(store.tr("LIVE ENGINE LOGS (127.0.0.1:18492)", "CANLI MOTOR KAYITLARI (127.0.0.1:18492)"))
+                        .font(.caption.bold())
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button(store.tr("Refresh", "Yenile")) { store.fetchState() }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                }
+
+                ScrollView {
+                    Text((cur.engine_logs ?? "").isEmpty
+                         ? store.tr("Engine running cleanly (no errors).", "Motor sorunsuz çalışıyor (hata yok).")
+                         : (cur.engine_logs ?? ""))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(.green)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                }
+                .frame(height: 110)
+                .background(Color.black.opacity(0.45))
+                .cornerRadius(8)
+            }
+        }
+        .padding(18)
+        .frame(width: 560)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var window: NSWindow!
+    let store = StudioStore()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let contentView = ContentView(store: store).preferredColorScheme(.dark)
+        let args = CommandLine.arguments
+        let captureIdx = args.firstIndex(of: "--capture-screenshots")
+        let captureDir = (captureIdx != nil && args.count > captureIdx! + 1) ? args[captureIdx! + 1] : nil
+
+        let winHeight: CGFloat = captureDir != nil ? 1320 : 840
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1120, height: winHeight),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.center()
+        window.title = "byk1lla Soundpad Studio"
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: contentView)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        if let outDir = captureDir {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+                guard let self = self else { return }
+                let fm = FileManager.default
+                try? fm.createDirectory(atPath: outDir, withIntermediateDirectories: true)
+
+                if let view = self.window.contentView {
+                    self.saveViewPNG(view, to: "\(outDir)/main-studio.png")
+                }
+
+                if let st = self.store.state {
+                    let settingsView = SettingsSheetView(store: self.store, st: st)
+                        .preferredColorScheme(.dark)
+                        .background(Color(red: 0.08, green: 0.10, blue: 0.15))
+                    let host = NSHostingView(rootView: settingsView)
+                    host.frame = NSRect(x: 0, y: 0, width: 580, height: 540)
+                    let tempWin = NSWindow(
+                        contentRect: host.frame,
+                        styleMask: [.borderless],
+                        backing: .buffered,
+                        defer: false
+                    )
+                    tempWin.contentView = host
+                    tempWin.layoutIfNeeded()
+                    self.saveViewPNG(host, to: "\(outDir)/settings-modal.png")
+                    tempWin.close()
+                }
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private func saveViewPNG(_ view: NSView, to path: String) {
+        view.layoutSubtreeIfNeeded()
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0,
+              let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        view.cacheDisplay(in: bounds, to: rep)
+        if let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: path))
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return true
+    }
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

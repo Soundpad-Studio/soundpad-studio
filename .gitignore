@@ -1,0 +1,28 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local user config & secrets (Spotify credentials, device IDs)
+config.json
+.env
+*.cache
+.byk1lla_spotify_cache
+
+# User sound clips (avoid committing copyrighted audio)
+sounds/*
+!sounds/.gitkeep
+
+# Legacy prototype scripts (excluded from clean open-source release)
+app.py
+desktop_pad.py
+mixer_pad.py
+web_pad.py
+
+# macOS build artifacts & OS junk
+.DS_Store
+*.icns
+AppIcon.iconset/
+build/
+dist/
