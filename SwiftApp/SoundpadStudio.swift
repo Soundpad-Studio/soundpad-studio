@@ -619,7 +619,7 @@ final class StudioStore: ObservableObject {
         cc.nextTrackCommand.isEnabled = true
         cc.nextTrackCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
-            withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 1.35, dampingFraction: 0.82)) {
                 self.deckACoinSpinDeg += 360.0
             }
             self.post("next_track", payload: ["step": 1])
@@ -629,7 +629,7 @@ final class StudioStore: ObservableObject {
         cc.previousTrackCommand.isEnabled = true
         cc.previousTrackCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
-            withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 1.35, dampingFraction: 0.82)) {
                 self.deckACoinSpinDeg -= 360.0
             }
             self.post("next_track", payload: ["step": -1])
@@ -2998,7 +2998,7 @@ struct ContentView: View {
 
                                 HStack(spacing: 10) {
                                     Button(action: {
-                                        withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                                        withAnimation(.spring(response: 1.35, dampingFraction: 0.82)) {
                                             store.deckACoinSpinDeg -= 360.0
                                         }
                                         store.post("next_track", payload: ["step": -1])
@@ -3018,7 +3018,7 @@ struct ContentView: View {
                                     .controlSize(.regular)
 
                                     Button(action: {
-                                        withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                                        withAnimation(.spring(response: 1.35, dampingFraction: 0.82)) {
                                             store.deckACoinSpinDeg += 360.0
                                         }
                                         store.post("next_track", payload: ["step": 1])

@@ -395,7 +395,7 @@
       stage.classList.toggle('hidden', !visible);
 
       const targetCf = hasB ? Math.max(0, Math.min(1, Number(state.crossfader || 0))) : 0;
-      smoothCf += (targetCf - smoothCf) * Math.min(1, dt * 10);
+      smoothCf += (targetCf - smoothCf) * Math.min(1, dt * 2.2);
 
       const lvls = state.levels || {};
       const rawLvl = Math.min(1, Math.max(Number(lvls.music || 0), Number(lvls.ear || 0)) * 2.8);
@@ -407,7 +407,7 @@
       }
 
       // Beat-reactive bounce + 3D Y-axis coin flip (Deck A <-> B 180deg + Track Change 360deg)
-      trackSpinDeg += (trackSpinTarget - trackSpinDeg) * Math.min(1, dt * 8);
+      trackSpinDeg += (trackSpinTarget - trackSpinDeg) * Math.min(1, dt * 2.4);
       const bounce = doBounce ? (1 + smoothLvl * 0.085) : 1.0;
       const rotY = smoothCf * 180 + trackSpinDeg;
       coin.style.transform = `scale(${bounce.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
