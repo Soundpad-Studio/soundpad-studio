@@ -2690,13 +2690,18 @@ def _smooth_crossfade(
     end_val: float,
     duration_sec: float = 7.0,
     respect_automix_stop: bool = True,
-):
+    cancel_check=None,
+) -> bool:
     """25 Hz S-curve smooth crossfade — never mutates Pedalboard PitchShift mid-fade (zero clicks)."""
     step_dt = 0.04
     steps = max(15, int(round(duration_sec / step_dt)))
     for i in range(1, steps + 1):
+        if stop_event.is_set():
+            return False
         if respect_automix_stop and automix_stop_event.is_set():
-            return
+            return False
+        if cancel_check is not None and cancel_check():
+            return False
         t = i / float(steps)
         # Smoothstep S-curve for musical DJ transition
         s = t * t * (3.0 - 2.0 * t)
@@ -2704,6 +2709,7 @@ def _smooth_crossfade(
         with state_lock:
             config["crossfader"] = max(0.0, min(1.0, val))
         time.sleep(step_dt)
+    return True
 
 
 def _automix_worker():
@@ -2812,9 +2818,19 @@ def _parse_ts_sec(raw) -> Optional[float]:
         return None
 
 
+_smart_mix_gen = 0
+
+
+def cancel_smart_mix():
+    """Cancel any in-flight Smart Mix countdown or crossfade immediately."""
+    global _smart_mix_gen
+    with state_lock:
+        _smart_mix_gen += 1
+
+
 def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
-    """Jump/wait to Deck A timestamp, drop Deck B at exact timestamp with BPM beatmatch & smooth crossfade."""
-    global automix_status
+    """Jump/wait to Deck A timestamp, drop Deck B at exact timestamp with smooth equal-power crossfade."""
+    global automix_status, _smart_mix_gen
     if not current_music_title or not deck_b_title:
         automix_status = "Akıllı Mix için hem Deck A hem Deck B'de şarkı olmalı!"
         return False
@@ -2824,9 +2840,18 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
         b_from = float(config.get("deck_b_cue", 0.0))
     fade_sec = max(1.0, min(20.0, float(fade_sec or 6.0)))
 
+    with state_lock:
+        _smart_mix_gen += 1
+        my_gen = _smart_mix_gen
+
+    def _is_cancelled() -> bool:
+        return stop_event.is_set() or _smart_mix_gen != my_gen
+
     def _run():
         global automix_status
         try:
+            # Eski Deck B akışını sustur (meta bilgiyi koru) ki lead-in sırasında arkadan sızmasın
+            stop_deck_b_stream(clear_info=False)
             with state_lock:
                 config["deck_a_ear"] = True
                 config["deck_a_send"] = True
@@ -2834,8 +2859,14 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 config["deck_b_send"] = True
                 config["crossfader"] = 0.0
             if a_at is not None:
-                # Eğer kullanıcı ileri/geri bir dakika girdiyse ~8 sn öncesine atla ve GERÇEK playback saatini bekle!
-                if abs(current_music_pos - a_at) > 10.0:
+                # Hedef geçilmişse (a_at - 3s üstü), 10 sn'den uzaktaysa veya duraklatılmışsa
+                # her zaman ~8 sn öncesine (lead_in) temizce sar ve GERÇEK playback saatini bekle!
+                need_seek = (
+                    current_music_pos > max(0.0, a_at - 3.0)
+                    or (a_at - current_music_pos) > 10.0
+                    or music_paused
+                )
+                if need_seek:
                     lead_in = max(0.0, a_at - 8.0)
                     automix_status = f"Akıllı Mix: Deck A {int(lead_in//60)}:{int(lead_in%60):02d} → {int(a_at//60)}:{int(a_at%60):02d} hazırlanıyor..."
                     is_dir_a = current_music_query.startswith("http")
@@ -2850,14 +2881,17 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                         track_key=current_music_track_id,
                     )
                     _wait_for_deck_buffer(music_pcm_queue, min_blocks=4, timeout_sec=5.0)
+                if _is_cancelled():
+                    return
                 # Gerçek current_music_pos hedef saniyeye 1.5 sn kalana kadar bekle (pre-buffer payı)
                 deadline = time.time() + 18.0
-                while time.time() < deadline and not stop_event.is_set() and current_music_pos < max(0.0, a_at - 1.5):
+                while time.time() < deadline and not _is_cancelled() and current_music_pos < max(0.0, a_at - 1.5):
                     rem = max(0.0, a_at - current_music_pos)
                     automix_status = f"Akıllı Mix: {rem:.1f}s sonra Deck B giriyor..."
                     time.sleep(0.1)
+                if _is_cancelled():
+                    return
 
-            bpm_a = _estimate_bpm_from_queue(music_pcm_queue)
             automix_status = f"Akıllı Mix: Deck B {int(b_from//60)}:{int(b_from%60):02d} giriyor..."
             is_dir_b = deck_b_query.startswith("http")
             start_deck_b_stream(
@@ -2870,19 +2904,24 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 direct_url=deck_b_query if is_dir_b else "",
             )
             _wait_for_deck_buffer(deck_b_pcm_queue, min_blocks=6, timeout_sec=5.0)
+            if _is_cancelled():
+                return
             bpm_b = _estimate_bpm_from_queue(deck_b_pcm_queue)
             automix_status = f"Akıllı Mix: Yumuşak Geçiş ({int(fade_sec)}s • {int(bpm_b)} BPM)"
             log_engine(automix_status)
-            _smooth_crossfade(
+            finished = _smooth_crossfade(
                 0.0,
                 1.0,
                 duration_sec=fade_sec,
                 respect_automix_stop=False,
+                cancel_check=_is_cancelled,
             )
-            automix_status = f"Akıllı Mix Tamamlandı! (Deck B • {int(bpm_b)} BPM)"
+            if finished and not _is_cancelled():
+                automix_status = f"Akıllı Mix Tamamlandı! (Deck B • {int(bpm_b)} BPM)"
         except Exception as e:
-            automix_status = f"Akıllı Mix hatası: {e}"
-            log_engine(automix_status)
+            if not _is_cancelled():
+                automix_status = f"Akıllı Mix hatası: {e}"
+                log_engine(automix_status)
 
     threading.Thread(target=_run, daemon=True).start()
     return True
@@ -3656,11 +3695,13 @@ class APIHandler(BaseHTTPRequestHandler):
                 with audio_lock:
                     active_sounds[:] = [s for s in active_sounds if s["name"] != safe]
         elif path == "/stop_all":
+            cancel_smart_mix()
             with audio_lock:
                 active_sounds.clear()
             stop_music_stream(clear_track_id=True)
             stop_deck_b_stream(clear_info=True)
         elif path == "/stop_music":
+            cancel_smart_mix()
             stop_music_stream(clear_track_id=True)
         elif path == "/deck_b_play":
             title = str(body.get("title", ""))[:200]
@@ -3692,6 +3733,7 @@ class APIHandler(BaseHTTPRequestHandler):
             music_paused = target_paused
             deck_b_paused = target_paused
         elif path == "/deck_b_stop":
+            cancel_smart_mix()
             stop_deck_b_stream(clear_info=True)
         elif path == "/record_start":
             fmt = str(body.get("format", "wav")).strip().lower()
