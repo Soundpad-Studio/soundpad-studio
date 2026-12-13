@@ -2269,9 +2269,14 @@ def mixer_worker():
                 noise_gate = float(config.get("noise_gate", 0.0))
                 limiter_enabled = bool(config.get("limiter_enabled", True))
 
-                if mic_gain > 0.01 and mic_stream is None and mic_idx >= 0:
+                need_mic = (
+                    mic_gain > 0.01
+                    and mic_idx >= 0
+                    and (send_stream is not None or mic_monitor or (recording_active and recording_include_mic))
+                )
+                if need_mic and mic_stream is None:
                     mic_stream, mic_sr = _open_stream_with_sr(True, mic_idx, mic_ch, f"MIC({mic_idx})")
-                elif mic_gain <= 0.01 and mic_stream is not None:
+                elif not need_mic and mic_stream is not None:
                     _close_stream_safe(mic_stream)
                     mic_stream = None
 

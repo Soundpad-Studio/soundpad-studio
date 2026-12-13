@@ -600,6 +600,8 @@ def render_mix_video(
     center_x = width * 0.5
     cover_x = (width * 0.245) if aspect_norm == "landscape" else center_x
     cover_y = (height * 0.46) if aspect_norm == "landscape" else (height * 0.325)
+    cf_display = 0.0
+    cf_max_step = 1.0 / (2.8 * float(fps))
 
     try:
         for f_idx in range(total_frames):
@@ -609,8 +611,16 @@ def render_mix_video(
 
             t = f_idx / float(fps)
             snap = _sample_timeline(keyframes, t, fallback_a, fallback_b, duration, transition_sec=transition_sec)
-            cf = float(snap.get("crossfader", 0.0)) if has_b else 0.0
-            cf_eased = _smoothstep(cf)
+            cf_raw = float(snap.get("crossfader", 0.0)) if has_b else 0.0
+            if f_idx == 0:
+                cf_display = cf_raw
+            else:
+                diff = cf_raw - cf_display
+                if abs(diff) <= cf_max_step:
+                    cf_display = cf_raw
+                else:
+                    cf_display += cf_max_step if diff > 0 else -cf_max_step
+            cf_eased = _smoothstep(cf_display)
             bass_val = float(bass_arr[f_idx])
             bar_vals = bars[f_idx]
 
