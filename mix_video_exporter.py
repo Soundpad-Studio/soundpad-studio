@@ -472,6 +472,42 @@ def _paste_cover_coin_flip(
     canvas.alpha_composite(c_scaled, (px, py))
 
 
+def _draw_crossfader_rail(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    x1: int,
+    y: int,
+    cf: float,
+    accent_a: Tuple[int, int, int],
+    accent_b: Tuple[int, int, int],
+    font_mono,
+):
+    """Draw a live animated DJ crossfader rail (A [──●──] B)."""
+    cf = max(0.0, min(1.0, float(cf)))
+    col_a = (*accent_a, 245) if cf < 0.65 else (148, 163, 184, 175)
+    col_b = (*accent_b, 245) if cf > 0.35 else (148, 163, 184, 175)
+    draw.text((x0, y - 9), "A", font=font_mono, fill=col_a)
+    bw = draw.textlength("B", font=font_mono)
+    draw.text((x1 - bw, y - 9), "B", font=font_mono, fill=col_b)
+
+    tx0 = x0 + 28
+    tx1 = x1 - 28
+    if tx1 <= tx0 + 20:
+        return
+    draw.rounded_rectangle([tx0, y - 4, tx1, y + 4], radius=4, fill=(38, 43, 58, 255), outline=(255, 255, 255, 36), width=1)
+    mid_x = int((tx0 + tx1) * 0.5)
+    draw.line([(mid_x, y - 8), (mid_x, y + 8)], fill=(255, 255, 255, 75), width=2)
+
+    knob_x = int(tx0 + (tx1 - tx0) * cf)
+    active_col = _lerp_color(accent_a, accent_b, cf)
+    if abs(knob_x - mid_x) > 3:
+        lx0, lx1 = min(mid_x, knob_x), max(mid_x, knob_x)
+        draw.rounded_rectangle([lx0, y - 3, lx1, y + 3], radius=3, fill=(*active_col, 220))
+
+    draw.rounded_rectangle([knob_x - 9, y - 12, knob_x + 9, y + 12], radius=5, fill=(248, 250, 255, 255), outline=(*active_col, 255), width=2)
+    draw.line([(knob_x, y - 7), (knob_x, y + 7)], fill=(18, 22, 34, 220), width=2)
+
+
 def render_mix_video(
     audio_path: str,
     output_path: str,
@@ -481,6 +517,7 @@ def render_mix_video(
     progress_cb: Optional[Callable[[float, str], None]] = None,
     cancel_event: Optional[threading.Event] = None,
     transition_sec: Optional[float] = None,
+    hook_text: str = "",
 ) -> str:
     """Render an animated DJ mix MP4 video from an audio recording and optional mix timeline."""
     if not os.path.exists(audio_path):
@@ -574,6 +611,10 @@ def render_mix_video(
     outro_frames = int(round(outro_sec * fps))
 
     markers = _find_transition_markers(keyframes, duration, has_b)
+    active_markers = markers if keyframes else ([float(transition_sec)] if transition_sec else markers)
+    resolved_hook = (hook_text or str(meta.get("hook_text") or "")).strip()
+    if not resolved_hook:
+        resolved_hook = f"Wait for the {a_title} → {b_title} drop" if has_b else f"{a_title} — Live DJ Edit"
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     tmp_out = output_path + ".tmp.mp4"
@@ -654,6 +695,30 @@ def render_mix_video(
                 draw.rounded_rectangle([1216 - dl_w, top_y, 1216, top_y + 34], radius=17, fill=(12, 14, 24, 185), outline=(255, 255, 255, 45), width=1)
                 draw.text((1216 - dl_w + 13, top_y + 7), dl_txt, font=font_mono, fill=(205, 215, 232, 225))
 
+            # 2b. 3-Second Viral Hook Banner & Drop Countdown Badge
+            next_drop_rem = min((m_sec - t for m_sec in active_markers if 0.0 < (m_sec - t) <= 3.0), default=None)
+            if next_drop_rem is not None:
+                cd_txt = f"DROP IN {next_drop_rem:.1f}s"
+                cd_w = int(draw.textlength(cd_txt, font=font_badge)) + 34
+                cd_x0 = 64 if aspect_norm == "landscape" else int(center_x - cd_w / 2)
+                cd_y = top_y + 48
+                pulse_a = int(195 + 55 * math.sin(t * 14.0))
+                draw.rounded_rectangle([cd_x0, cd_y, cd_x0 + cd_w, cd_y + 34], radius=17, fill=(38, 22, 6, 232), outline=(245, 158, 11, pulse_a), width=2)
+                draw.text((cd_x0 + 17, cd_y + 7), cd_txt, font=font_badge, fill=(254, 240, 138, 255))
+            elif t < 3.8 and resolved_hook:
+                hook_alpha = min(1.0, t / 0.35) if t < 0.35 else (max(0.0, (3.8 - t) / 0.55) if t > 3.25 else 1.0)
+                if hook_alpha > 0.02:
+                    max_hw = 480 if aspect_norm == "landscape" else (width - 96)
+                    hk_txt = _truncate_text(draw, resolved_hook, font_sub, max_hw - 34)
+                    hk_w = int(draw.textlength(hk_txt, font=font_sub)) + 34
+                    hk_x0 = 64 if aspect_norm == "landscape" else int(center_x - hk_w / 2)
+                    hk_y = top_y + 48 + int((1.0 - hook_alpha) * -6)
+                    a_fill = int(round(215 * hook_alpha))
+                    a_line = int(round(190 * hook_alpha))
+                    a_txt = int(round(255 * hook_alpha))
+                    draw.rounded_rectangle([hk_x0, hk_y, hk_x0 + hk_w, hk_y + 34], radius=17, fill=(14, 18, 30, a_fill), outline=(*accent_a, a_line), width=2)
+                    draw.text((hk_x0 + 17, hk_y + 7), hk_txt, font=font_sub, fill=(248, 250, 255, a_txt))
+
             # 3. Animated Album Cover: Smooth 3D Coin-Flip (0° Deck A -> 90° -> 180° Deck B)
             pulse = 1.0 + bass_val * 0.04
             vinyl_deg = (t * 32.0) % 360.0
@@ -730,11 +795,15 @@ def render_mix_video(
                     next_txt = _truncate_text(draw, f"MIXING:  {cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
                     draw.text((tx, ar_y + 42), next_txt, font=font_sub, fill=(245, 180, 70, 245))
 
+                # Live Animated Crossfader Rail
+                if has_b:
+                    _draw_crossfader_rail(draw, tx, tx + max_tw, panel_y1 - 182, cf_eased, accent_a, accent_b, font_mono)
+
                 # 48-Band Spectrum inside bottom of right card (zero overlap!)
                 spec_x0 = tx
                 spec_w = max_tw
                 spec_base_y = panel_y1 - 44
-                max_bar_h = 112
+                max_bar_h = 104
                 step = spec_w / float(num_bars)
                 bar_w = max(4, int(step * 0.62))
                 for i in range(num_bars):
@@ -750,9 +819,9 @@ def render_mix_video(
                 # Full-width Bottom Progress Bar
                 bar_x0, bar_x1, bar_y = 64, 1216, 646
             else:
-                # --- VERTICAL (9:16): Clean Centered Reels/Shorts Card ---
-                panel_x0, panel_y0 = 42, 696
-                panel_x1, panel_y1 = width - 42, height - 42
+                # --- VERTICAL (9:16): Clean Centered Reels/Shorts Card (115px TikTok/Reels bottom safe-zone) ---
+                panel_x0, panel_y0 = 42, 665
+                panel_x1, panel_y1 = width - 42, height - 115
                 draw.rounded_rectangle(
                     [panel_x0, panel_y0, panel_x1, panel_y1],
                     radius=30,
@@ -765,16 +834,16 @@ def render_mix_video(
                 # Deck Pill (centered)
                 dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 26
                 dlx0 = int(center_x - dlw / 2)
-                draw.rounded_rectangle([dlx0, panel_y0 + 26, dlx0 + dlw, panel_y0 + 54], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
-                draw.text((dlx0 + 13, panel_y0 + 30), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
+                draw.rounded_rectangle([dlx0, panel_y0 + 22, dlx0 + dlw, panel_y0 + 50], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
+                draw.text((dlx0 + 13, panel_y0 + 26), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
 
                 # 2-line wrapped Title & Artist
                 t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
-                ty = panel_y0 + 74
+                ty = panel_y0 + 66
                 for li, line_txt in enumerate(t_lines):
                     lw = draw.textlength(line_txt, font=font_title)
-                    draw.text((center_x - lw / 2, ty + li * 46), line_txt, font=font_title, fill=(255, 255, 255, 255))
-                ar_y = ty + len(t_lines) * 46 + 8
+                    draw.text((center_x - lw / 2, ty + li * 44), line_txt, font=font_title, fill=(255, 255, 255, 255))
+                ar_y = ty + len(t_lines) * 44 + 6
                 ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
                 aw = draw.textlength(ar_str, font=font_artist)
                 draw.text((center_x - aw / 2, ar_y), ar_str, font=font_artist, fill=(196, 206, 224, 232))
@@ -782,13 +851,17 @@ def render_mix_video(
                 if is_mixing:
                     next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
                     nw = draw.textlength(next_txt, font=font_sub)
-                    draw.text((center_x - nw / 2, ar_y + 42), next_txt, font=font_sub, fill=(245, 180, 70, 245))
+                    draw.text((center_x - nw / 2, ar_y + 36), next_txt, font=font_sub, fill=(245, 180, 70, 245))
 
-                # 48-Band Spectrum above bottom progress bar
+                # Live Animated Crossfader Rail
                 spec_w = max_tw
                 spec_x0 = int(center_x - spec_w / 2)
-                spec_base_y = panel_y1 - 110
-                max_bar_h = 165
+                if has_b:
+                    _draw_crossfader_rail(draw, spec_x0, spec_x0 + spec_w, panel_y1 - 242, cf_eased, accent_a, accent_b, font_mono)
+
+                # 48-Band Spectrum above bottom progress bar
+                spec_base_y = panel_y1 - 92
+                max_bar_h = 115
                 step = spec_w / float(num_bars)
                 bar_w = max(4, int(step * 0.62))
                 for i in range(num_bars):
@@ -801,7 +874,7 @@ def render_mix_video(
                     ref_h = max(2, int(bh * 0.20))
                     draw.rounded_rectangle([bx0, spec_base_y + 4, bx0 + bar_w, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 46))
 
-                bar_x0, bar_x1, bar_y = spec_x0, spec_x0 + spec_w, panel_y1 - 48
+                bar_x0, bar_x1, bar_y = spec_x0, spec_x0 + spec_w, panel_y1 - 46
 
             # Shared Bottom Progress Bar + Transition Markers
             prog = max(0.0, min(1.0, t / max(0.1, duration)))
@@ -809,7 +882,7 @@ def render_mix_video(
             draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 5], radius=3, fill=(52, 58, 76, 255))
             if fill_x > bar_x0 + 2:
                 draw.rounded_rectangle([bar_x0, bar_y, fill_x, bar_y + 5], radius=3, fill=(*accent_now, 245))
-            for m_sec in (markers if keyframes else ([float(transition_sec)] if transition_sec else markers)):
+            for m_sec in active_markers:
                 mx = int(bar_x0 + (bar_x1 - bar_x0) * max(0.0, min(1.0, m_sec / max(0.1, duration))))
                 draw.ellipse([mx - 4, bar_y - 2, mx + 4, bar_y + 7], fill=(245, 158, 11, 255))
             draw.ellipse([fill_x - 6, bar_y - 3, fill_x + 6, bar_y + 9], fill=(255, 255, 255, 255))
@@ -902,6 +975,22 @@ def render_mix_video(
             raise RuntimeError(f"FFmpeg encode failed ({ret}): {stderr_bytes.decode('utf-8', errors='replace')[:220]}")
 
         os.replace(tmp_out, output_path)
+        caption_path = os.path.splitext(output_path)[0] + ".caption.txt"
+        try:
+            mix_headline = f"{a_title} → {b_title}" if has_b else a_title
+            artist_line = f"{a_artist} × {b_artist}" if (has_b and b_artist and b_artist != a_artist) else a_artist
+            caption_body = (
+                f"{resolved_hook}\n\n"
+                f"Tracklist: {mix_headline}\n"
+                f"Artists: {artist_line}\n\n"
+                f"Mixed live in Soundpad Studio (Free & Open Source):\n"
+                f"https://github.com/byk1lla/soundpad-studio\n\n"
+                f"#djmix #mashup #soundpadstudio #transitions #shorts #reels #tiktok #musicproducer\n"
+            )
+            with open(caption_path, "w", encoding="utf-8") as cf_out:
+                cf_out.write(caption_body)
+        except Exception:
+            pass
         if progress_cb:
             progress_cb(1.0, f"Video hazır: {os.path.basename(output_path)}")
         return output_path
