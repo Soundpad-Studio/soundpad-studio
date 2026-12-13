@@ -2647,17 +2647,16 @@ def stop_mix_recording():
 
 
 def _find_latest_mix_audio() -> str:
-    if last_recording_path and os.path.exists(last_recording_path):
-        return last_recording_path
-    if not os.path.isdir(RECORDINGS_DIR):
-        return ""
     candidates = []
-    for fn in os.listdir(RECORDINGS_DIR):
-        if fn.startswith("."):
-            continue
-        if fn.lower().endswith((".mp3", ".wav")):
-            full = os.path.join(RECORDINGS_DIR, fn)
-            candidates.append((os.path.getmtime(full), full))
+    if last_recording_path and os.path.exists(last_recording_path):
+        candidates.append((os.path.getmtime(last_recording_path), last_recording_path))
+    if os.path.isdir(RECORDINGS_DIR):
+        for fn in os.listdir(RECORDINGS_DIR):
+            if fn.startswith("."):
+                continue
+            if fn.lower().endswith((".mp3", ".wav")):
+                full = os.path.join(RECORDINGS_DIR, fn)
+                candidates.append((os.path.getmtime(full), full))
     candidates.sort(reverse=True)
     return candidates[0][1] if candidates else ""
 

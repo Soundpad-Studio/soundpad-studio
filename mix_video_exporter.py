@@ -165,6 +165,40 @@ def _load_cover_image(art_url: str, fallback_accent: tuple[int, int, int], label
     return _make_fallback_cover(fallback_accent, label)
 
 
+def _load_studio_logo(size: int) -> Image.Image:
+    """Load assets/soundpad_logo.png with rounded squircle corners, or render a crisp vector fallback."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    logo_path = os.path.join(base_dir, "assets", "soundpad_logo.png")
+    im = None
+    if os.path.exists(logo_path):
+        try:
+            im = Image.open(logo_path).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+        except Exception:
+            im = None
+    if im is None:
+        im = Image.new("RGBA", (size, size), (12, 16, 28, 255))
+        d = ImageDraw.Draw(im)
+        cols = [(34, 211, 138, 255), (34, 211, 238, 255), (168, 85, 247, 255)]
+        bar_hs = [0.46, 0.72, 0.56]
+        bw = max(4, int(size * 0.14))
+        gap = max(3, int(size * 0.08))
+        total_w = bw * 3 + gap * 2
+        x0 = (size - total_w) // 2
+        for idx, (col, hf) in enumerate(zip(cols, bar_hs)):
+            bh = int(size * hf)
+            bx = x0 + idx * (bw + gap)
+            by = (size - bh) // 2
+            d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bw // 2, fill=col)
+
+    rad = max(6, int(size * 0.22))
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=rad, fill=255)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(im, (0, 0), mask)
+    ImageDraw.Draw(out).rounded_rectangle([1, 1, size - 2, size - 2], radius=rad, outline=(255, 255, 255, 72), width=2)
+    return out
+
+
 def _prepare_cover_card(img: Image.Image, card_size: int, radius: int) -> Image.Image:
     """Square-crop cover art, round corners, and add soft 3D drop shadow + glass rim."""
     w, h = img.size
@@ -524,6 +558,11 @@ def render_mix_video(
     font_sub = _load_font(17 if aspect_norm == "landscape" else 19, bold=True)
     font_mono = _load_font(17 if aspect_norm == "landscape" else 19, bold=True)
 
+    logo_mini = _load_studio_logo(30 if aspect_norm == "landscape" else 32)
+    logo_outro = _load_studio_logo(156 if aspect_norm == "landscape" else 184)
+    outro_sec = 2.5
+    outro_frames = int(round(outro_sec * fps))
+
     markers = _find_transition_markers(keyframes, duration, has_b)
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
@@ -539,9 +578,11 @@ def render_mix_video(
         ff_cmd.extend(["-ss", f"{trim_start_sec:.3f}"])
     ff_cmd.extend([
         "-i", audio_path,
+        "-af", f"apad=pad_dur={outro_sec:.2f}",
+        "-t", f"{duration + outro_sec:.3f}",
         "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k",
-        "-shortest", "-movflags", "+faststart",
+        "-movflags", "+faststart",
         tmp_out,
     ])
     proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -574,16 +615,22 @@ def render_mix_video(
             canvas = frame.convert("RGBA")
             draw = ImageDraw.Draw(canvas, "RGBA")
 
-            # 2. Top Studio Pill + Mixing Status
+            # 2. Top Studio Pill + Brand Logo Watermark
             is_mixing = has_b and (0.06 < cf_eased < 0.94)
-            pill_text = "MIXING  A  →  B" if is_mixing else "SOUNDPAD STUDIO  •  DJ MIX"
+            pill_text = "MIXING  A  →  B" if is_mixing else ("LIVE DJ MIX  •  OPEN SOURCE" if t < 2.2 else "SOUNDPAD STUDIO  •  DJ MIX")
             pill_color = (245, 158, 11) if is_mixing else _lerp_color(accent_a, accent_b, cf_eased)
-            pw = int(draw.textlength(pill_text, font=font_badge)) + 42
+            pw = int(draw.textlength(pill_text, font=font_badge)) + 64
             top_y = 32 if aspect_norm == "landscape" else 52
             px0 = 64 if aspect_norm == "landscape" else int(center_x - pw / 2)
-            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 36], radius=18, fill=(12, 14, 24, 200), outline=(*pill_color, 195), width=2)
-            draw.ellipse([px0 + 14, top_y + 12, px0 + 25, top_y + 23], fill=(*pill_color, 255))
-            draw.text((px0 + 34, top_y + 8), pill_text, font=font_badge, fill=(248, 250, 255, 255))
+            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 38], radius=19, fill=(12, 14, 24, 210), outline=(*pill_color, 195), width=2)
+            canvas.alpha_composite(logo_mini, (px0 + 6, top_y + (38 - logo_mini.height) // 2))
+            draw.text((px0 + 44, top_y + 9), pill_text, font=font_badge, fill=(248, 250, 255, 255))
+
+            if aspect_norm == "landscape":
+                dl_txt = "github.com/byk1lla/soundpad-studio"
+                dl_w = int(draw.textlength(dl_txt, font=font_mono)) + 26
+                draw.rounded_rectangle([1216 - dl_w, top_y, 1216, top_y + 34], radius=17, fill=(12, 14, 24, 185), outline=(255, 255, 255, 45), width=1)
+                draw.text((1216 - dl_w + 13, top_y + 7), dl_txt, font=font_mono, fill=(205, 215, 232, 225))
 
             # 3. Animated Album Cover: Smooth 3D Coin-Flip (0° Deck A -> 90° -> 180° Deck B)
             pulse = 1.0 + bass_val * 0.04
@@ -754,8 +801,42 @@ def render_mix_video(
             proc.stdin.write(canvas.convert("RGB").tobytes())
 
             if progress_cb and (f_idx % 15 == 0 or f_idx == total_frames - 1):
-                pct = 0.15 + 0.80 * ((f_idx + 1) / float(total_frames))
+                pct = 0.15 + 0.72 * ((f_idx + 1) / float(total_frames))
                 progress_cb(pct, f"Video işleniyor ({int(pct * 100)}%)...")
+
+        # 7. Branded Outro CTA Card (Logo + Download Link + Platforms)
+        outro_bg = bg_b.copy() if has_b else bg_a.copy()
+        outro_canvas = outro_bg.convert("RGBA")
+        odraw = ImageDraw.Draw(outro_canvas)
+        cy_logo = int(height * (0.34 if aspect_norm == "landscape" else 0.33))
+        outro_canvas.alpha_composite(logo_outro, (int(center_x - logo_outro.width / 2), cy_logo - logo_outro.height // 2))
+
+        h1 = "MIXED WITH SOUNDPAD STUDIO"
+        h1_w = odraw.textlength(h1, font=font_title)
+        odraw.text((center_x - h1_w / 2, cy_logo + logo_outro.height // 2 + 28), h1, font=font_title, fill=(255, 255, 255, 255))
+
+        pill_os = "FREE & OPEN SOURCE  •  GPL-3.0"
+        pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 36
+        pos_y = cy_logo + logo_outro.height // 2 + 88
+        odraw.rounded_rectangle([int(center_x - pos_w / 2), pos_y, int(center_x + pos_w / 2), pos_y + 38], radius=19, fill=(34, 211, 138, 45), outline=(34, 211, 138, 220), width=2)
+        odraw.text((center_x - odraw.textlength(pill_os, font=font_badge) / 2, pos_y + 8), pill_os, font=font_badge, fill=(240, 253, 244, 255))
+
+        url_txt = "github.com/byk1lla/soundpad-studio"
+        uw = odraw.textlength(url_txt, font=font_artist)
+        odraw.text((center_x - uw / 2, pos_y + 58), url_txt, font=font_artist, fill=(34, 211, 238, 255))
+
+        plat_txt = "macOS  •  Windows  •  Linux"
+        plw = odraw.textlength(plat_txt, font=font_sub)
+        odraw.text((center_x - plw / 2, pos_y + 102), plat_txt, font=font_sub, fill=(196, 206, 224, 225))
+        outro_bytes = outro_canvas.convert("RGB").tobytes()
+
+        for _ in range(outro_frames):
+            if cancel_event is not None and cancel_event.is_set():
+                proc.kill()
+                raise RuntimeError("Video export cancelled")
+            proc.stdin.write(outro_bytes)
+        if progress_cb:
+            progress_cb(0.95, "Outro & MP4 paketleniyor...")
 
         proc.stdin.close()
         stderr_bytes = proc.stderr.read() if proc.stderr else b""
