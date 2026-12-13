@@ -2518,7 +2518,7 @@ last_recording_path = ""
 recording_queue: "queue.Queue[Optional[np.ndarray]]" = queue.Queue(maxsize=400)
 recording_thread: Optional[threading.Thread] = None
 recording_keyframes: list[dict] = []
-REPLAY_MAX_BLOCKS = int(90.0 * SAMPLE_RATE / FRAMES)
+REPLAY_MAX_BLOCKS = int(120.0 * SAMPLE_RATE / FRAMES)
 replay_lock = threading.Lock()
 _replay_sample_cursor = 0
 replay_audio_ring: deque = deque(maxlen=REPLAY_MAX_BLOCKS)
