@@ -60,33 +60,48 @@ SAMPLE_RATE = 44100
 FRAMES = 1024
 
 
+def get_platform_name():
+    if sys.platform == "darwin":
+        return "macos"
+    if os.name == "nt" or sys.platform.startswith("win"):
+        return "windows"
+    return "linux"
+
+
+PLATFORM_NAME = get_platform_name()
+
+
 def resolve_bin(name, fallback):
-    for candidate in (
-        os.path.join(os.path.dirname(sys.executable), name),
-        os.path.join(BASE_DIR, ".venv", "bin", name),
-    ):
-        if os.path.exists(candidate):
-            return candidate
-    found = shutil.which(name)
-    if found:
-        return found
-    hb_candidate = os.path.join("/opt/homebrew/bin", name)
-    if os.path.exists(hb_candidate):
-        return hb_candidate
+    names = [f"{name}.exe", name] if os.name == "nt" else [name]
+    venv_dir = "Scripts" if os.name == "nt" else "bin"
+    for n in names:
+        for candidate in (
+            os.path.join(os.path.dirname(sys.executable), n),
+            os.path.join(BASE_DIR, ".venv", venv_dir, n),
+        ):
+            if os.path.exists(candidate):
+                return candidate
+        found = shutil.which(n)
+        if found:
+            return found
+    if os.name != "nt":
+        hb_candidate = os.path.join("/opt/homebrew/bin", name)
+        if os.path.exists(hb_candidate):
+            return hb_candidate
     return fallback
 
 
-YT_DLP_BIN = resolve_bin("yt-dlp", "/opt/homebrew/bin/yt-dlp")
-FFMPEG_BIN = resolve_bin("ffmpeg", "/opt/homebrew/bin/ffmpeg")
+YT_DLP_BIN = resolve_bin("yt-dlp", "yt-dlp")
+FFMPEG_BIN = resolve_bin("ffmpeg", "ffmpeg")
 
 config = {
-    "mic_device": 7,
-    "bh_device": 6,
-    "out_device": 1,
-    "send_device": 5,
+    "mic_device": -1,
+    "bh_device": -1,
+    "out_device": -1,
+    "send_device": -1,
     "send_enabled": True,
     "mic_gain": 0.85,
-    "bh_gain": 0.85,
+    "bh_gain": 0.0,
     "pad_gain": 1.0,
     "pad_pitch": 1.0,
     "music_gain": 0.75,
@@ -993,22 +1008,170 @@ def _restart_engine_process():
     threading.Thread(target=_run, daemon=True).start()
 
 
+VIRTUAL_CABLE_KEYWORDS = (
+    "blackhole", "cable input", "cable output", "vb-audio", "vb-cable",
+    "voicemeeter", "soundpad_send", "soundflower", "loopback", "virtual",
+)
+
+
+def _is_virtual_name(name: str) -> bool:
+    low = (name or "").lower()
+    return any(k in low for k in VIRTUAL_CABLE_KEYWORDS)
+
+
+def ensure_linux_virtual_sink():
+    if PLATFORM_NAME != "linux":
+        return False
+    pactl = shutil.which("pactl")
+    if not pactl:
+        return False
+    try:
+        res = subprocess.run([pactl, "list", "short", "sinks"], capture_output=True, text=True, timeout=4)
+        if "soundpad_send" in (res.stdout or ""):
+            return True
+        subprocess.run(
+            [
+                pactl, "load-module", "module-null-sink",
+                "sink_name=soundpad_send",
+                "sink_properties=device.description=Soundpad_SEND",
+                "rate=44100", "channels=2",
+            ],
+            capture_output=True, text=True, timeout=4,
+        )
+        return True
+    except Exception as e:
+        print(f"[linux] pactl virtual sink oluşturulamadı: {e}", flush=True)
+        return False
+
+
 def enumerate_devices():
     inputs = []
     outputs = []
     try:
+        hostapis = sd.query_hostapis()
         devs = sd.query_devices()
         for idx, d in enumerate(devs):
+            ha_idx = int(d.get("hostapi", 0))
+            ha_name = hostapis[ha_idx].get("name", "") if 0 <= ha_idx < len(hostapis) else ""
+            # Windows'ta WDM-KS çoğu zaman açılamaz (Unanticipated host error) — filtrele
+            if PLATFORM_NAME == "windows" and "wdm-ks" in ha_name.lower():
+                continue
             name = d.get("name", f"Device {idx}")
+            display_name = f"{name} ({ha_name})" if PLATFORM_NAME == "windows" and ha_name else name
             max_in = int(d.get("max_input_channels", 0))
             max_out = int(d.get("max_output_channels", 0))
             if max_in > 0:
-                inputs.append({"index": idx, "name": name, "channels": max_in})
+                inputs.append({"index": idx, "name": display_name, "channels": max_in, "hostapi": ha_name})
             if max_out > 0:
-                outputs.append({"index": idx, "name": name, "channels": max_out})
+                outputs.append({"index": idx, "name": display_name, "channels": max_out, "hostapi": ha_name})
     except Exception as e:
         print("Cihazlar okunamadı:", e, flush=True)
     return {"inputs": inputs, "outputs": outputs}
+
+
+def _find_virtual_cable(outputs):
+    # Öncelik sırası: platforma en uygun sanal kablo
+    prefs = (
+        ("blackhole", "loopback", "soundflower") if PLATFORM_NAME == "macos"
+        else ("cable input", "vb-audio", "voicemeeter") if PLATFORM_NAME == "windows"
+        else ("soundpad_send", "virtual", "null")
+    )
+    for kw in prefs:
+        for d in outputs:
+            if kw in d["name"].lower():
+                # Windows'ta WASAPI / DirectSound önceliklendir
+                if PLATFORM_NAME == "windows" and "wasapi" in d.get("hostapi", "").lower():
+                    return d
+        for d in outputs:
+            if kw in d["name"].lower():
+                return d
+    return None
+
+
+def auto_setup_devices(force=False):
+    """Mevcut işletim sistemindeki en iyi Kulaklık, Mikrofon ve Sanal Kablo cihazlarını otomatik seçer."""
+    if PLATFORM_NAME == "linux":
+        ensure_linux_virtual_sink()
+
+    devs = enumerate_devices()
+    inputs = devs["inputs"]
+    outputs = devs["outputs"]
+    in_ids = {d["index"] for d in inputs}
+    out_ids = {d["index"] for d in outputs}
+
+    cur_out = int(config.get("out_device", -1))
+    cur_mic = int(config.get("mic_device", -1))
+    cur_send = int(config.get("send_device", -1))
+
+    needs_setup = force or (cur_out not in out_ids) or (cur_mic not in in_ids)
+    if not needs_setup:
+        return {"changed": False, "virtual_cable": _find_virtual_cable(outputs) is not None}
+
+    try:
+        def_in, def_out = sd.default.device
+    except Exception:
+        def_in, def_out = -1, -1
+
+    # 1) En iyi Kulaklık / Hoparlör (OUT)
+    best_out = None
+    if def_out in out_ids:
+        cand = next((d for d in outputs if d["index"] == def_out), None)
+        if cand and not _is_virtual_name(cand["name"]):
+            best_out = cand
+    if best_out is None:
+        # Windows'ta WASAPI veya DirectSound gerçek çıkış tercih et
+        for d in outputs:
+            if not _is_virtual_name(d["name"]):
+                best_out = d
+                if PLATFORM_NAME != "windows" or "wasapi" in d.get("hostapi", "").lower():
+                    break
+    if best_out is None and outputs:
+        best_out = outputs[0]
+
+    # 2) En iyi Gerçek Mikrofon (MIC)
+    best_mic = None
+    if def_in in in_ids:
+        cand = next((d for d in inputs if d["index"] == def_in), None)
+        if cand and not _is_virtual_name(cand["name"]):
+            best_mic = cand
+    if best_mic is None:
+        for d in inputs:
+            if not _is_virtual_name(d["name"]):
+                best_mic = d
+                if PLATFORM_NAME != "windows" or "wasapi" in d.get("hostapi", "").lower():
+                    break
+    if best_mic is None and inputs:
+        best_mic = inputs[0]
+
+    # 3) En iyi Sanal Kablo (SEND -> Discord / Roblox / OBS)
+    virt = _find_virtual_cable(outputs)
+    if virt is not None and (best_out is None or virt["index"] != best_out["index"]):
+        config["send_device"] = virt["index"]
+        config["send_enabled"] = True
+    else:
+        config["send_device"] = best_out["index"] if best_out else -1
+        config["send_enabled"] = False
+
+    if best_out is not None:
+        config["out_device"] = best_out["index"]
+    if best_mic is not None:
+        config["mic_device"] = best_mic["index"]
+
+    # Sanal giriş (BH_IN) varsa seç ama çınlama olmaması için varsayılan gain 0 bırak
+    virt_in = next((d for d in inputs if _is_virtual_name(d["name"])), None)
+    if virt_in is not None:
+        config["bh_device"] = virt_in["index"]
+    elif best_mic is not None:
+        config["bh_device"] = best_mic["index"]
+
+    save_config()
+    stream_reset_event.set()
+    print(
+        f"[auto_setup:{PLATFORM_NAME}] OUT={config['out_device']} MIC={config['mic_device']} "
+        f"SEND={config['send_device']} (enabled={config['send_enabled']})",
+        flush=True,
+    )
+    return {"changed": True, "virtual_cable": virt is not None}
 
 
 def list_sound_files():
@@ -1177,56 +1340,87 @@ def _format_for_out(mix2, out_ch, limiter=True):
     return m
 
 
+def _resample_stereo(block: np.ndarray, target_len: int) -> np.ndarray:
+    src_len = block.shape[0]
+    if src_len == target_len or src_len <= 1:
+        return block
+    xp = np.linspace(0.0, 1.0, src_len, dtype=np.float32)
+    x_new = np.linspace(0.0, 1.0, target_len, dtype=np.float32)
+    out = np.empty((target_len, block.shape[1]), dtype=np.float32)
+    for ch_i in range(block.shape[1]):
+        out[:, ch_i] = np.interp(x_new, xp, block[:, ch_i])
+    return out
+
+
+def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
+    """44100 Hz dener; Windows WASAPI / Linux PipeWire 48 kHz cihazlarda otomatik default_samplerate'e düşer."""
+    if dev_idx < 0:
+        return None, SAMPLE_RATE
+    candidates = [SAMPLE_RATE]
+    try:
+        info = sd.query_devices(dev_idx)
+        def_sr = int(round(float(info.get("default_samplerate", SAMPLE_RATE))))
+        if def_sr > 0 and def_sr not in candidates:
+            candidates.append(def_sr)
+    except Exception:
+        pass
+    for fallback_sr in (48000, 44100):
+        if fallback_sr not in candidates:
+            candidates.append(fallback_sr)
+
+    cls = sd.InputStream if is_input else sd.OutputStream
+    last_err = None
+    for sr in candidates:
+        blk = max(256, int(round(FRAMES * float(sr) / float(SAMPLE_RATE))))
+        try:
+            st = cls(device=dev_idx, samplerate=sr, channels=ch, dtype="float32", blocksize=blk)
+            st.start()
+            return st, sr
+        except Exception as e:
+            last_err = e
+    if last_err is not None:
+        print(f"[{label}] açılamadı (sr={candidates}): {last_err}", flush=True)
+    return None, SAMPLE_RATE
+
+
 def mixer_worker():
     global last_mixer_status, current_music_pos
+    auto_setup_devices(force=False)
     while not stop_event.is_set():
         stream_reset_event.clear()
-        out_idx = int(config.get("out_device", 1))
-        send_idx = int(config.get("send_device", 5))
+        out_idx = int(config.get("out_device", -1))
+        send_idx = int(config.get("send_device", -1))
         send_enabled = bool(config.get("send_enabled", True))
-        bh_idx = int(config.get("bh_device", 6))
-        mic_idx = int(config.get("mic_device", 7))
+        bh_idx = int(config.get("bh_device", -1))
+        mic_idx = int(config.get("mic_device", -1))
 
         out_ch = _get_dev_channels(out_idx, False, 2)
         send_ch = _get_dev_channels(send_idx, False, 2)
         bh_ch = _get_dev_channels(bh_idx, True, 2)
         mic_ch = _get_dev_channels(mic_idx, True, 1)
 
-        out_stream = _open_stream_safe(
-            lambda: sd.OutputStream(
-                device=out_idx, samplerate=SAMPLE_RATE, channels=out_ch, dtype="float32", blocksize=FRAMES
-            ),
-            f"OUT({out_idx})",
-        )
-        send_stream = None
-        if send_enabled and send_idx != out_idx:
-            send_stream = _open_stream_safe(
-                lambda: sd.OutputStream(
-                    device=send_idx, samplerate=SAMPLE_RATE, channels=send_ch, dtype="float32", blocksize=FRAMES
-                ),
-                f"SEND({send_idx})",
-            )
+        out_stream, out_sr = _open_stream_with_sr(False, out_idx, out_ch, f"OUT({out_idx})")
+        send_stream, send_sr = (None, SAMPLE_RATE)
+        if send_enabled and send_idx >= 0 and send_idx != out_idx:
+            send_stream, send_sr = _open_stream_with_sr(False, send_idx, send_ch, f"SEND({send_idx})")
 
-        bh_stream = _open_stream_safe(
-            lambda: sd.InputStream(
-                device=bh_idx, samplerate=SAMPLE_RATE, channels=bh_ch, dtype="float32", blocksize=FRAMES
-            ),
-            f"BH({bh_idx})",
-        )
-        mic_stream = None
+        bh_stream, bh_sr = (None, SAMPLE_RATE)
+        mic_stream, mic_sr = (None, SAMPLE_RATE)
 
         if out_stream is None and send_stream is None:
-            last_mixer_status = "Hiçbir çıkış cihazı açılamadı"
-            _close_stream_safe(bh_stream)
+            last_mixer_status = "Çıkış cihazı yeniden algılanıyor..."
+            auto_setup_devices(force=True)
             time.sleep(0.8)
             continue
 
-        last_mixer_status = f"Aktif • Kulak:{out_idx} | SEND:{send_idx if send_stream else 'Off'} | BH:{bh_idx}"
+        out_frames = max(256, int(round(FRAMES * float(out_sr) / float(SAMPLE_RATE))))
+        send_frames = max(256, int(round(FRAMES * float(send_sr) / float(SAMPLE_RATE))))
+        last_mixer_status = f"Aktif • Kulak:{out_idx} ({out_sr//1000}k) | SEND:{send_idx if send_stream else 'Off'}"
 
         try:
             while not stop_event.is_set() and not stream_reset_event.is_set():
                 mic_gain = float(config.get("mic_gain", 0.85))
-                bh_gain = float(config.get("bh_gain", 0.85))
+                bh_gain = float(config.get("bh_gain", 0.0))
                 pad_gain = float(config.get("pad_gain", 1.0))
                 pad_pitch = max(0.5, min(2.0, float(config.get("pad_pitch", 1.0))))
                 music_gain = float(config.get("music_gain", 0.75))
@@ -1235,26 +1429,31 @@ def mixer_worker():
                 noise_gate = float(config.get("noise_gate", 0.0))
                 limiter_enabled = bool(config.get("limiter_enabled", True))
 
-                if mic_gain > 0 and mic_stream is None:
-                    mic_stream = _open_stream_safe(
-                        lambda: sd.InputStream(
-                            device=mic_idx, samplerate=SAMPLE_RATE, channels=mic_ch, dtype="float32", blocksize=FRAMES
-                        ),
-                        f"MIC({mic_idx})",
-                    )
-                elif mic_gain <= 0 and mic_stream is not None:
+                if mic_gain > 0.01 and mic_stream is None and mic_idx >= 0:
+                    mic_stream, mic_sr = _open_stream_with_sr(True, mic_idx, mic_ch, f"MIC({mic_idx})")
+                elif mic_gain <= 0.01 and mic_stream is not None:
                     _close_stream_safe(mic_stream)
                     mic_stream = None
+
+                bh_loop_conflict = (send_stream is not None and send_idx == bh_idx)
+                if bh_gain > 0.01 and bh_stream is None and bh_idx >= 0 and not bh_loop_conflict:
+                    bh_stream, bh_sr = _open_stream_with_sr(True, bh_idx, bh_ch, f"BH({bh_idx})")
+                elif (bh_gain <= 0.01 or bh_loop_conflict) and bh_stream is not None:
+                    _close_stream_safe(bh_stream)
+                    bh_stream = None
 
                 mic_stereo = np.zeros((FRAMES, 2), dtype="float32")
                 bh_stereo = np.zeros((FRAMES, 2), dtype="float32")
                 pad_stereo = np.zeros((FRAMES, 2), dtype="float32")
                 raw_music = np.zeros((FRAMES, 2), dtype="float32")
 
-                if mic_stream is not None and mic_gain > 0:
+                if mic_stream is not None and mic_gain > 0.01:
                     try:
-                        mic_buf, _ = mic_stream.read(FRAMES)
+                        mic_frames = max(256, int(round(FRAMES * float(mic_sr) / float(SAMPLE_RATE))))
+                        mic_buf, _ = mic_stream.read(mic_frames)
                         m_in = np.repeat(mic_buf, 2, axis=1) if mic_buf.shape[1] == 1 else mic_buf[:, :2]
+                        if mic_sr != SAMPLE_RATE:
+                            m_in = _resample_stereo(m_in, FRAMES)
                         if noise_gate > 0.001:
                             rms = float(np.sqrt(np.mean(m_in * m_in)))
                             if rms < noise_gate:
@@ -1265,11 +1464,13 @@ def mixer_worker():
                         _close_stream_safe(mic_stream)
                         mic_stream = None
 
-                bh_loop_conflict = (send_stream is not None and send_idx == bh_idx)
-                if bh_stream is not None and bh_gain > 0 and not bh_loop_conflict:
+                if bh_stream is not None and bh_gain > 0.01 and not bh_loop_conflict:
                     try:
-                        bh_buf, _ = bh_stream.read(FRAMES)
+                        bh_frames = max(256, int(round(FRAMES * float(bh_sr) / float(SAMPLE_RATE))))
+                        bh_buf, _ = bh_stream.read(bh_frames)
                         b_in = np.repeat(bh_buf, 2, axis=1) if bh_buf.shape[1] == 1 else bh_buf[:, :2]
+                        if bh_sr != SAMPLE_RATE:
+                            b_in = _resample_stereo(b_in, FRAMES)
                         bh_stereo = b_in * bh_gain
                     except Exception:
                         _close_stream_safe(bh_stream)
@@ -1354,9 +1555,11 @@ def mixer_worker():
                 levels["send"] = float(np.sqrt(np.mean(send_mix * send_mix))) if send_stream is not None else 0.0
 
                 if out_stream is not None:
-                    out_stream.write(_format_for_out(ear_mix, out_ch, limiter=limiter_enabled))
+                    out_block = _resample_stereo(ear_mix, out_frames) if out_sr != SAMPLE_RATE else ear_mix
+                    out_stream.write(_format_for_out(out_block, out_ch, limiter=limiter_enabled))
                 if send_stream is not None:
-                    send_stream.write(_format_for_out(send_mix, send_ch, limiter=limiter_enabled))
+                    send_block = _resample_stereo(send_mix, send_frames) if send_sr != SAMPLE_RATE else send_mix
+                    send_stream.write(_format_for_out(send_block, send_ch, limiter=limiter_enabled))
         except Exception as e:
             last_mixer_status = f"Akış yenileniyor: {e}"
             print("Mixer hatası:", e, flush=True)
@@ -1429,6 +1632,8 @@ def build_state():
 
     return {
         "devices": devs,
+        "platform": PLATFORM_NAME,
+        "virtual_cable_found": _find_virtual_cable(devs["outputs"]) is not None,
         "spotify_configured": bool(_sp_cid and _sp_sec),
         "spotify_client_id_hint": (_sp_cid[:6] + "...") if len(_sp_cid) >= 6 else "",
         "spotify_redirect_uri": _sp_red,
@@ -1703,6 +1908,8 @@ class APIHandler(BaseHTTPRequestHandler):
             _durations_cache["sig"] = None
         elif path == "/rescan_devices":
             stream_reset_event.set()
+        elif path == "/auto_setup":
+            auto_setup_devices(force=True)
         elif path == "/restart_engine":
             self._send_json(build_state())
             _restart_engine_process()

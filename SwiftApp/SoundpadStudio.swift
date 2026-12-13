@@ -1811,10 +1811,18 @@ struct ContentView: View {
     private func routingPanel(_ st: StudioState) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(store.tr("AUDIO ROUTING (44.1 kHz LOCKED)", "SES YÖNLENDİRME (44.1 kHz KİLİTLİ)"))
+                Text(store.tr("AUDIO ROUTING (AUTO SAMPLE RATE)", "SES YÖNLENDİRME (OTOMATİK SAMPLE RATE)"))
                     .font(.caption.weight(.bold))
                     .foregroundColor(.secondary)
                 Spacer()
+                Button(action: { store.post("auto_setup") }) {
+                    Label(store.tr("Auto-Setup", "Otomatik Diz"), systemImage: "wand.and.stars")
+                        .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .controlSize(.small)
+
                 Toggle(store.tr("Send to Discord / SEND line", "Discord / SEND hattına gönder"), isOn: Binding(
                     get: { st.send_enabled },
                     set: { store.post("devices", payload: ["send_enabled": $0]) }

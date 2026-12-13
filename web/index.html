@@ -272,8 +272,14 @@
   <!-- AUDIO ROUTING -->
   <div class="card">
     <div class="row between" style="margin-bottom:10px;">
-      <span class="section-title" data-i18n="routingTitle">AUDIO ROUTING (44.1 kHz LOCKED)</span>
-      <label class="toggle"><input type="checkbox" id="chkSendEnabled" /> <span data-i18n="sendDiscord">Send to Discord / SEND line</span></label>
+      <div class="row">
+        <span class="section-title" data-i18n="routingTitle">AUDIO ROUTING (AUTO SAMPLE RATE)</span>
+        <span id="vcBadge" class="badge" style="background:rgba(251,146,60,0.18);color:var(--orange);">Checking Virtual Cable...</span>
+      </div>
+      <div class="row">
+        <button class="small primary-green" onclick="api('auto_setup')">✨ <span data-i18n="autoSetup">Auto-Setup Best Devices</span></button>
+        <label class="toggle"><input type="checkbox" id="chkSendEnabled" /> <span data-i18n="sendDiscord">Send to Discord / SEND line</span></label>
+      </div>
     </div>
     <div class="grid-4">
       <div><div class="sub" style="margin-bottom:4px;" data-i18n="devOut">Headphones (OUT)</div><select id="selOut" style="width:100%;"></select></div>
@@ -386,7 +392,7 @@ const I18N = {
     shuffle: "Shuffle", musicFxTitle: "LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)", resetFx: "Reset FX",
     lvlMusic: "Music Stream", lvlEar: "Headphone Out (OUT)", lvlSend: "Discord Line (SEND)",
     micFxTitle: "LIVE MIC FX (AUDIO SENT TO DISCORD)", reset: "Reset", monitor: "Hear Yourself (Monitor)",
-    routingTitle: "AUDIO ROUTING (44.1 kHz LOCKED)", sendDiscord: "Send to Discord / SEND line",
+    routingTitle: "AUDIO ROUTING (AUTO SAMPLE RATE)", sendDiscord: "Send to Discord / SEND line", autoSetup: "Auto-Setup Best Devices",
     devOut: "Headphones (OUT)", devBh: "Virtual Input (BH_IN)", devMic: "Microphone (MIC)",
     settingsTitle: "Studio & Engine Settings", done: "Done", engineControls: "AUDIO ENGINE CONTROLS",
     restartEngine: "Restart Engine", resetStreams: "Reset Audio Streams", clearCache: "Clear Sound Cache",
@@ -407,7 +413,7 @@ const I18N = {
     shuffle: "Karışık", musicFxTitle: "CANLI ŞARKI FX (PITCH • REVERB • BASS • 8D)", resetFx: "FX Sıfırla",
     lvlMusic: "Müzik Akışı", lvlEar: "Kulaklık Çıkışı (OUT)", lvlSend: "Discord Hattı (SEND)",
     micFxTitle: "CANLI MİKROFON FX (DISCORD'A GİDEN SES)", reset: "Sıfırla", monitor: "Kendini Duy (Monitör)",
-    routingTitle: "SES YÖNLENDİRME (44.1 kHz KİLİTLİ)", sendDiscord: "Discord / SEND hattına gönder",
+    routingTitle: "SES YÖNLENDİRME (OTOMATİK SAMPLE RATE)", sendDiscord: "Discord / SEND hattına gönder", autoSetup: "En İyi Cihazları Otomatik Diz",
     devOut: "Kulaklık (OUT)", devBh: "Sanal Giriş (BH_IN)", devMic: "Mikrofon (MIC)",
     settingsTitle: "Stüdyo ve Ses Motoru Ayarları", done: "Kapat", engineControls: "SES MOTORU YÖNETİMİ",
     restartEngine: "Motoru Yeniden Başlat", resetStreams: "Ses Akışını Sıfırla", clearCache: "Ses Önbelleğini Temizle",
@@ -616,6 +622,20 @@ function renderAll(st) {
   document.getElementById('chkMicMonitor').checked = !!st.mic_monitor;
   document.getElementById('chkSendEnabled').checked = !!st.send_enabled;
   document.getElementById('dspBadge').textContent = st.has_pedalboard ? 'Pedalboard Studio DSP' : 'Native DSP';
+
+  const vcBadge = document.getElementById('vcBadge');
+  if (vcBadge) {
+    if (st.virtual_cable_found) {
+      vcBadge.textContent = lang === 'tr' ? '✓ Sanal Kablo Hazır' : '✓ Virtual Cable Ready';
+      vcBadge.style.background = 'rgba(52,211,153,0.18)';
+      vcBadge.style.color = 'var(--green)';
+    } else {
+      const hint = st.platform === 'windows' ? 'VB-Cable' : (st.platform === 'macos' ? 'BlackHole 2ch' : 'Soundpad_SEND');
+      vcBadge.textContent = lang === 'tr' ? `⚠ Sanal Kablo Yok (${hint})` : `⚠ No Virtual Cable (${hint})`;
+      vcBadge.style.background = 'rgba(251,146,60,0.18)';
+      vcBadge.style.color = 'var(--orange)';
+    }
+  }
 
   const stopHk = (st.stop_hotkey || '').toUpperCase();
   const stopTxt = stopHk ? `Esc / ${stopHk}` : 'Esc';

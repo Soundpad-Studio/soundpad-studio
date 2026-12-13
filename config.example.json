@@ -1,8 +1,8 @@
 {
-  "mic_device": 0,
-  "bh_device": 0,
-  "out_device": 0,
-  "send_device": 0,
+  "mic_device": -1,
+  "bh_device": -1,
+  "out_device": -1,
+  "send_device": -1,
   "send_enabled": true,
   "mic_gain": 0.85,
   "bh_gain": 0.0,
