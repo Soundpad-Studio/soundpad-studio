@@ -258,7 +258,7 @@ def _prepare_vinyl_disc(cover_img: Image.Image, disc_size: int) -> Image.Image:
 
 
 def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Image.Image:
-    """Create a dark, rich, blurred ambient backdrop from album art."""
+    """Create a matte anodized Teenage-Engineering/MPC hardware chassis with subtle album glow."""
     w, h = cover_img.size
     target_ratio = width / float(height)
     cur_ratio = w / float(h)
@@ -271,23 +271,106 @@ def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Imag
         top = (h - nh) // 2
         cropped = cover_img.crop((0, top, w, top + nh))
 
-    small = cropped.resize((max(160, width // 4), max(160, height // 4)), Image.Resampling.BILINEAR)
-    blurred = small.filter(ImageFilter.GaussianBlur(radius=26))
-    blurred = ImageEnhance.Brightness(blurred).enhance(0.42)
-    blurred = ImageEnhance.Color(blurred).enhance(1.35)
-    bg = blurred.resize((width, height), Image.Resampling.BILINEAR).convert("RGBA")
+    small = cropped.resize((max(120, width // 6), max(120, height // 6)), Image.Resampling.BILINEAR)
+    blurred = small.filter(ImageFilter.GaussianBlur(radius=28))
+    blurred = ImageEnhance.Brightness(blurred).enhance(0.22)
+    blurred = ImageEnhance.Color(blurred).enhance(1.15)
+    glow = blurred.resize((width, height), Image.Resampling.BILINEAR).convert("RGBA")
 
-    # Vertical gradient vignette for legibility
-    grad = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    gdraw = ImageDraw.Draw(grad)
-    for y in range(0, height, 4):
-        yf = y / float(height)
-        # Darker at top & bottom, slightly open in middle
-        alpha = int(115 + 75 * abs(yf - 0.45))
-        alpha = max(80, min(215, alpha))
-        gdraw.rectangle([0, y, width, min(height, y + 4)], fill=(8, 10, 18, alpha))
-    bg.alpha_composite(grad)
+    # Matte anodized gunmetal chassis base (#131418) blended with subtle album mood
+    chassis = Image.new("RGBA", (width, height), (19, 20, 24, 210))
+    bg = Image.alpha_composite(glow, chassis)
+    draw = ImageDraw.Draw(bg, "RGBA")
+
+    # Subtle machined dot-matrix texture
+    step = 24
+    for y in range(16, height, step):
+        for x in range(16, width, step):
+            draw.point((x, y), fill=(255, 255, 255, 11))
+
+    # 4 corner machined hex-screw details
+    for sx, sy in ((22, 22), (width - 22, 22), (22, height - 22), (width - 22, height - 22)):
+        draw.ellipse([sx - 6, sy - 6, sx + 6, sy + 6], fill=(28, 30, 36, 255), outline=(255, 255, 255, 28), width=1)
+        draw.line([(sx - 3, sy - 2), (sx + 3, sy + 2)], fill=(10, 11, 14, 220), width=1)
+
     return bg.convert("RGB")
+
+
+def _draw_platter_and_tonearm(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    cy: float,
+    card_size: int,
+    t: float,
+    accent: tuple[int, int, int],
+):
+    """Draw a precision-machined turntable platter with stroboscopic dots and tonearm."""
+    r_platter = int(card_size * 0.63)
+    x0, y0, x1, y1 = int(cx - r_platter), int(cy - r_platter), int(cx + r_platter), int(cy + r_platter)
+    draw.ellipse([x0 - 8, y0 - 8, x1 + 8, y1 + 8], fill=(10, 11, 14, 240), outline=(255, 255, 255, 22), width=1)
+    draw.ellipse([x0, y0, x1, y1], fill=(22, 24, 30, 235), outline=(64, 68, 78, 220), width=2)
+
+    # Stroboscopic platter rim dots rotating with time
+    r_dots = r_platter - 9
+    n_dots = 36
+    base_ang = t * 0.55
+    for i in range(n_dots):
+        ang = base_ang + (2.0 * math.pi * i) / n_dots
+        dx = cx + r_dots * math.cos(ang)
+        dy = cy + r_dots * math.sin(ang)
+        col = (*accent, 145) if (i % 3 == 0) else (160, 168, 184, 75)
+        draw.ellipse([dx - 2, dy - 2, dx + 2, dy + 2], fill=col)
+
+    # Pivot tonearm on upper-right of platter bay
+    piv_x = cx + r_platter * 0.88
+    piv_y = cy - r_platter * 0.72
+    draw.ellipse([piv_x - 16, piv_y - 16, piv_x + 16, piv_y + 16], fill=(26, 28, 34, 255), outline=(88, 94, 108, 220), width=2)
+    draw.ellipse([piv_x - 7, piv_y - 7, piv_x + 7, piv_y + 7], fill=(255, 107, 43, 230))
+    tip_x = cx + r_platter * 0.56
+    tip_y = cy + r_platter * 0.28 + math.sin(t * 2.0) * 2.0
+    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(190, 198, 212, 230), width=5)
+    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(255, 255, 255, 140), width=1)
+    # Headshell
+    draw.rounded_rectangle([tip_x - 7, tip_y - 5, tip_x + 9, tip_y + 11], radius=3, fill=(38, 42, 50, 255), outline=(255, 107, 43, 220), width=2)
+
+
+def _draw_led_spectrum(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    base_y: int,
+    spec_w: int,
+    max_bar_h: int,
+    bar_vals,
+    accent_now: tuple[int, int, int],
+):
+    """Draw a 32-column segmented hardware LED VU spectrum (MPC / DJM style)."""
+    cols = 32
+    vals = np.interp(np.linspace(0.0, 1.0, cols), np.linspace(0.0, 1.0, len(bar_vals)), bar_vals)
+    step = spec_w / float(cols)
+    bar_w = max(6, int(step * 0.68))
+    seg_h = 6
+    seg_gap = 3
+    seg_pitch = seg_h + seg_gap
+    max_segs = max(4, max_bar_h // seg_pitch)
+
+    for i in range(cols):
+        amp = float(vals[i])
+        lit_segs = max(1, int(round(amp * max_segs)))
+        bx0 = int(x0 + i * step)
+        for s in range(max_segs):
+            sy1 = base_y - s * seg_pitch
+            sy0 = sy1 - seg_h
+            if s < lit_segs:
+                frac = s / float(max(1, max_segs - 1))
+                if frac >= 0.85:
+                    col = (239, 68, 68, 245)
+                elif frac >= 0.65:
+                    col = (245, 158, 11, 240)
+                else:
+                    col = (*_lerp_color(accent_now, (255, 255, 255), 0.14 * frac), 240)
+            else:
+                col = (30, 32, 40, 210)
+            draw.rectangle([bx0, sy0, bx0 + bar_w, sy1], fill=col)
 
 
 def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: int = 48):
@@ -482,10 +565,10 @@ def _draw_crossfader_rail(
     accent_b: Tuple[int, int, int],
     font_mono,
 ):
-    """Draw a live animated DJ crossfader rail (A [──●──] B)."""
+    """Draw a machined DJ hardware crossfader slot with calibrated ticks and aluminum cap."""
     cf = max(0.0, min(1.0, float(cf)))
-    col_a = (*accent_a, 245) if cf < 0.65 else (148, 163, 184, 175)
-    col_b = (*accent_b, 245) if cf > 0.35 else (148, 163, 184, 175)
+    col_a = (*accent_a, 245) if cf < 0.65 else (120, 128, 145, 190)
+    col_b = (*accent_b, 245) if cf > 0.35 else (120, 128, 145, 190)
     draw.text((x0, y - 9), "A", font=font_mono, fill=col_a)
     bw = draw.textlength("B", font=font_mono)
     draw.text((x1 - bw, y - 9), "B", font=font_mono, fill=col_b)
@@ -494,18 +577,24 @@ def _draw_crossfader_rail(
     tx1 = x1 - 28
     if tx1 <= tx0 + 20:
         return
-    draw.rounded_rectangle([tx0, y - 4, tx1, y + 4], radius=4, fill=(38, 43, 58, 255), outline=(255, 255, 255, 36), width=1)
-    mid_x = int((tx0 + tx1) * 0.5)
-    draw.line([(mid_x, y - 8), (mid_x, y + 8)], fill=(255, 255, 255, 75), width=2)
 
+    # Calibrated faceplate tick marks
+    for ti in range(9):
+        kx = int(tx0 + (tx1 - tx0) * (ti / 8.0))
+        th = 11 if ti == 4 else (8 if ti in (0, 8) else 6)
+        tcol = (255, 255, 255, 110) if ti == 4 else (255, 255, 255, 42)
+        draw.line([(kx, y - th), (kx, y + th)], fill=tcol, width=1)
+
+    # Recessed dark fader channel
+    draw.rectangle([tx0, y - 3, tx1, y + 3], fill=(8, 9, 12, 255), outline=(58, 62, 74, 220), width=1)
     knob_x = int(tx0 + (tx1 - tx0) * cf)
     active_col = _lerp_color(accent_a, accent_b, cf)
-    if abs(knob_x - mid_x) > 3:
-        lx0, lx1 = min(mid_x, knob_x), max(mid_x, knob_x)
-        draw.rounded_rectangle([lx0, y - 3, lx1, y + 3], radius=3, fill=(*active_col, 220))
 
-    draw.rounded_rectangle([knob_x - 9, y - 12, knob_x + 9, y + 12], radius=5, fill=(248, 250, 255, 255), outline=(*active_col, 255), width=2)
-    draw.line([(knob_x, y - 7), (knob_x, y + 7)], fill=(18, 22, 34, 220), width=2)
+    # Machined aluminum fader cap with Teenage Engineering orange center hairline
+    draw.rectangle([knob_x - 11, y - 14, knob_x + 11, y + 14], fill=(42, 45, 54, 255), outline=(145, 152, 168, 220), width=1)
+    draw.rectangle([knob_x - 9, y - 12, knob_x + 9, y + 12], fill=(228, 232, 240, 255))
+    draw.line([(knob_x, y - 11), (knob_x, y + 11)], fill=(255, 107, 43, 255), width=2)
+    draw.point((knob_x - 6, y - 9), fill=(*active_col, 255))
 
 
 def render_mix_video(
@@ -678,48 +767,54 @@ def render_mix_video(
             canvas = frame.convert("RGBA")
             draw = ImageDraw.Draw(canvas, "RGBA")
 
-            # 2. Top Studio Pill + Brand Logo Watermark
+            # 2. Top Hardware Telemetry Header (Zero floating pills)
             is_mixing = has_b and (0.06 < cf_eased < 0.94)
-            pill_text = "MIXING  A  →  B" if is_mixing else ("LIVE DJ MIX  •  OPEN SOURCE" if t < 2.2 else "SOUNDPAD STUDIO  •  DJ MIX")
-            pill_color = (245, 158, 11) if is_mixing else _lerp_color(accent_a, accent_b, cf_eased)
-            pw = int(draw.textlength(pill_text, font=font_badge)) + 64
-            top_y = 32 if aspect_norm == "landscape" else 52
-            px0 = 64 if aspect_norm == "landscape" else int(center_x - pw / 2)
-            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 38], radius=19, fill=(12, 14, 24, 210), outline=(*pill_color, 195), width=2)
-            canvas.alpha_composite(logo_mini, (px0 + 6, top_y + (38 - logo_mini.height) // 2))
-            draw.text((px0 + 44, top_y + 9), pill_text, font=font_badge, fill=(248, 250, 255, 255))
+            accent_now = _lerp_color(accent_a, accent_b, cf_eased)
+            margin_x = 56 if aspect_norm == "landscape" else 44
+            top_y = 26 if aspect_norm == "landscape" else 46
+            canvas.alpha_composite(logo_mini, (margin_x, top_y))
+            brand_txt = "SOUNDPAD STUDIO  //  LIVE MIX"
+            draw.text((margin_x + logo_mini.width + 10, top_y + 5), brand_txt, font=font_badge, fill=(228, 232, 240, 245))
 
-            if aspect_norm == "landscape":
-                dl_txt = "github.com/byk1lla/soundpad-studio"
-                dl_w = int(draw.textlength(dl_txt, font=font_mono)) + 26
-                draw.rounded_rectangle([1216 - dl_w, top_y, 1216, top_y + 34], radius=17, fill=(12, 14, 24, 185), outline=(255, 255, 255, 45), width=1)
-                draw.text((1216 - dl_w + 13, top_y + 7), dl_txt, font=font_mono, fill=(205, 215, 232, 225))
-
-            # 2b. 3-Second Viral Hook Banner & Drop Countdown Badge
             next_drop_rem = min((m_sec - t for m_sec in active_markers if 0.0 < (m_sec - t) <= 3.0), default=None)
             if next_drop_rem is not None:
-                cd_txt = f"DROP IN {next_drop_rem:.1f}s"
-                cd_w = int(draw.textlength(cd_txt, font=font_badge)) + 34
-                cd_x0 = 64 if aspect_norm == "landscape" else int(center_x - cd_w / 2)
-                cd_y = top_y + 48
-                pulse_a = int(195 + 55 * math.sin(t * 14.0))
-                draw.rounded_rectangle([cd_x0, cd_y, cd_x0 + cd_w, cd_y + 34], radius=17, fill=(38, 22, 6, 232), outline=(245, 158, 11, pulse_a), width=2)
-                draw.text((cd_x0 + 17, cd_y + 7), cd_txt, font=font_badge, fill=(254, 240, 138, 255))
-            elif t < 3.8 and resolved_hook:
+                led_col = (255, 107, 43) if int(t * 6) % 2 == 0 else (245, 158, 11)
+                status_txt = f"DROP  -{next_drop_rem:.1f}s"
+                st_fill = (254, 240, 138, 255)
+            elif is_mixing:
+                led_col = (255, 107, 43)
+                status_txt = "MIX  A▸B"
+                st_fill = (255, 180, 95, 255)
+            else:
+                led_col = accent_now
+                status_txt = "CH-A" if (cf_eased < 0.5 or not has_b) else "CH-B"
+                st_fill = (228, 232, 240, 235)
+
+            stw = draw.textlength(status_txt, font=font_mono)
+            rx_end = width - margin_x
+            draw.text((rx_end - stw, top_y + 6), status_txt, font=font_mono, fill=st_fill)
+            led_x = int(rx_end - stw - 18)
+            led_y = top_y + 11
+            draw.rectangle([led_x - 2, led_y - 2, led_x + 10, led_y + 10], fill=(*led_col, 65))
+            draw.rectangle([led_x, led_y, led_x + 8, led_y + 8], fill=(*led_col, 255))
+
+            # Machined hairline seam below header
+            seam_top_y = top_y + 38
+            draw.line([(margin_x, seam_top_y), (width - margin_x, seam_top_y)], fill=(255, 255, 255, 28), width=1)
+
+            # 2b. Clean Editorial Hook Text (No pill box, fades smoothly)
+            if t < 3.8 and resolved_hook and next_drop_rem is None:
                 hook_alpha = min(1.0, t / 0.35) if t < 0.35 else (max(0.0, (3.8 - t) / 0.55) if t > 3.25 else 1.0)
                 if hook_alpha > 0.02:
-                    max_hw = 480 if aspect_norm == "landscape" else (width - 96)
-                    hk_txt = _truncate_text(draw, resolved_hook, font_sub, max_hw - 34)
-                    hk_w = int(draw.textlength(hk_txt, font=font_sub)) + 34
-                    hk_x0 = 64 if aspect_norm == "landscape" else int(center_x - hk_w / 2)
-                    hk_y = top_y + 48 + int((1.0 - hook_alpha) * -6)
-                    a_fill = int(round(215 * hook_alpha))
-                    a_line = int(round(190 * hook_alpha))
-                    a_txt = int(round(255 * hook_alpha))
-                    draw.rounded_rectangle([hk_x0, hk_y, hk_x0 + hk_w, hk_y + 34], radius=17, fill=(14, 18, 30, a_fill), outline=(*accent_a, a_line), width=2)
-                    draw.text((hk_x0 + 17, hk_y + 7), hk_txt, font=font_sub, fill=(248, 250, 255, a_txt))
+                    max_hw = (width // 2 - margin_x) if aspect_norm == "landscape" else (width - margin_x * 2 - 24)
+                    hk_txt = _truncate_text(draw, resolved_hook.upper(), font_sub, max_hw)
+                    hk_y = seam_top_y + 14 + int((1.0 - hook_alpha) * -4)
+                    a_txt = int(round(240 * hook_alpha))
+                    draw.text((margin_x, hk_y), "▸", font=font_sub, fill=(255, 107, 43, a_txt))
+                    draw.text((margin_x + 20, hk_y), hk_txt, font=font_sub, fill=(238, 242, 248, a_txt))
 
-            # 3. Animated Album Cover: Smooth 3D Coin-Flip (0° Deck A -> 90° -> 180° Deck B)
+            # 3. Turntable Platter Bay + 3D Coin-Flip Sleeve (0° Deck A -> 90° -> 180° Deck B)
+            _draw_platter_and_tonearm(draw, cover_x, cover_y, card_size, t, accent_now)
             pulse = 1.0 + bass_val * 0.04
             vinyl_deg = (t * 32.0) % 360.0
             vinyl_offset = card_size * 0.28
@@ -760,138 +855,94 @@ def render_mix_video(
                 show_t, show_ar = cur_b_t, cur_b_ar
                 deck_lbl = "DECK B"
                 deck_col = accent_b
-            accent_now = _lerp_color(accent_a, accent_b, cf_eased)
 
             if aspect_norm == "landscape":
-                # --- LANDSCAPE (16:9): Right-Side Glass Studio Card + Full-Width Timeline ---
-                panel_x0, panel_y0 = 600, 72
-                panel_x1, panel_y1 = 1216, 588
-                draw.rounded_rectangle(
-                    [panel_x0, panel_y0, panel_x1, panel_y1],
-                    radius=28,
-                    fill=(10, 12, 22, 165),
-                    outline=(255, 255, 255, 34),
-                    width=1,
-                )
-                pad_in = 36
-                tx = panel_x0 + pad_in
-                max_tw = (panel_x1 - panel_x0) - pad_in * 2
+                # --- LANDSCAPE (16:9): Flush Right Hardware Console ---
+                tx = 600
+                tx1 = width - margin_x
+                max_tw = tx1 - tx
+                con_y0 = seam_top_y + 22
+                con_y1 = 602
+                draw.line([(tx - 24, con_y0), (tx - 24, con_y1)], fill=(255, 255, 255, 24), width=1)
 
-                # Deck Pill (left-aligned)
-                dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 26
-                draw.rounded_rectangle([tx, panel_y0 + 30, tx + dlw, panel_y0 + 58], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
-                draw.text((tx + 13, panel_y0 + 34), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
+                # Deck stencil label (sharp tag, no pill)
+                draw.rectangle([tx, con_y0 + 4, tx + 8, con_y0 + 18], fill=(*deck_col, 255))
+                draw.text((tx + 16, con_y0 + 2), deck_lbl, font=font_mono, fill=(*deck_col, 240))
 
                 # 2-line wrapped Title & Artist
                 t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
-                ty = panel_y0 + 78
+                ty = con_y0 + 34
                 for li, line_txt in enumerate(t_lines):
-                    draw.text((tx, ty + li * 48), line_txt, font=font_title, fill=(255, 255, 255, 255))
+                    draw.text((tx, ty + li * 48), line_txt, font=font_title, fill=(248, 250, 255, 255))
                 ar_y = ty + len(t_lines) * 48 + 8
                 ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
-                draw.text((tx, ar_y), ar_str, font=font_artist, fill=(196, 206, 224, 232))
+                draw.text((tx, ar_y), ar_str, font=font_artist, fill=(168, 176, 192, 235))
 
                 if is_mixing:
-                    next_txt = _truncate_text(draw, f"MIXING:  {cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
-                    draw.text((tx, ar_y + 42), next_txt, font=font_sub, fill=(245, 180, 70, 245))
+                    next_txt = _truncate_text(draw, f"▸  {cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
+                    draw.text((tx, ar_y + 40), next_txt, font=font_sub, fill=(255, 145, 70, 245))
 
-                # Live Animated Crossfader Rail
+                # Segmented Hardware LED VU Spectrum
+                _draw_led_spectrum(draw, tx, con_y1 - 86, max_tw, 114, bar_vals, accent_now)
+
+                # Machined Crossfader Slot
                 if has_b:
-                    _draw_crossfader_rail(draw, tx, tx + max_tw, panel_y1 - 182, cf_eased, accent_a, accent_b, font_mono)
+                    _draw_crossfader_rail(draw, tx, tx1, con_y1 - 28, cf_eased, accent_a, accent_b, font_mono)
 
-                # 48-Band Spectrum inside bottom of right card (zero overlap!)
-                spec_x0 = tx
-                spec_w = max_tw
-                spec_base_y = panel_y1 - 44
-                max_bar_h = 104
-                step = spec_w / float(num_bars)
-                bar_w = max(4, int(step * 0.62))
-                for i in range(num_bars):
-                    amp = float(bar_vals[i])
-                    bh = max(4, int(amp * max_bar_h))
-                    bx0 = int(spec_x0 + i * step)
-                    pos_t = i / float(max(1, num_bars - 1))
-                    col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
-                    draw.rounded_rectangle([bx0, spec_base_y - bh, bx0 + bar_w, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 238))
-                    ref_h = max(2, int(bh * 0.20))
-                    draw.rounded_rectangle([bx0, spec_base_y + 4, bx0 + bar_w, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 46))
-
-                # Full-width Bottom Progress Bar
-                bar_x0, bar_x1, bar_y = 64, 1216, 646
+                bar_x0, bar_x1, bar_y = margin_x, width - margin_x, 650
             else:
-                # --- VERTICAL (9:16): Clean Centered Reels/Shorts Card (115px TikTok/Reels bottom safe-zone) ---
-                panel_x0, panel_y0 = 42, 665
-                panel_x1, panel_y1 = width - 42, height - 115
-                draw.rounded_rectangle(
-                    [panel_x0, panel_y0, panel_x1, panel_y1],
-                    radius=30,
-                    fill=(10, 12, 22, 165),
-                    outline=(255, 255, 255, 34),
-                    width=1,
-                )
-                max_tw = (panel_x1 - panel_x0) - 56
+                # --- VERTICAL (9:16): Flush Teenage Engineering / MPC Hardware Console (115px bottom safe-zone) ---
+                tx = margin_x
+                tx1 = width - margin_x
+                max_tw = tx1 - tx
+                con_y0 = 696
+                con_y1 = height - 115
 
-                # Deck Pill (centered)
-                dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 26
-                dlx0 = int(center_x - dlw / 2)
-                draw.rounded_rectangle([dlx0, panel_y0 + 22, dlx0 + dlw, panel_y0 + 50], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
-                draw.text((dlx0 + 13, panel_y0 + 26), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
+                # Machined horizontal seam line above console
+                draw.line([(tx, con_y0), (tx1, con_y0)], fill=(255, 255, 255, 32), width=1)
 
-                # 2-line wrapped Title & Artist
-                t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
-                ty = panel_y0 + 66
-                for li, line_txt in enumerate(t_lines):
-                    lw = draw.textlength(line_txt, font=font_title)
-                    draw.text((center_x - lw / 2, ty + li * 44), line_txt, font=font_title, fill=(255, 255, 255, 255))
-                ar_y = ty + len(t_lines) * 44 + 6
-                ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
-                aw = draw.textlength(ar_str, font=font_artist)
-                draw.text((center_x - aw / 2, ar_y), ar_str, font=font_artist, fill=(196, 206, 224, 232))
-
+                # Deck stencil tag (left) + BPM/Live tag (right)
+                draw.rectangle([tx, con_y0 + 20, tx + 8, con_y0 + 34], fill=(*deck_col, 255))
+                draw.text((tx + 16, con_y0 + 18), deck_lbl, font=font_mono, fill=(*deck_col, 245))
                 if is_mixing:
-                    next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
-                    nw = draw.textlength(next_txt, font=font_sub)
-                    draw.text((center_x - nw / 2, ar_y + 36), next_txt, font=font_sub, fill=(245, 180, 70, 245))
+                    mix_tag = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw - 130)
+                    mw = draw.textlength(mix_tag, font=font_sub)
+                    draw.text((tx1 - mw, con_y0 + 17), mix_tag, font=font_sub, fill=(255, 145, 70, 245))
 
-                # Live Animated Crossfader Rail
-                spec_w = max_tw
-                spec_x0 = int(center_x - spec_w / 2)
+                # Bold Left-Aligned Track Title & Artist
+                t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
+                ty = con_y0 + 50
+                for li, line_txt in enumerate(t_lines):
+                    draw.text((tx, ty + li * 46), line_txt, font=font_title, fill=(248, 250, 255, 255))
+                ar_y = ty + len(t_lines) * 46 + 6
+                ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
+                draw.text((tx, ar_y), ar_str, font=font_artist, fill=(168, 176, 192, 235))
+
+                # Segmented Hardware LED VU Spectrum
+                _draw_led_spectrum(draw, tx, con_y1 - 150, max_tw, 126, bar_vals, accent_now)
+
+                # Machined Crossfader Slot
                 if has_b:
-                    _draw_crossfader_rail(draw, spec_x0, spec_x0 + spec_w, panel_y1 - 242, cf_eased, accent_a, accent_b, font_mono)
+                    _draw_crossfader_rail(draw, tx, tx1, con_y1 - 92, cf_eased, accent_a, accent_b, font_mono)
 
-                # 48-Band Spectrum above bottom progress bar
-                spec_base_y = panel_y1 - 92
-                max_bar_h = 115
-                step = spec_w / float(num_bars)
-                bar_w = max(4, int(step * 0.62))
-                for i in range(num_bars):
-                    amp = float(bar_vals[i])
-                    bh = max(4, int(amp * max_bar_h))
-                    bx0 = int(spec_x0 + i * step)
-                    pos_t = i / float(max(1, num_bars - 1))
-                    col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
-                    draw.rounded_rectangle([bx0, spec_base_y - bh, bx0 + bar_w, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 238))
-                    ref_h = max(2, int(bh * 0.20))
-                    draw.rounded_rectangle([bx0, spec_base_y + 4, bx0 + bar_w, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 46))
+                bar_x0, bar_x1, bar_y = tx, tx1, con_y1 - 40
 
-                bar_x0, bar_x1, bar_y = spec_x0, spec_x0 + spec_w, panel_y1 - 46
-
-            # Shared Bottom Progress Bar + Transition Markers
+            # Shared Technical Scrub Ruler + Transition Cue Notch
             prog = max(0.0, min(1.0, t / max(0.1, duration)))
             fill_x = int(bar_x0 + (bar_x1 - bar_x0) * prog)
-            draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 5], radius=3, fill=(52, 58, 76, 255))
+            draw.rectangle([bar_x0, bar_y, bar_x1, bar_y + 3], fill=(42, 46, 56, 255))
             if fill_x > bar_x0 + 2:
-                draw.rounded_rectangle([bar_x0, bar_y, fill_x, bar_y + 5], radius=3, fill=(*accent_now, 245))
+                draw.rectangle([bar_x0, bar_y, fill_x, bar_y + 3], fill=(*accent_now, 245))
             for m_sec in active_markers:
                 mx = int(bar_x0 + (bar_x1 - bar_x0) * max(0.0, min(1.0, m_sec / max(0.1, duration))))
-                draw.ellipse([mx - 4, bar_y - 2, mx + 4, bar_y + 7], fill=(245, 158, 11, 255))
-            draw.ellipse([fill_x - 6, bar_y - 3, fill_x + 6, bar_y + 9], fill=(255, 255, 255, 255))
+                draw.polygon([(mx - 5, bar_y - 8), (mx + 5, bar_y - 8), (mx, bar_y - 1)], fill=(255, 107, 43, 255))
+            draw.rectangle([fill_x - 3, bar_y - 5, fill_x + 3, bar_y + 8], fill=(248, 250, 255, 255))
 
             t_left = _fmt_time(t)
             t_right = _fmt_time(duration)
-            draw.text((bar_x0, bar_y + 12), t_left, font=font_mono, fill=(205, 214, 230, 215))
+            draw.text((bar_x0, bar_y + 12), t_left, font=font_mono, fill=(175, 184, 200, 225))
             rw = draw.textlength(t_right, font=font_mono)
-            draw.text((bar_x1 - rw, bar_y + 12), t_right, font=font_mono, fill=(205, 214, 230, 215))
+            draw.text((bar_x1 - rw, bar_y + 12), t_right, font=font_mono, fill=(175, 184, 200, 225))
 
             main_rgb = canvas.convert("RGB")
             last_main_rgb = main_rgb
@@ -945,18 +996,18 @@ def render_mix_video(
             h1_w = odraw.textlength(h1, font=font_title)
             odraw.text((center_x - h1_w / 2, cy_logo + logo_outro.height // 2 + 28 + slide_y), h1, font=font_title, fill=(255, 255, 255, txt_a))
 
-            pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 36
+            pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 44
             pos_y = cy_logo + logo_outro.height // 2 + 88 + slide_y
             pulse_glow = 0.5 + 0.5 * math.sin(oi * 0.22)
-            pill_fill_a = int(round((40 + 25 * pulse_glow) * ease))
-            odraw.rounded_rectangle(
-                [int(center_x - pos_w / 2), pos_y, int(center_x + pos_w / 2), pos_y + 38],
-                radius=19,
-                fill=(34, 211, 138, pill_fill_a),
-                outline=(34, 211, 138, int(round(220 * ease))),
+            px0_o = int(center_x - pos_w / 2)
+            odraw.rectangle(
+                [px0_o, pos_y, px0_o + pos_w, pos_y + 36],
+                fill=(22, 24, 30, int(round(220 * ease))),
+                outline=(34, 211, 138, int(round((140 + 80 * pulse_glow) * ease))),
                 width=2,
             )
-            odraw.text((center_x - odraw.textlength(pill_os, font=font_badge) / 2, pos_y + 8), pill_os, font=font_badge, fill=(240, 253, 244, txt_a))
+            odraw.rectangle([px0_o + 12, pos_y + 13, px0_o + 20, pos_y + 21], fill=(34, 211, 138, txt_a))
+            odraw.text((px0_o + 30, pos_y + 7), pill_os, font=font_badge, fill=(240, 253, 244, txt_a))
 
             uw = odraw.textlength(url_txt, font=font_artist)
             odraw.text((center_x - uw / 2, pos_y + 58), url_txt, font=font_artist, fill=(34, 211, 238, txt_a))
