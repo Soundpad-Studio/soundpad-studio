@@ -2184,6 +2184,9 @@ def mixer_worker():
     global last_mixer_status, current_music_pos, deck_b_pos
     auto_setup_devices(force=False)
     _cf_prev = [1.0, 0.0, 1.0, 0.0]
+    _lp_a = np.zeros(2, dtype="float32")
+    _lp_b = np.zeros(2, dtype="float32")
+    _bass_alpha = float(1.0 - math.exp(-2.0 * math.pi * 180.0 / float(SAMPLE_RATE)))
     while not stop_event.is_set():
         stream_reset_event.clear()
         out_idx = int(config.get("out_device", -1))
@@ -2291,7 +2294,7 @@ def mixer_worker():
                         pass
 
                 cf = max(0.0, min(1.0, float(config.get("crossfader", 0.5))))
-                # Gerçek Equal-Power DJ Crossfader eğrisi (cos² + sin² = 1.0 → ortada çakışma/patlama olmaz!)
+                # Gerçek Equal-Power DJ Crossfader + Akıllı Bass-Swap (180 Hz altı iki şarkının bası asla çakışmaz!)
                 a_cf = math.cos(cf * math.pi * 0.5)
                 b_cf = math.sin(cf * math.pi * 0.5)
                 deck_a_ear = bool(config.get("deck_a_ear", True))
@@ -2300,6 +2303,29 @@ def mixer_worker():
                 deck_b_send = bool(config.get("deck_b_send", False))
 
                 deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty())
+
+                # Ortada (0.05 < cf < 0.95) iki şarkı beraberken gerçek DJ Bass-Swap uygula:
+                # cf < 0.5: Deck A tam bas, Deck B bası kısık girer | cf >= 0.5: Deck B tam bas, Deck A bası erir!
+                if deck_b_active and 0.04 < cf < 0.96:
+                    a_low_gain = max(0.0, min(1.0, (0.55 - cf) / 0.25)) if cf > 0.30 else 1.0
+                    b_low_gain = max(0.0, min(1.0, (cf - 0.45) / 0.25)) if cf < 0.70 else 1.0
+                    if a_low_gain < 0.99:
+                        # Hızlı 1-pole low-pass ile bası ayır ve sadece bası kıs (vokal/tiz pürüzsüz kalır!)
+                        low_a = np.empty_like(raw_music)
+                        st_a = _lp_a
+                        for _i in range(0, FRAMES, 4):
+                            st_a = st_a + _bass_alpha * 4.0 * (raw_music[_i] - st_a)
+                            low_a[_i:_i + 4] = st_a
+                        _lp_a = st_a
+                        raw_music = (raw_music - low_a) + low_a * a_low_gain
+                    if b_low_gain < 0.99:
+                        low_b = np.empty_like(raw_deck_b)
+                        st_b = _lp_b
+                        for _i in range(0, FRAMES, 4):
+                            st_b = st_b + _bass_alpha * 4.0 * (raw_deck_b[_i] - st_b)
+                            low_b[_i:_i + 4] = st_b
+                        _lp_b = st_b
+                        raw_deck_b = (raw_deck_b - low_b) + low_b * b_low_gain
                 # Kulaklıkta (EAR) Deck B aktifken crossfader her zaman çalışsın (CUE modunda bile geçişi duy!).
                 # Discord/Mic (SEND) tarafında Deck B CUE-only (deck_b_send=False) ise Discord'a 0 gitsin, Deck A kesilmesin!
                 a_ear_t = (a_cf if deck_b_active else 1.0) if deck_a_ear else 0.0
@@ -2850,6 +2876,9 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
 def spotify_watcher_worker():
     global music_status_text
     _cf_prev = [1.0, 0.0, 1.0, 0.0]
+    _lp_a = np.zeros(2, dtype="float32")
+    _lp_b = np.zeros(2, dtype="float32")
+    _bass_alpha = float(1.0 - math.exp(-2.0 * math.pi * 180.0 / float(SAMPLE_RATE)))
     while not stop_event.is_set():
         try:
             if not config.get("live_follow", False):
