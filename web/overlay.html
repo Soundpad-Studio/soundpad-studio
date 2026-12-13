@@ -304,17 +304,52 @@
   .el-pad {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 16px;
-    border-radius: 16px;
-    background: rgba(18, 12, 28, 0.88);
-    backdrop-filter: blur(14px);
-    border: 1.5px solid rgba(251, 146, 60, 0.65);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-    font-size: 13px;
+    gap: 12px;
+    padding: 10px 18px 10px 12px;
+    border-radius: 18px;
+    background: rgba(18, 12, 28, var(--card-alpha));
+    backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(251, 146, 60, 0.78);
+    box-shadow: 0 0 28px rgba(251, 146, 60, 0.35), 0 12px 30px rgba(0, 0, 0, 0.6);
+    font-size: 14px;
     font-weight: 800;
     color: #fff7ed;
     white-space: nowrap;
+  }
+  .el-pad.pop-burst {
+    animation: padPopIn 0.65s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+  }
+  .el-fx.pop-burst {
+    animation: fxSlideGlow 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  }
+  @keyframes padPopIn {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(0.55) rotate(-6deg); filter: brightness(1.6); }
+    60% { opacity: 1; transform: translate(-50%, -54%) scale(1.08) rotate(2deg); filter: brightness(1.2); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(0deg); filter: brightness(1.0); }
+  }
+  @keyframes fxSlideGlow {
+    0% { opacity: 0; transform: translate(-65%, -50%) scale(0.85); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1.0); }
+  }
+  .pad-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    flex-shrink: 0;
+  }
+  .pad-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #fb923c, #f43f5e);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
   }
   .el-vis {
     padding: 8px 12px;
@@ -361,7 +396,14 @@
   </div>
 
   <div id="elFx" class="el-fx hidden">🎙️ <span id="elFxTxt">MIC FX: ROBOT</span></div>
-  <div id="elPad" class="el-pad hidden">🔊 <span id="elPadTxt">Soundpad Triggered</span></div>
+  <div id="elPad" class="el-pad hidden">
+    <img id="elPadImg" class="pad-thumb" style="display:none;" alt="" />
+    <div id="elPadIcon" class="pad-icon">🔊</div>
+    <div style="display:flex;flex-direction:column;gap:2px;">
+      <span style="font-size:9px;letter-spacing:0.8px;color:#fdba74;text-transform:uppercase;">SOUNDPAD ALERT</span>
+      <span id="elPadTxt">Air Horn</span>
+    </div>
+  </div>
   <div id="elVis" class="el-vis hidden"><canvas id="visCanvas" width="320" height="36"></canvas></div>
 
 <script>
@@ -415,6 +457,11 @@
   const elFxTxt = document.getElementById('elFxTxt');
   const elPad = document.getElementById('elPad');
   const elPadTxt = document.getElementById('elPadTxt');
+  const elPadImg = document.getElementById('elPadImg');
+  const elPadIcon = document.getElementById('elPadIcon');
+  let lastPadTs = 0;
+  let lastFxName = 'CLEAN';
+  let padShowUntil = 0;
   const elVis = document.getElementById('elVis');
   const visCanvas = document.getElementById('visCanvas');
   const visCtx = visCanvas.getContext('2d');
@@ -585,19 +632,55 @@
       if (showFxEl) {
         const fxName = (state.mic_fx_preset || 'clean').toUpperCase();
         const fxActive = alwaysShow || (fxName && fxName !== 'CLEAN');
+        if (fxName !== lastFxName && fxName !== 'CLEAN') {
+          elFx.classList.remove('pop-burst');
+          void elFx.offsetWidth;
+          elFx.classList.add('pop-burst');
+        }
+        lastFxName = fxName;
         elFx.classList.toggle('hidden', !fxActive);
         elFxTxt.textContent = `MIC FX: ${fxName === 'CLEAN' ? 'ROBOT' : fxName}`;
       }
       if (showPadEl) {
         const playingArr = state.playing || [];
-        const labels = state.labels || {};
-        const hasClip = playingArr.length > 0;
+        const lp = state.last_pad_played || {};
+        const lpTs = Number(lp.ts || 0);
+        if (lpTs > lastPadTs && lp.name) {
+          lastPadTs = lpTs;
+          padShowUntil = performance.now() + 3400;
+          elPad.classList.remove('pop-burst');
+          void elPad.offsetWidth;
+          elPad.classList.add('pop-burst');
+        }
+        const hasClip = playingArr.length > 0 || performance.now() < padShowUntil;
         elPad.classList.toggle('hidden', !(alwaysShow || hasClip));
-        if (hasClip) {
+        if (lp.label && hasClip) {
+          elPadTxt.textContent = lp.label;
+          if (lp.image) {
+            elPadImg.src = lp.image;
+            elPadImg.style.display = 'block';
+            elPadIcon.style.display = 'none';
+          } else {
+            elPadImg.style.display = 'none';
+            elPadIcon.style.display = 'flex';
+          }
+        } else if (playingArr.length > 0) {
           const fn = playingArr[0];
+          const labels = state.labels || {};
+          const padImgs = state.pad_images || {};
           elPadTxt.textContent = labels[fn] || fn.replace(/^sheekbot_/, '').replace(/\.[^.]+$/, '');
+          if (padImgs[fn]) {
+            elPadImg.src = padImgs[fn];
+            elPadImg.style.display = 'block';
+            elPadIcon.style.display = 'none';
+          } else {
+            elPadImg.style.display = 'none';
+            elPadIcon.style.display = 'flex';
+          }
         } else {
           elPadTxt.textContent = 'Air Horn (Soundpad)';
+          elPadImg.style.display = 'none';
+          elPadIcon.style.display = 'flex';
         }
       }
       if (showVisEl) {

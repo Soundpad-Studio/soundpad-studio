@@ -182,6 +182,7 @@ config = {
     "loops": {},
     "hotkeys": {},
     "labels": {},
+    "pad_images": {},
     "stop_hotkey": "",
     "mic_fx_preset": "clean",
     "mic_reverb": 0.0,
@@ -2069,8 +2070,24 @@ def apply_temp_mic_preset(preset_name: str, duration_sec: float = 15.0):
     return True
 
 
+_sound_seq = 0
+last_pad_played = {"name": "", "label": "", "image": "", "ts": 0.0}
+
+
+def _pad_image_url_for(name: str) -> str:
+    raw = str(config.get("pad_images", {}).get(name, "") or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith(("http://", "https://")):
+        return raw
+    if os.path.exists(raw):
+        from urllib.parse import quote
+        return f"/pad_img/{quote(name)}"
+    return ""
+
+
 def trigger_sound(fn, skip_repeat_stop: bool = False):
-    global _sound_seq
+    global _sound_seq, last_pad_played
     name, target_path = _resolve_sound_path(fn)
     if not name or not target_path:
         return False
@@ -2102,6 +2119,13 @@ def trigger_sound(fn, skip_repeat_stop: bool = False):
             "loop": is_loop,
             "started_at": now,
         })
+    lbl = str(config.get("labels", {}).get(name, "") or os.path.splitext(name)[0].replace("sheekbot_", ""))
+    last_pad_played = {
+        "name": name,
+        "label": lbl,
+        "image": _pad_image_url_for(name),
+        "ts": time.time(),
+    }
     return True
 
 
@@ -3633,6 +3657,8 @@ def build_state():
         "loops": config.get("loops", {}),
         "hotkeys": config.get("hotkeys", {}),
         "labels": config.get("labels", {}),
+        "pad_images": {k: _pad_image_url_for(k) for k in config.get("pad_images", {}) if _pad_image_url_for(k)},
+        "last_pad_played": dict(last_pad_played),
         "stop_hotkey": str(config.get("stop_hotkey", "")),
         "mic_fx_preset": str(config.get("mic_fx_preset", "clean")),
         "mic_reverb": float(config.get("mic_reverb", 0.0)),
@@ -3780,6 +3806,23 @@ class APIHandler(BaseHTTPRequestHandler):
                 self.wfile.write(raw)
             else:
                 self._send_error_json(404, "Overlay not found at web/overlay.html")
+        elif req_path.startswith("/pad_img/"):
+            from urllib.parse import unquote
+            fname = os.path.basename(unquote(req_path[len("/pad_img/"):]))
+            raw_img = str(config.get("pad_images", {}).get(fname, "") or "").strip()
+            ext = os.path.splitext(raw_img)[1].lower()
+            mime_map = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+            if raw_img and ext in mime_map and os.path.isfile(raw_img):
+                with open(raw_img, "rb") as f:
+                    data = f.read(10 * 1024 * 1024)
+                self.send_response(200)
+                self.send_header("Content-Type", mime_map[ext])
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+            else:
+                self._send_error_json(404, "Pad image not found")
         elif req_path in ("/", "/index.html"):
             if os.path.exists(WEB_UI_PATH):
                 with open(WEB_UI_PATH, "rb") as f:
@@ -3942,6 +3985,27 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/sheekbot_test":
             cur_tok = str(config.get("sheekbot_token") or "").strip()
             threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
+        elif path == "/set_pad_image":
+            fn = os.path.basename(str(body.get("name", "")).strip())
+            img_val = str(body.get("image", "")).strip()
+            safe_fn, _ = _resolve_sound_path(fn)
+            if not safe_fn:
+                self._send_error_json(404, "Sound not found")
+                return
+            if img_val:
+                if img_val.startswith(("http://", "https://")):
+                    pass
+                else:
+                    ext = os.path.splitext(img_val)[1].lower()
+                    if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp") or not os.path.isfile(img_val):
+                        self._send_error_json(400, "Invalid image path or URL")
+                        return
+                with state_lock:
+                    config.setdefault("pad_images", {})[safe_fn] = img_val
+            else:
+                with state_lock:
+                    config.setdefault("pad_images", {}).pop(safe_fn, None)
+            save_config()
         elif path == "/sheekbot_import_sounds":
             import_sheekbot_sounds()
         elif path == "/spotify_config":

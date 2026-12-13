@@ -174,6 +174,7 @@ struct StudioState: Codable {
     var loops: [String: Bool]
     var hotkeys: [String: String]
     var labels: [String: String]
+    var pad_images: [String: String]
     var stop_hotkey: String
     var mic_fx_preset: String
     var mic_reverb: Double
@@ -276,6 +277,7 @@ struct StudioState: Codable {
         loops = (try? c.decodeIfPresent([String: Bool].self, forKey: .loops)) ?? [:]
         hotkeys = (try? c.decodeIfPresent([String: String].self, forKey: .hotkeys)) ?? [:]
         labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
+        pad_images = (try? c.decodeIfPresent([String: String].self, forKey: .pad_images)) ?? [:]
         stop_hotkey = (try? c.decodeIfPresent(String.self, forKey: .stop_hotkey)) ?? ""
         mic_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .mic_fx_preset)) ?? "clean"
         mic_reverb = (try? c.decodeIfPresent(Double.self, forKey: .mic_reverb)) ?? 0.0
@@ -1046,6 +1048,23 @@ struct SoundCardView: View {
                     }
                     .buttonStyle(.bordered)
                     .help(store.tr("Rename clip", "İsmi düzenle"))
+
+                    let hasImg = !(store.state?.pad_images[fname] ?? "").isEmpty
+                    Button(action: {
+                        let panel = NSOpenPanel()
+                        panel.allowedContentTypes = [.png, .jpeg, .gif, .webP]
+                        panel.allowsMultipleSelection = false
+                        panel.canChooseDirectories = false
+                        if panel.runModal() == .OK, let u = panel.url {
+                            store.post("set_pad_image", payload: ["name": fname, "image": u.path])
+                        }
+                    }) {
+                        Image(systemName: hasImg ? "photo.fill" : "photo")
+                            .frame(width: 16, height: 26)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(hasImg ? .orange : nil)
+                    .help(store.tr("Set alert photo/GIF for Stream Overlay", "Yayın bildirimi için fotoğraf/GIF seç"))
 
                     Button(action: {
                         store.post("stop_sound", payload: ["filename": fname])
