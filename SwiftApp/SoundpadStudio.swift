@@ -369,6 +369,7 @@ final class StudioStore: ObservableObject {
     @Published var sheekbotTokenDraft: String = ""
     @Published var sheekbotBaseURLDraft: String = "https://sheekbot.com"
     @Published var deckAFlipped: Bool = false
+    @Published var deckACoinSpinDeg: Double = 0.0
     @Published var deckBFlipped: Bool = false
     @Published var mainTab: String = "music"
     @Published var showLibraryDrawer: Bool = false
@@ -593,6 +594,9 @@ final class StudioStore: ObservableObject {
         cc.nextTrackCommand.isEnabled = true
         cc.nextTrackCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
+            withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                self.deckACoinSpinDeg += 360.0
+            }
             self.post("next_track", payload: ["step": 1])
             return .success
         }
@@ -600,6 +604,9 @@ final class StudioStore: ObservableObject {
         cc.previousTrackCommand.isEnabled = true
         cc.previousTrackCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
+            withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                self.deckACoinSpinDeg -= 360.0
+            }
             self.post("next_track", payload: ["step": -1])
             return .success
         }
@@ -2901,7 +2908,12 @@ struct ContentView: View {
                                 }
 
                                 HStack(spacing: 10) {
-                                    Button(action: { store.post("next_track", payload: ["step": -1]) }) {
+                                    Button(action: {
+                                        withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                                            store.deckACoinSpinDeg -= 360.0
+                                        }
+                                        store.post("next_track", payload: ["step": -1])
+                                    }) {
                                         Image(systemName: "backward.fill")
                                     }
                                     .buttonStyle(.bordered)
@@ -2916,7 +2928,12 @@ struct ContentView: View {
                                     .tint(.green)
                                     .controlSize(.regular)
 
-                                    Button(action: { store.post("next_track", payload: ["step": 1]) }) {
+                                    Button(action: {
+                                        withAnimation(.spring(response: 0.62, dampingFraction: 0.72)) {
+                                            store.deckACoinSpinDeg += 360.0
+                                        }
+                                        store.post("next_track", payload: ["step": 1])
+                                    }) {
                                         Image(systemName: "forward.fill")
                                     }
                                     .buttonStyle(.bordered)
@@ -2954,7 +2971,7 @@ struct ContentView: View {
                             .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                         }
                     }
-                    .rotation3DEffect(.degrees(store.deckAFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                    .rotation3DEffect(.degrees((store.deckAFlipped ? 180 : 0) + store.deckACoinSpinDeg), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
 
                     HStack(spacing: 6) {
                         Text(formatTime(store.seekDraft))
