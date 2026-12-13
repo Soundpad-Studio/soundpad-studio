@@ -551,8 +551,17 @@ def _draw_led_spectrum(
             draw.rectangle([bx0, sy0, bx0 + bar_w, sy1], fill=col)
 
 
+def _remap_time_after_cuts(t_orig: float, trim_start_sec: float, removed_gaps: list[tuple[float, float]]) -> float:
+    """Map an original audio timestamp to the gap-trimmed video timeline."""
+    t_val = float(t_orig) - float(trim_start_sec)
+    for c_start, c_end in removed_gaps:
+        if t_orig > c_start:
+            t_val -= min(t_orig, c_end) - c_start
+    return max(0.0, t_val)
+
+
 def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: int = 48):
-    """Decode audio to mono 22050 Hz PCM and compute per-frame FFT spectrum + bass envelope."""
+    """Decode audio to mono 22050 Hz PCM, trim dead-air gaps, and compute FFT spectrum + bass envelope."""
     sr = 22050
     cmd = [
         ffmpeg_bin, "-v", "error",
@@ -573,6 +582,53 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
         if first_idx / float(sr) >= 0.25 and (len(samples) - first_idx) > sr * 0.3:
             trim_start_sec = round(first_idx / float(sr), 4)
             samples = samples[first_idx:]
+
+    # Detect and remove long mid-mix dead-air gaps (>= 2.0s) so video has continuous music
+    total_post_sec = len(samples) / float(sr)
+    hop = int(sr * 0.1)
+    n_chunks = len(samples) // hop
+    removed_gaps: list[tuple[float, float]] = []
+    kept_segments: list[tuple[float, float]] = []
+    if n_chunks > 25:
+        is_silent = [
+            float(np.sqrt(np.mean(samples[i * hop:(i + 1) * hop] ** 2))) < 0.004
+            for i in range(n_chunks)
+        ]
+        ci = 0
+        while ci < n_chunks:
+            if is_silent[ci]:
+                cj = ci
+                while cj < n_chunks and is_silent[cj]:
+                    cj += 1
+                gap_dur = (cj - ci) * 0.1
+                if gap_dur >= 2.0 and cj < n_chunks - 2 and ci > 2:
+                    c_start = round(trim_start_sec + ci * 0.1 + 0.15, 3)
+                    c_end = round(trim_start_sec + cj * 0.1 - 0.10, 3)
+                    if c_end - c_start >= 1.5:
+                        removed_gaps.append((c_start, c_end))
+                ci = cj
+            else:
+                ci += 1
+
+    if removed_gaps:
+        parts = []
+        cursor = trim_start_sec
+        for c_start, c_end in removed_gaps:
+            if c_start > cursor + 0.05:
+                kept_segments.append((cursor, c_start))
+                s_i = max(0, int(round((cursor - trim_start_sec) * sr)))
+                e_i = min(len(samples), int(round((c_start - trim_start_sec) * sr)))
+                parts.append(samples[s_i:e_i])
+            cursor = c_end
+        end_orig = trim_start_sec + total_post_sec
+        if end_orig > cursor + 0.05:
+            kept_segments.append((cursor, end_orig))
+            s_i = max(0, int(round((cursor - trim_start_sec) * sr)))
+            parts.append(samples[s_i:])
+        if parts:
+            samples = np.concatenate(parts)
+    else:
+        kept_segments = [(trim_start_sec, trim_start_sec + total_post_sec)]
 
     duration = len(samples) / float(sr)
     if duration < 0.2:
@@ -614,7 +670,7 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
     for f_idx in range(1, total_frames):
         bass[f_idx] = max(bass[f_idx], bass[f_idx - 1] * 0.72)
 
-    return duration, total_frames, bars, bass, trim_start_sec
+    return duration, total_frames, bars, bass, trim_start_sec, kept_segments, removed_gaps
 
 
 def _sample_timeline(
@@ -808,16 +864,16 @@ def render_mix_video(
     if progress_cb:
         progress_cb(0.05, "Ses analiz ediliyor (FFT)...")
 
-    duration, total_frames, bars, bass_arr, trim_start_sec = _analyze_audio(audio_path, ffmpeg_bin, fps=fps, num_bars=num_bars)
+    duration, total_frames, bars, bass_arr, trim_start_sec, kept_segments, removed_gaps = _analyze_audio(audio_path, ffmpeg_bin, fps=fps, num_bars=num_bars)
 
     raw_kfs = meta.get("keyframes") or []
     keyframes = []
     for kf in raw_kfs:
         nk = dict(kf)
-        nk["t"] = max(0.0, float(kf.get("t", 0.0)) - trim_start_sec)
+        nk["t"] = _remap_time_after_cuts(float(kf.get("t", 0.0)), trim_start_sec, removed_gaps)
         keyframes.append(nk)
     if transition_sec is not None and transition_sec > 0.0:
-        transition_sec = max(0.5, float(transition_sec) - trim_start_sec)
+        transition_sec = max(0.5, _remap_time_after_cuts(float(transition_sec), trim_start_sec, removed_gaps))
     fallback_a = meta.get("deck_a") or {}
     fallback_b = meta.get("deck_b") or {}
 
@@ -892,18 +948,36 @@ def render_mix_video(
         "-s", f"{width}x{height}", "-pix_fmt", "rgb24", "-r", str(fps),
         "-i", "-",
     ]
-    if trim_start_sec > 0.0:
-        ff_cmd.extend(["-ss", f"{trim_start_sec:.3f}"])
     fade_out_st = max(0.0, duration - 1.2)
-    ff_cmd.extend([
-        "-i", audio_path,
-        "-af", f"afade=t=out:st={fade_out_st:.2f}:d=1.2,apad=pad_dur={outro_sec:.2f}",
-        "-t", f"{duration + outro_sec:.3f}",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "320k",
-        "-movflags", "+faststart",
-        tmp_out,
-    ])
+    if len(kept_segments) > 1:
+        fc_parts = []
+        cat_inputs = []
+        for idx_s, (s_seg, e_seg) in enumerate(kept_segments):
+            fc_parts.append(f"[1:a]atrim=start={s_seg:.4f}:end={e_seg:.4f},asetpts=PTS-STARTPTS[a{idx_s}]")
+            cat_inputs.append(f"[a{idx_s}]")
+        fc_str = ";".join(fc_parts) + f";{''.join(cat_inputs)}concat=n={len(kept_segments)}:v=0:a=1,afade=t=out:st={fade_out_st:.2f}:d=1.2,apad=pad_dur={outro_sec:.2f}[aout]"
+        ff_cmd.extend([
+            "-i", audio_path,
+            "-filter_complex", fc_str,
+            "-map", "0:v", "-map", "[aout]",
+            "-t", f"{duration + outro_sec:.3f}",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "320k",
+            "-movflags", "+faststart",
+            tmp_out,
+        ])
+    else:
+        if trim_start_sec > 0.0:
+            ff_cmd.extend(["-ss", f"{trim_start_sec:.3f}"])
+        ff_cmd.extend([
+            "-i", audio_path,
+            "-af", f"afade=t=out:st={fade_out_st:.2f}:d=1.2,apad=pad_dur={outro_sec:.2f}",
+            "-t", f"{duration + outro_sec:.3f}",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "320k",
+            "-movflags", "+faststart",
+            tmp_out,
+        ])
     proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     center_x = width * 0.5
