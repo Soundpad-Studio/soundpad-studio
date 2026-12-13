@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support Policy — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/SUPPORT.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link active" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Support — Soundpad Studio</h1>
+<p>Need help setting up virtual audio cables, troubleshooting playback, or reporting an issue? Here is where to get help.</p>
+<hr />
+<h2>1. Platform Setup Guides</h2>
+<p>Before opening an issue, please check the step-by-step guide for your operating system:</p>
+<ul>
+<li><strong>macOS (BlackHole 2ch + SwiftUI App):</strong> <a href="guide-macos.html">docs/GUIDE_MACOS.md</a></li>
+<li><strong>Windows (VB-Cable + WASAPI/DirectSound):</strong> <a href="guide-windows.html">docs/GUIDE_WINDOWS.md</a></li>
+<li><strong>Linux (PipeWire / PulseAudio Null Sink):</strong> <a href="guide-linux.html">docs/GUIDE_LINUX.md</a></li>
+<li><strong>Türkçe Kurulum Rehberi:</strong> <a href="README.tr.md">README.tr.md</a></li>
+</ul>
+<hr />
+<h2>2. Quick Troubleshooting Tips</h2>
+<ul>
+<li><strong>No audio in Discord / Roblox / OBS:</strong></li>
+</ul>
+<ol>
+<li>Click <strong>Auto-Setup</strong> in the studio header (or run <code>POST /auto_setup</code>).</li>
+<li>Confirm <strong>SEND</strong> is enabled (<code>ON AIR</code>) on the active deck or microphone.</li>
+<li>Set your game/Discord <strong>Input Device</strong> to your virtual cable (<code>BlackHole 2ch</code> on macOS, <code>CABLE Output</code> on Windows, or <code>Monitor of Soundpad_SEND</code> on Linux).</li>
+</ol>
+<ul>
+<li><strong>Check Live Engine Logs:</strong> Open <strong>Settings → Live Engine Logs</strong> inside the app to see device sample rates, stream errors, or <code>yt-dlp</code>/<code>ffmpeg</code> messages.</li>
+<li><strong>Reset Audio Streams:</strong> If you plugged in new headphones or a USB mic, click <strong>Reset Audio Streams</strong> in Settings.</li>
+</ul>
+<hr />
+<h2>3. Reporting Bugs &amp; Requesting Features</h2>
+<ul>
+<li><strong>Bug Reports:</strong> <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md" target="_blank" rel="noopener">Open a Bug Report</a></li>
+<li><strong>Feature Requests &amp; Ideas:</strong> <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md" target="_blank" rel="noopener">Open a Feature Request</a></li>
+<li><strong>Security Vulnerabilities:</strong> Do <strong>not</strong> open a public issue. Follow <a href="security.html">SECURITY.md</a>.</li>
+</ul>
+<hr />
+<h2>4. Community &amp; Maintenance Note</h2>
+<p>Soundpad Studio is a free, open-source project licensed under <strong>GPL-3.0</strong>. Support is provided on a best-effort basis by maintainers and community contributors. Clear reproduction steps and engine logs help us diagnose issues much faster!</p></article>
+  </main>
+</body>
+</html>

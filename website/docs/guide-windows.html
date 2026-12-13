@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Windows 10/11 Setup Guide — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_WINDOWS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link active" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Windows 10 / 11 Detailed Setup Guide — byk1lla Soundpad Studio</h1>
+<blockquote><strong>Automatic Setup + Full Desktop UI:</strong> <code>start_windows.bat</code> automatically sets up Python, checks <code>ffmpeg</code> &amp; <code>VB-Cable</code>, auto-detects your best WASAPI/DirectSound <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>Virtual Cable</strong>, and opens the full <strong>byk1lla Soundpad Studio</strong> desktop window (<code>http://127.0.0.1:18492</code>) in borderless Chrome/Edge app mode.</blockquote>
+<hr />
+<h2>1. Prerequisites (2 Minutes)</h2>
+<ol>
+<li><strong>Python 3.10+:</strong></li>
+</ol>
+<ul>
+<li>Download from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org/downloads</a>.</li>
+<li><strong>IMPORTANT:</strong> Check <strong>&quot;Add Python to PATH&quot;</strong> at the bottom of the installer.</li>
+</ul>
+<ol>
+<li><strong>FFmpeg:</strong></li>
+</ol>
+<ul>
+<li>Open PowerShell and run:</li>
+</ul>
+<pre><code>     winget install -e --id Gyan.FFmpeg</code></pre>
+<ul>
+<li>Close &amp; reopen PowerShell (or <code>start_windows.bat</code> will attempt to install it automatically).</li>
+</ul>
+<ol>
+<li><strong>VB-Audio Virtual Cable</strong> <em>(required to send Mic FX + Music + Soundpad into Discord / Roblox / OBS)</em>:</li>
+</ol>
+<ul>
+<li>Download free from <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">vb-audio.com/Cable</a>.</li>
+<li>Extract the ZIP → right-click **<code>VBCABLE_Setup_x64.exe</code><strong> → </strong>Run as Administrator<strong> → click </strong>Install Driver<strong> → </strong>Reboot Windows**.</li>
+</ul>
+<hr />
+<h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
+<p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> (or clone the repo):</p>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+cd $HOME\soundpad</code></pre>
+<p>Double-click **<code>start_windows.bat</code>** (or run <code>.\start_windows.bat</code> in PowerShell).</p>
+<p>What happens automatically:</p>
+<ul>
+<li>Creates <code>.venv</code> and installs <code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>.</li>
+<li>Auto-detects your **real Headphones (<code>OUT</code>)<strong>, </strong>real Microphone (<code>MIC</code>)<strong>, and </strong><code>CABLE Input</code> (<code>SEND</code>)** — filtering out broken Windows <code>WDM-KS</code> entries and automatically adapting to <strong>48 kHz or 44.1 kHz</strong> WASAPI devices!</li>
+<li>Opens the full Studio UI window (<code>http://127.0.0.1:18492</code>).</li>
+</ul>
+<blockquote><strong>Tip:</strong> If you plug in a new headset or install VB-Cable later, just click **<code>✨ Auto-Setup Best Devices</code><strong> in the </strong>Audio Routing** panel inside the app!</blockquote>
+<hr />
+<h2>3. Configure Discord / Roblox / OBS</h2>
+<ol>
+<li><strong>In Soundpad Studio → Audio Routing:</strong></li>
+</ol>
+<ul>
+<li><strong>Headphones (OUT):</strong> Your real headset / speakers (prefer <code>(Windows WASAPI)</code> or <code>(Windows DirectSound)</code>)</li>
+<li><strong>Discord (SEND):</strong> <code>CABLE Input (VB-Audio Virtual Cable)</code></li>
+<li><strong>Microphone (MIC):</strong> Your real microphone</li>
+<li><strong>Send to Discord / SEND line:</strong> ON (<code>✓ Virtual Cable Ready</code> green badge)</li>
+<li>Keep **Virtual Input (<code>BH_IN</code>)<strong> gain at </strong><code>0%</code>** unless you specifically route another app into it.</li>
+</ul>
+<ol>
+<li><strong>In Discord → Settings → Voice &amp; Video:</strong></li>
+</ol>
+<ul>
+<li><strong>Input Device:</strong> <code>CABLE Output (VB-Audio Virtual Cable)</code></li>
+<li><strong>Output Device:</strong> Your real headphones (<strong>NOT</strong> CABLE Input!)</li>
+<li>Disable <strong>Krisp / Noise Suppression</strong> and <strong>Echo Cancellation</strong> so music &amp; soundpad clips don&#x27;t get muted by Discord&#x27;s voice filter.</li>
+</ul>
+<ol>
+<li>**In Roblox (<code>Esc</code> → Settings → Input Device):**</li>
+</ol>
+<ul>
+<li>Select <code>CABLE Output (VB-Audio Virtual Cable)</code>.</li>
+<li>Keep <strong>Master Output Limiter (Anti-Clip)</strong> ON in Soundpad Studio Settings (<code>⚙</code>).</li>
+</ul>
+<hr />
+<h2>4. Troubleshooting (Windows)</h2>
+<div class='table-wrap'><table>
+<tr><th>Symptom</th><th>Cause &amp; Fix</th></tr>
+<tr><td><strong>No sound in headphones / Soundpad silent</strong></td><td>Click **<code>✨ Auto-Setup Best Devices</code>** in Audio Routing. Make sure <code>Headphones (OUT)</code> is your real headset (WASAPI or DirectSound, not <code>CABLE Input</code>) and <code>Soundpad</code> gain slider &gt; <code>0%</code>.</td></tr>
+<tr><td><strong>Mic not working / Mic FX silent</strong></td><td>Open <em>Windows Settings → Privacy &amp; Security → Microphone</em> and enable <strong>Let desktop apps access your microphone</strong>. In Soundpad Studio, check <code>Microphone (MIC)</code> is your real mic, <code>Microphone</code> gain &gt; <code>0%</code>, and <code>Noise Gate</code> in Settings (<code>⚙</code>) is <code>0%</code>. Toggle <strong>Hear Yourself (Monitor)</strong> ON to test locally!</td></tr>
+<tr><td><strong>Discord / Roblox can&#x27;t hear Soundpad or Music</strong></td><td>Verify VB-Cable is installed (green <code>✓ Virtual Cable Ready</code> badge), <code>Send to Discord</code> is ON, <code>Discord Music</code> slider &gt; <code>0%</code>, and Discord Input Device is **<code>CABLE Output</code>**.</td></tr>
+<tr><td><strong>Music won&#x27;t play / &quot;Audio stream not found&quot;</strong></td><td>Make sure <code>ffmpeg</code> is in PATH (<code>ffmpeg -version</code> in PowerShell) and <code>.venv\Scripts\yt-dlp.exe</code> is up to date (<code>.venv\Scripts\pip install -U yt-dlp</code>).</td></tr>
+<tr><td><strong>Crackling or sample-rate mismatch</strong></td><td>The engine automatically resamples 48 kHz ↔ 44.1 kHz, but for lowest latency set Headphones, Mic, and <code>CABLE Input</code>/<code>CABLE Output</code> all to <strong>48000 Hz</strong> (or <strong>44100 Hz</strong>) in <em>Windows Sound Control Panel → Properties → Advanced</em>.</td></tr>
+</table></div></article>
+  </main>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Third-Party Notices — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link active" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Third-Party Notices &amp; Dependencies</h1>
+<p>Soundpad Studio is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong> (see <a href="license.html">LICENSE</a>).</p>
+<p>This project depends on the following open-source libraries (installed separately via <code>requirements.txt</code> and not vendored inside this repository):</p>
+<div class='table-wrap'><table>
+<tr><th>Package</th><th>License</th><th>Role in Soundpad Studio</th><th>Project URL</th></tr>
+<tr><td><strong>NumPy</strong></td><td>BSD-3-Clause</td><td>Real-time audio buffer mixing, resampling, DSP math</td><td>https://numpy.org</td></tr>
+<tr><td><strong>python-sounddevice</strong></td><td>MIT (wraps PortAudio, MIT)</td><td>Cross-platform real-time audio input/output streams</td><td>https://python-sounddevice.readthedocs.io</td></tr>
+<tr><td><strong>PySoundFile</strong> (<code>soundfile</code>)</td><td>BSD-3-Clause (wraps libsndfile, LGPL-2.1+)</td><td>Reading and decoding audio clips</td><td>https://github.com/bastibe/python-soundfile</td></tr>
+<tr><td><strong>Pedalboard</strong></td><td><strong>GPL-3.0</strong> (Spotify)</td><td>Studio-grade live microphone &amp; music DSP effects</td><td>https://github.com/spotify/pedalboard</td></tr>
+<tr><td><strong>Spotipy</strong></td><td>MIT</td><td>Optional Spotify Web API search, Liked Songs, and playlist loading</td><td>https://github.com/spotipy-dev/spotipy</td></tr>
+<tr><td><strong>yt-dlp</strong></td><td>Unlicense</td><td>Audio stream resolution for playback</td><td>https://github.com/yt-dlp/yt-dlp</td></tr>
+</table></div>
+<hr />
+<h2>Optional External System Tools (User-Installed, Not Bundled)</h2>
+<p>Soundpad Studio invokes or routes audio through the following external tools when installed by the user on their system:</p>
+<div class='table-wrap'><table>
+<tr><th>Tool</th><th>License</th><th>Platform</th><th>Notes</th></tr>
+<tr><td><strong>FFmpeg</strong></td><td>LGPL-2.1+ / GPL-2.0+ (depends on build)</td><td>macOS, Windows, Linux</td><td>Used for audio/video decoding and streaming</td></tr>
+<tr><td><strong>BlackHole 2ch</strong></td><td>GPL-3.0</td><td>macOS</td><td>Virtual audio driver for routing to Discord/OBS</td></tr>
+<tr><td><strong>VB-Audio Virtual Cable</strong></td><td>Proprietary (Donationware)</td><td>Windows</td><td>Installed independently by the user; never bundled or redistributed by Soundpad Studio</td></tr>
+<tr><td><strong>PipeWire / PulseAudio</strong></td><td>MIT / LGPL-2.1+</td><td>Linux</td><td>System audio server used to create the <code>Soundpad_SEND</code> virtual sink</td></tr>
+</table></div>
+<hr />
+<h2>License Compatibility Note</h2>
+<p>Because Soundpad Studio imports Spotify&#x27;s <strong>Pedalboard</strong> library (licensed under <strong>GPL-3.0</strong>), releasing Soundpad Studio under <strong>GPL-3.0</strong> ensures full copyleft license compatibility across all Python dependencies while keeping derivative distributions free and open source.</p>
+<p>No third-party copyrighted audio files or proprietary binaries are stored or distributed in this repository.</p></article>
+  </main>
+</body>
+</html>

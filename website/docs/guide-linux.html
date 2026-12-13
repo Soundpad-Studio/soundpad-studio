@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux PipeWire Setup Guide — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link active" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Linux Detailed Setup Guide — byk1lla Soundpad Studio</h1>
+<blockquote><strong>Automatic Setup + Full Desktop UI:</strong> <code>./start_linux.sh</code> automatically creates the PipeWire/PulseAudio virtual microphone (<code>Soundpad_SEND</code>), installs Python dependencies, auto-detects your best <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>Virtual Sink</strong> (44.1 kHz or 48 kHz automatically!), and opens the full <strong>byk1lla Soundpad Studio</strong> desktop window (<code>http://127.0.0.1:18492</code>).</blockquote>
+<hr />
+<h2>1. Install System Packages (1 Minute)</h2>
+<h3>Ubuntu / Debian / Pop!_OS / Mint</h3>
+<pre><code>sudo apt update
+sudo apt install -y python3 python3-venv python3-pip ffmpeg libportaudio2 libsndfile1 pulseaudio-utils pavucontrol</code></pre>
+<h3>Arch / Manjaro / EndeavourOS</h3>
+<pre><code>sudo pacman -S --needed python ffmpeg portaudio libsndfile libpulse pavucontrol</code></pre>
+<h3>Fedora</h3>
+<pre><code>sudo dnf install -y python3 ffmpeg portaudio libsndfile pulseaudio-utils pavucontrol</code></pre>
+<hr />
+<h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
+<p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> or clone:</p>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x start_linux.sh
+./start_linux.sh</code></pre>
+<p>What <code>start_linux.sh</code> does automatically:</p>
+<ol>
+<li>Creates the **<code>Soundpad_SEND</code>** virtual microphone sink on PipeWire (<code>pipewire-pulse</code>) or PulseAudio via <code>pactl</code>.</li>
+<li>Creates <code>.venv</code> and installs all Python audio &amp; DSP packages (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>).</li>
+<li>Starts <code>engine_server.py</code> (which auto-selects your best devices and adapts to 48 kHz / 44.1 kHz streams automatically).</li>
+<li>Opens the full <strong>byk1lla Soundpad Studio</strong> UI (<code>http://127.0.0.1:18492</code>) in a borderless Chrome/Chromium/Brave app window.</li>
+</ol>
+<blockquote><strong>Tip:</strong> Click **<code>✨ Auto-Setup Best Devices</code><strong> in the </strong>Audio Routing** panel any time you switch headsets or reboot!</blockquote>
+<hr />
+<h2>3. Configure Discord / Games / OBS on Linux</h2>
+<ol>
+<li><strong>In Soundpad Studio → Audio Routing:</strong></li>
+</ol>
+<ul>
+<li><strong>Headphones (OUT):</strong> <code>pulse</code> / <code>pipewire</code> / <code>default</code> (or your hardware headset)</li>
+<li><strong>Discord (SEND):</strong> <code>Soundpad_SEND</code> (or route the 2nd <code>python3</code> playback stream to <code>Soundpad_SEND</code> in <code>pavucontrol</code> → <em>Playback</em> tab!)</li>
+<li><strong>Microphone (MIC):</strong> <code>pulse</code> / <code>pipewire</code> / <code>default</code> (or your hardware microphone)</li>
+<li>Toggle <strong>Send to Discord / SEND line</strong> ON.</li>
+</ul>
+<ol>
+<li><strong>In Discord → Settings → Voice &amp; Video:</strong></li>
+</ol>
+<ul>
+<li><strong>Input Device:</strong> **<code>Monitor of Soundpad_SEND</code>**</li>
+<li><strong>Output Device:</strong> Your real headphones</li>
+<li>Turn off <strong>Noise Suppression</strong> &amp; <strong>Echo Cancellation</strong> for full-quality music &amp; soundpad clips.</li>
+</ul>
+<hr />
+<h2>4. Troubleshooting (Linux)</h2>
+<div class='table-wrap'><table>
+<tr><th>Symptom</th><th>Cause &amp; Fix</th></tr>
+<tr><td><strong>Soundpad / Mic silent or PortAudio error</strong></td><td>Ensure <code>libportaudio2</code> and <code>libsndfile1</code> are installed. Click **<code>✨ Auto-Setup Best Devices</code>**, or select <code>pipewire</code> / <code>pulse</code> / <code>default</code> as <code>OUT</code> and <code>MIC</code> (direct ALSA <code>hw:</code> devices can be busy if PipeWire/PulseAudio holds them).</td></tr>
+<tr><td><strong>Both OUT and SEND play to headphones</strong></td><td>Open **<code>pavucontrol</code> → Playback tab**: you will see two <code>ALSA plug-in [python3]</code> streams — route the first to your <strong>Headphones</strong> and the second to **<code>Soundpad_SEND</code>**! PipeWire remembers this automatically.</td></tr>
+<tr><td><strong>Virtual microphone disappeared after reboot</strong></td><td>Running <code>./start_linux.sh</code> automatically recreates <code>Soundpad_SEND</code>. You can also click **<code>✨ Auto-Setup Best Devices</code>** inside the app.</td></tr>
+<tr><td><strong>Mic FX not audible to yourself</strong></td><td>Enable <strong>Hear Yourself (Monitor)</strong> in the Live Mic FX card and make sure <code>Microphone</code> slider &gt; <code>0%</code> and <code>Noise Gate</code> = <code>0%</code>.</td></tr>
+<tr><td><strong>Check live logs</strong></td><td>Click the <code>⚙</code> icon in the top bar or run <code>tail -f /tmp/byk1lla_engine.log</code>.</td></tr>
+</table></div></article>
+  </main>
+</body>
+</html>

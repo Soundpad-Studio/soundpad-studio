@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roadmap — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/ROADMAP.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link active" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Soundpad Studio — Public Roadmap</h1>
+<p>This roadmap tracks what has been built, what is actively being refined, and what is planned next. We avoid guessing release dates; items move forward as they are implemented and verified.</p>
+<p>Want to help shape or build something below? Check <a href="contributing.html">CONTRIBUTING.md</a> or open a <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md" target="_blank" rel="noopener">Feature Request</a>.</p>
+<hr />
+<h2>Completed</h2>
+<ul>
+<li>[x] <strong>Real-Time 44.1 kHz Dual-Bus Audio Mixer</strong> (<code>engine_server.py</code>) with independent Headphone (<code>OUT</code>) and Virtual Cable (<code>SEND</code>) routing, live RMS meters, and optional master limiter.</li>
+<li>[x] <strong>Automatic 48 kHz / 44.1 kHz Sample-Rate Fallback &amp; Real-Time Resampling</strong> for Windows WASAPI and Linux PipeWire/PulseAudio devices.</li>
+<li>[x] **Cross-Platform Auto-Setup (<code>POST /auto_setup</code>)** for macOS (BlackHole 2ch), Windows (VB-Cable + WDM-KS filtering), and Linux (PipeWire/PulseAudio <code>Soundpad_SEND</code> creation).</li>
+<li>[x] <strong>Native macOS 14+ SwiftUI Studio App</strong> (<code>SwiftApp/SoundpadStudio.swift</code>) with Apple Media Keys &amp; Now Playing (<code>MediaPlayer</code>).</li>
+<li>[x] <strong>Cross-Platform Windows &amp; Linux Desktop Web UI</strong> (<code>web/index.html</code>, <code>launcher.py</code>, <code>start_windows.bat</code>, <code>start_linux.sh</code>).</li>
+<li>[x] <strong>Side-by-Side Dual DJ Decks (Deck A &amp; Deck B)</strong> with artwork, Crossfader, independent <strong>Headphone (CUE)</strong> vs <strong>ON AIR (Mic)</strong> routing, drag-and-drop track loading, <code>-10s/-5s/+5s/+10s</code> seeking, <code>mm:ss</code> timestamp jump, and <code>SET CUE</code> / <code>▶ CUE</code>.</li>
+<li>[x] <strong>20 Live Mic FX Presets &amp; 14 Live Music FX Presets</strong> powered by Spotify Pedalboard &amp; NumPy, plus Noise Gate and Self-Monitor.</li>
+<li>[x] <strong>Soundpad Clip Board</strong> with drag-and-drop audio/video import, inline clip renaming, one-click press-to-bind hotkeys, 3-second repeat-to-stop, and customizable global stop key.</li>
+<li>[x] **Bilingual Interface (<code>EN | TR</code>)** and in-app card-based Patch Notes viewer.</li>
+<li>[x] <strong>Localhost Security Hardening (v1.5.0):</strong> per-installation API token, <code>HttpOnly</code> Web UI session cookie, Host/Origin validation, magic-byte upload checks, atomic writes, and rollback-safe updater.</li>
+<li>[x] <strong>Automated Unit &amp; Concurrency Test Suite</strong> (<code>tests/test_engine.py</code>).</li>
+</ul>
+<hr />
+<h2>In Progress</h2>
+<ul>
+<li>[ ] <strong>Real-World Windows &amp; Linux Hardware Verification:</strong> Expanding community-verified testing matrices across Windows 10/11 (WASAPI/DirectSound + VB-Cable) and Linux distros (Ubuntu, Arch, Fedora with PipeWire/PulseAudio).</li>
+<li>[ ] <strong>CI &amp; Release Pipeline Expansion:</strong> Automated cross-platform Python test matrix (<code>ubuntu-latest</code>, <code>macos-15</code>, <code>windows-latest</code>) and verified release packaging.</li>
+<li>[ ] <strong>Updated Dual-Deck Screenshots &amp; Demo Media:</strong> Capturing fresh English &amp; Turkish screenshots showcasing the side-by-side Deck A / Deck B layout.</li>
+</ul>
+<hr />
+<h2>Planned</h2>
+<ul>
+<li>[ ] <strong>Dedicated Packaging &amp; Installers:</strong> Streamlined one-command install scripts and packaged archives for Windows and Linux alongside the macOS <code>.app</code> bundle.</li>
+<li>[ ] <strong>Soundpad Categories / Tabs:</strong> Organize large soundboards into custom tabs/folders (e.g., Memes, Stream Alerts, SFX).</li>
+<li>[ ] <strong>Per-Clip Volume &amp; Fade Controls:</strong> Set individual gain levels per soundpad clip without modifying source files.</li>
+<li>[ ] <strong>Keyboard Shortcut Improvements on Windows/Linux:</strong> Optional global hotkey support while the studio window is unfocused.</li>
+<li>[ ] <strong>Expanded Localization:</strong> Community-contributed translations beyond English and Turkish.</li>
+</ul>
+<hr />
+<h2>Under Consideration</h2>
+<ul>
+<li>[ ] <strong>MIDI Controller Support:</strong> Map hardware DJ controllers / launchpads to Deck A/B crossfader, CUE points, and soundpad triggers.</li>
+<li>[ ] <strong>OBS WebSocket Integration:</strong> Sync scene switches or on-screen &quot;Now Playing&quot; overlays directly with OBS Studio.</li>
+<li>[ ] <strong>Audio Engine Modularization:</strong> Split <code>engine_server.py</code> into cleanly separated <code>engine/</code> submodules (<code>dsp.py</code>, <code>mixer.py</code>, <code>api.py</code>, <code>updater.py</code>, <code>media.py</code>) while keeping single-command startup.</li>
+<li>[ ] <strong>Custom User FX Preset Saving:</strong> Save, export, and share custom Mic FX and Music FX slider presets as JSON.</li>
+</ul></article>
+  </main>
+</body>
+</html>

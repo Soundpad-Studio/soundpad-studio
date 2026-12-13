@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kullanım Kılavuzu (TR) — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/USER_GUIDE.tr.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link active" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)</h1>
+<blockquote><strong>Dil:</strong> <a href="user-guide.html">English Guide (USER_GUIDE.md)</a> | <strong>Türkçe</strong></blockquote>
+<p><strong>Soundpad Studio v1.6.0</strong> için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!</p>
+<hr />
+<h2>1. Tek Tıkla Tak-Çalıştır Kurulum</h2>
+<h3>macOS 14+ (Native SwiftUI Uygulaması)</h3>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_macos.sh
+./install_macos.sh</code></pre>
+<p><code>install_macos.sh</code> Homebrew, Python 3, FFmpeg ve BlackHole 2ch&#x27;yi otomatik kurar, <code>.venv</code> oluşturur, <code>byk1lla Soundpad Studio.app</code> uygulamasını derleyip otomatik açar.</p>
+<h3>Windows 10/11</h3>
+<ol>
+<li>Repoyu indirin ve **<code>install_windows.bat</code>** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).</li>
+<li>Discord / Roblox / OBS&#x27;e ses göndermek için <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a> kurup uygulama içinden <strong>Otomatik Kur (Auto-Setup)</strong> butonuna basın.</li>
+</ol>
+<h3>Linux (PipeWire / PulseAudio)</h3>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_linux.sh
+./install_linux.sh</code></pre>
+<hr />
+<h2>2. Ana Stüdyo Arayüzü</h2>
+<p>!<a href="screenshots/tr/main-studio.png">Soundpad Studio Türkçe Ana Arayüz</a></p>
+<h3>Ses Akış Mimarisi</h3>
+<pre><code>flowchart LR
+    A[&quot;Deck A (Şarkı + 14 Müzik FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-DJ BPM Sync&quot;]
+    B[&quot;Deck B (Mashup + Vokal/Beat EQ)&quot;] --&gt; CF
+    MIC[&quot;Mikrofon + 20 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Çift Hatlı Mikser&quot;]
+    PAD[&quot;Soundpad Klipleri + Kısayollar&quot;] --&gt; MIX
+    CF --&gt; MIX
+    MIX --&gt;|&quot;Kulaklık (OUT / CUE)&quot;| EAR[&quot;Sadece Senin Kulağın (Ön Dinleme)&quot;]
+    MIX --&gt;|&quot;Sanal Kablo (SEND / ON AIR)&quot;| DC[&quot;Discord / OBS / Roblox / Oyunlar&quot;]
+    MIX --&gt;|&quot;Arka Plan Thread&quot;| REC[&quot;Mix Kaydedici (MP3 320k / WAV)&quot;]</code></pre>
+<hr />
+<h2>3. Normal Çalma vs. DJ Mix Modu</h2>
+<p>Müzik panelinin <strong>en üst solunda</strong> iki mod arasında tek tıkla geçebilirsin:</p>
+<ul>
+<li><strong>♪ Normal Çalma:</strong> Sade, temiz tek oynatıcı.</li>
+<li><strong>🎛 DJ Mix Modu:</strong> Yan yana <strong>Deck A | Deck B</strong> çift DJ masasına dönüşür:</li>
+<li><strong>Sürükle-Bırak:</strong> Arama, Beğenilenler veya Playlistlerden herhangi bir şarkıyı tutup <strong>Deck A</strong> veya <strong>Deck B</strong> dikdörtgenine bırak.</li>
+<li><strong>Sadece Bana (CUE) vs. ON AIR (Mic):</strong> Deck A Discord&#x27;da canlı çalarken, Deck B&#x27;yi <strong>Sadece Bana (CUE)</strong> modunda kulaklığında dinleyip hazırla; tam zamanı gelince <strong>ON AIR</strong> açıp yayına ver!</li>
+<li><strong>Tek Tıkla Yumuşak Geçiş:</strong> Sürüklemekle uğraşmadan **<code>◄ A (3s)</code><strong>, </strong><code>50/50</code><strong> veya </strong><code>B ► (3s)</code>** butonlarıyla 3 saniyede pürüzsüz geçiş yap.</li>
+<li><strong>CUE Noktası &amp; Dakika Atlama:</strong> <code>-10s / -5s / +5s / +10s</code>, <code>mm:ss</code> tam saniye girişi ve **<code>CUE</code> / <code>▶ CUE</code>** ile anında drop noktasına dön.</li>
+</ul>
+<hr />
+<h2>4. BPM &amp; Pitch Uyumlu Auto-DJ (Playlist Mixleme)</h2>
+<ol>
+<li><strong>Beğenilenler</strong> veya herhangi bir <strong>Spotify Playlist</strong>&#x27;ini aç.</li>
+<li><em>Baştan Çal</em> yanındaki **<code>🎛 Playlisti Mixle</code>** butonuna bas.</li>
+<li>Auto-DJ otomatik olarak:</li>
+</ol>
+<ul>
+<li><strong>DJ Mix Modu</strong>&#x27;nu açar ve ilk şarkıyı <strong>Deck A</strong>&#x27;da başlatır.</li>
+<li>Şarkının bitimine 10 saniye kala (veya sen **<code>⏭ Şimdi Geç</code><strong> dediğinde) sıradaki şarkıyı </strong>Deck B**&#x27;ye yükler.</li>
+<li>İki şarkının <strong>BPM&#x27;ini tahmin edip</strong> gelen şarkının pitch&#x27;ini uyumlu hale getirir (<code>-3.5..+3.5 st</code>) ve 6 saniyelik yumuşak crossfade sırasında pitch&#x27;i doğal tonuna (<code>0.0 st</code>) kaydırır!</li>
+</ul>
+<hr />
+<h2>5. Canlı Mix Kaydetme &amp; Animasyonlu DJ Mix Video Çıktısı (<code>9:16</code> &amp; <code>16:9</code>)</h2>
+<p><strong>DJ Mix Modu</strong>&#x27;nda crossfader&#x27;ın hemen altında:</p>
+<ol>
+<li>**<code>MP3</code><strong> veya </strong><code>WAV</code><strong> seç; istersen </strong><code>+ Mik</code>** işaretleyip mikrofon efektlerini de kayda dahil et.</li>
+<li>**<code>● MİXİ KAYDET</code><strong> ile kaydı başlat, </strong><code>■ DURDUR</code>** ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (<code>.mixmeta.json</code>) yanına kaydedilir.</li>
+<li>**<code>9:16</code><strong> (Reels / TikTok / Shorts) veya </strong><code>16:9</code><strong> (YouTube / Discord) seçip </strong><code>🎬 Video Al</code>** butonuna bas:</li>
+</ol>
+<ul>
+<li><strong>3D Yazı-Tura Kapak Geçişi:</strong> Crossfader Deck A&#x27;dan Deck B&#x27;ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.</li>
+<li><strong>48 Bant FFT Spektrum:</strong> Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.</li>
+</ul>
+<ol>
+<li>Hazır olunca yeşil **<code>▶</code><strong> butonuyla MP4 videoyu direkt aç, ya da </strong><code>📁 Klasör</code>** ile <code>~/Music/SoundpadStudio_Mixes/</code> klasörüne git.</li>
+</ol>
+<hr />
+<h2>6. Streamer Elements: Canlı OBS / SIGIL Overlay &amp; SheekBot</h2>
+<p>Üst bardan **<code>📺 Streamer Elements</code>** sekmesine geç:</p>
+<ul>
+<li>**Canlı Yayın Overlay (<code>http://127.0.0.1:18492/overlay</code>):**</li>
+<li><strong>OBS Studio</strong> veya <strong>SIGIL</strong>&#x27;e <strong>Browser Source</strong> (<code>600 × 170</code>, <code>60 FPS</code>, şeffaf arka plan) olarak ekle.</li>
+<li>Dönen vinil plak, beat&#x27;e göre zıplayan albüm kapağı, Deck A → B arası canlı 3D yazı-tura dönüşü ve ses spektrumu gösterir.</li>
+<li>Tarayıcıda önizlemek için <code>?bg=dark&amp;always=1</code> parametresini kullanabilirsin.</li>
+<li><strong>SheekBot Canlı Yayın Entegrasyonu (Twitch / Kick / YouTube):</strong></li>
+<li><strong>Ayarlar → Entegrasyonlar</strong> kısmından dinleme yetkili SheekBot **app token (<code>sbk_...</code>)<strong> girip </strong>Kaydet &amp; Doğrula**&#x27;ya bas.</li>
+<li><strong>Sesleri İndir</strong> ile SheekBot&#x27;un 72 hazır sesini yereline indir; izleyiciler port açmadan <code>!pad &lt;ses&gt;</code> ve <code>!fx &lt;efekt&gt;</code> tetikleyebilsin.</li>
+</ul>
+<hr />
+<h2>6. Ayarlar, Spotify API &amp; Canlı Motor Logları</h2>
+<p>!<a href="screenshots/tr/settings-modal.png">Soundpad Studio Türkçe Ayarlar</a></p>
+<ul>
+<li>Spotify Beğenilenler ve Playlistlerin için <strong>Client ID / Client Secret</strong> bilgilerini buradan güvenle girebilirsin (yalnızca yerel <code>config.json</code> dosyasında <code>0600</code> izinle saklanır).</li>
+<li>Ses cihazı değiştirdiğinde <strong>Ses Akışlarını Sıfırla</strong> veya <strong>Otomatik Kur</strong> butonlarını kullanabilirsin.</li>
+</ul>
+<hr />
+<h2>7. Video Rehberler (Yakında)</h2>
+<blockquote><em>Video tanıtım ve eğitim klipleri çekildikten sonra doğrudan buraya ve GitHub Releases&#x27;a eklenecektir.</em></blockquote>
+<blockquote></blockquote>
+<blockquote><strong>Planlanan Video Serisi:</strong></blockquote>
+<blockquote>1. <em>60 Saniyede Tak-Çalıştır Kurulum &amp; Discord/Roblox Ses Yönlendirme</em></blockquote>
+<blockquote>2. <em>DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-DJ BPM Mix</em></blockquote>
+<blockquote>3. <em>20 Mikrofon Efekti &amp; 14 Şarkı Efekti Canlı Demo</em></blockquote></article>
+  </main>
+</body>
+</html>

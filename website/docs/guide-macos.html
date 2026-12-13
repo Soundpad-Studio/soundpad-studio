@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>macOS 14+ Setup Guide — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_MACOS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link active" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>macOS Setup Guide — byk1lla Soundpad Studio</h1>
+<blockquote>Full native experience: SwiftUI Desktop App + Real-Time Python DSP Audio Engine (<code>127.0.0.1:18492</code>) + Apple Media Keys &amp; Now Playing.</blockquote>
+<hr />
+<h2>1. Prerequisites</h2>
+<ul>
+<li><strong>macOS 14.0 (Sonoma) or newer</strong> (Apple Silicon &amp; Intel supported)</li>
+<li><strong>Xcode Command Line Tools</strong> (<code>swiftc</code>)</li>
+<li><strong>Homebrew</strong></li>
+<li><strong>Python 3.10+</strong></li>
+<li><strong>ffmpeg</strong> and <strong>yt-dlp</strong></li>
+<li><strong>BlackHole 2ch</strong> (virtual audio loopback device for Discord / OBS / Zoom)</li>
+</ul>
+<p>Install everything via Homebrew:</p>
+<pre><code>xcode-select --install
+brew install python ffmpeg blackhole-2ch</code></pre>
+<blockquote>After installing <code>blackhole-2ch</code>, restart CoreAudio so macOS detects the virtual device:</blockquote>
+<blockquote>```bash</blockquote>
+<blockquote>sudo killall coreaudiod</blockquote>
+<blockquote><code>`</code></blockquote>
+<hr />
+<h2>2. Clone &amp; Build</h2>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x build.sh
+./build.sh</code></pre>
+<p><code>build.sh</code> automatically:</p>
+<ol>
+<li>Creates <code>.venv</code> and installs <code>requirements.txt</code> (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>).</li>
+<li>Verifies <code>engine_server.py</code> syntax.</li>
+<li>Builds <code>~/Applications/byk1lla Soundpad Studio.app</code> using <code>swiftc -O -framework MediaPlayer</code>.</li>
+<li>Creates <code>config.json</code> from <code>config.example.json</code> if missing.</li>
+</ol>
+<p>Launch the app:</p>
+<pre><code>open ~/Applications/&quot;byk1lla Soundpad Studio.app&quot;</code></pre>
+<p>The SwiftUI app automatically starts <code>engine_server.py</code> on <code>http://127.0.0.1:18492</code> if it is not already running.</p>
+<hr />
+<h2>3. Audio Routing &amp; Discord Setup</h2>
+<h3>Step A — Lock Sample Rate to 44.1 kHz</h3>
+<p>Open <strong>Audio MIDI Setup</strong> (<code>/System/Applications/Utilities/Audio MIDI Setup.app</code>) and make sure your <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>BlackHole 2ch</strong> are all set to <strong>44,100 Hz</strong>.</p>
+<h3>Step B — Configure Routing Inside Soundpad Studio</h3>
+<p>In the <strong>Audio Routing</strong> panel:</p>
+<ul>
+<li><strong>Headphones (OUT):</strong> Your headphones / speakers (e.g., AirPods, External Headphones, MacBook Speakers)</li>
+<li><strong>Discord (SEND):</strong> <code>BlackHole 2ch</code></li>
+<li><strong>Virtual Input (BH_IN):</strong> <code>BlackHole 2ch</code> (keep <code>BH_IN</code> gain at <code>0%</code> if <code>SEND</code> is also <code>BlackHole 2ch</code> to prevent feedback)</li>
+<li><strong>Microphone (MIC):</strong> Your real microphone</li>
+<li>Toggle <strong>Send to Discord / SEND line</strong> ON.</li>
+</ul>
+<h3>Step C — Configure Discord</h3>
+<ol>
+<li>Open <strong>Discord → Settings → Voice &amp; Video</strong>.</li>
+<li>Set <strong>Input Device</strong> to **<code>BlackHole 2ch</code>**.</li>
+<li>Set <strong>Output Device</strong> to your real headphones (NOT BlackHole).</li>
+<li>Recommended: disable <strong>Echo Cancellation</strong> and <strong>Noise Suppression (Krisp)</strong> if you want music &amp; soundpad clips to sound full-bandwidth to friends.</li>
+</ol>
+<hr />
+<h2>4. Spotify Integration (Optional)</h2>
+<p>You can search &amp; play tracks via YouTube/SoundCloud without Spotify, or connect your Spotify account to browse <strong>Liked Songs</strong>, <strong>My Playlists</strong>, and <strong>Follow External Spotify</strong>:</p>
+<ol>
+<li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> and create an app.</li>
+<li>Add Redirect URI: <code>http://127.0.0.1:8888/callback</code></li>
+<li>Copy your <strong>Client ID</strong> and <strong>Client Secret</strong> into <code>~/soundpad/config.json</code>:</li>
+</ol>
+<pre><code>   {
+     &quot;spotify_client_id&quot;: &quot;YOUR_CLIENT_ID&quot;,
+     &quot;spotify_client_secret&quot;: &quot;YOUR_CLIENT_SECRET&quot;,
+     &quot;spotify_redirect_uri&quot;: &quot;http://127.0.0.1:8888/callback&quot;
+   }</code></pre>
+<p>*(Alternatively, export <code>SPOTIFY_CLIENT_ID</code> and <code>SPOTIFY_CLIENT_SECRET</code> environment variables.)*</p>
+<ol>
+<li>Restart the engine from the **Settings (<code>⚙</code>)** modal inside the app.</li>
+</ol>
+<hr />
+<h2>5. macOS Media Keys &amp; Shortcuts</h2>
+<ul>
+<li><strong>F7 / F8 / F9</strong> (and AirPods tap controls) control Previous / Play-Pause / Next Track natively via <code>MediaPlayer</code>.</li>
+<li><strong>Control Center → Now Playing</strong> displays track title, artist, album art, progress bar, and seek controls.</li>
+<li>**<code>Esc</code>** inside the app immediately mutes all soundpad clips and music.</li>
+<li>Custom single-key hotkeys can be assigned per soundpad clip.</li>
+</ul>
+<hr />
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>Microphone permission denied:</strong> Go to <em>System Settings → Privacy &amp; Security → Microphone</em> and allow <code>byk1lla Soundpad Studio</code> (and Terminal if running <code>engine_server.py</code> manually).</li>
+<li><strong>Check live logs:</strong> Click the <code>⚙</code> icon in the top bar or run <code>tail -f /tmp/byk1lla_engine.log</code>.</li>
+<li><strong>Test engine API:</strong> <code>curl -s http://127.0.0.1:18492/state</code></li>
+</ul></article>
+  </main>
+</body>
+</html>

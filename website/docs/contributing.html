@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contributing Guidelines — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link active" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Contributing to Soundpad Studio</h1>
+<p>Thank you for your interest in contributing to <strong>Soundpad Studio</strong>! Every bug report, documentation improvement, translation fix, and pull request helps make open-source desktop audio routing better for everyone.</p>
+<hr />
+<h2>Code of Conduct</h2>
+<p>All contributors and community members are expected to follow our <a href="code-of-conduct.html">Code of Conduct</a>.</p>
+<hr />
+<h2>Ways to Contribute</h2>
+<ul>
+<li><strong>Report Bugs:</strong> Open a <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md" target="_blank" rel="noopener">Bug Report</a> with your OS, app version, virtual audio cable, and engine logs.</li>
+<li><strong>Suggest Features &amp; Presets:</strong> Open a <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md" target="_blank" rel="noopener">Feature Request</a>.</li>
+<li><strong>Improve Documentation:</strong> Help refine platform guides (<code>docs/GUIDE_MACOS.md</code>, <code>docs/GUIDE_WINDOWS.md</code>, <code>docs/GUIDE_LINUX.md</code>), troubleshooting steps, or translations.</li>
+<li><strong>Fix Bugs or Build Features:</strong> Look for issues labeled <code>good first issue</code> or <code>help wanted</code>.</li>
+<li><strong>Test Across Platforms:</strong> Real-world testing on Windows (WASAPI / DirectSound / VB-Cable), Linux (PipeWire / PulseAudio), and macOS (Apple Silicon &amp; Intel / BlackHole) is especially valuable.</li>
+</ul>
+<hr />
+<h2>Local Development Setup</h2>
+<h3>Prerequisites</h3>
+<ul>
+<li><strong>Python 3.10+</strong></li>
+<li><strong>FFmpeg</strong> on <code>PATH</code></li>
+<li><strong>macOS (optional native app):</strong> Xcode Command Line Tools (<code>swiftc</code>) and macOS 14+</li>
+<li><strong>Virtual Audio Cable (for full audio routing tests):</strong> BlackHole 2ch (macOS), VB-Audio Virtual Cable (Windows), or PipeWire/PulseAudio (<code>pactl</code> on Linux)</li>
+</ul>
+<h3>1. Fork &amp; Clone</h3>
+<pre><code>git clone https://github.com/&lt;your-username&gt;/soundpad-studio.git
+cd soundpad-studio</code></pre>
+<h3>2. Create a Virtual Environment</h3>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt</code></pre>
+<h3>3. Run the Test Suite</h3>
+<pre><code>python3 -m unittest discover -s tests -v</code></pre>
+<h3>4. Syntax &amp; Build Verification</h3>
+<pre><code># Verify Python engine &amp; launcher
+python3 -m py_compile engine_server.py launcher.py
+
+# macOS only: verify SwiftUI app compilation
+swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o /tmp/SoundpadStudioCheck</code></pre>
+<hr />
+<h2>Architecture Overview</h2>
+<div class='table-wrap'><table>
+<tr><th>File</th><th>Role</th></tr>
+<tr><td><code>engine_server.py</code></td><td>Cross-platform Python HTTP API (<code>127.0.0.1:18492</code>) + real-time 44.1 kHz dual-bus audio mixer, DSP (<code>LiveMicDSP</code>, <code>LiveMusicDSP</code>, <code>LiveDeckBDSP</code>), Deck A/B playback, and updater</td></tr>
+<tr><td><code>SwiftApp/SoundpadStudio.swift</code></td><td>Native macOS 14+ SwiftUI desktop app with Apple Media Keys (<code>MediaPlayer</code>) and bilingual EN/TR UI</td></tr>
+<tr><td><code>web/index.html</code></td><td>Cross-platform desktop web UI served locally for Windows, Linux, and macOS</td></tr>
+<tr><td><code>launcher.py</code></td><td>Cross-platform launcher that starts <code>engine_server.py</code> and opens <code>web/index.html</code> in a borderless app window</td></tr>
+<tr><td><code>tests/test_engine.py</code></td><td>Automated unit, security, file-handling, and concurrency tests</td></tr>
+</table></div>
+<hr />
+<h2>Engineering &amp; Security Guidelines</h2>
+<ul>
+<li><strong>Real-Time Audio Safety:</strong> Never perform blocking network requests, disk I/O, or heavy allocations inside <code>sounddevice</code> audio callbacks. Protect shared engine state with appropriate locks.</li>
+<li><strong>Localhost API Security:</strong> All <code>POST</code> endpoints require <code>X-Studio-Token</code> or the <code>HttpOnly</code> <code>sp_session</code> cookie and must validate <code>Host</code>/<code>Origin</code>, <code>Content-Type</code>, body size, and input ranges. Never expose <code>~/.byk1lla_api_token</code> or <code>config.json</code> secrets in logs or API responses.</li>
+<li>**Standalone <code>swiftc</code> Compatibility (macOS):** <code>SwiftApp/SoundpadStudio.swift</code> is compiled directly with <code>swiftc</code> without an Xcode project. Store UI state as <code>@Published</code> properties on <code>StudioStore</code> rather than relying on SwiftUI macro plugins unavailable in Command Line Tools.</li>
+<li><strong>Cross-Platform Mindset:</strong> Avoid OS-specific assumptions in <code>engine_server.py</code> and <code>launcher.py</code>. Guard macOS/Windows/Linux logic with <code>sys.platform</code> and provide graceful fallbacks.</li>
+<li><strong>No Secrets or Copyrighted Media:</strong> Never commit <code>config.json</code>, <code>.env</code>, API tokens, or copyrighted sound clips in <code>sounds/</code>.</li>
+</ul>
+<hr />
+<h2>Pull Request Process</h2>
+<ol>
+<li>Create a descriptive feature or fix branch from <code>main</code>:</li>
+</ol>
+<pre><code>   git checkout -b fix/short-description</code></pre>
+<ol>
+<li>Keep pull requests focused on a single bug, feature, or documentation improvement.</li>
+<li>Add or update unit tests in <code>tests/test_engine.py</code> when changing engine behavior or security rules.</li>
+<li>Run <code>python3 -m unittest discover -s tests -v</code> and <code>python3 -m py_compile engine_server.py launcher.py</code>.</li>
+<li>Update <code>CHANGELOG.md</code> (under the relevant section) and documentation if user-facing behavior changes.</li>
+<li>Open a Pull Request using the repository PR template and clearly state what was verified (including whether real audio hardware was tested).</li>
+</ol>
+<hr />
+<h2>Licensing</h2>
+<p>Soundpad Studio is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>. By submitting a contribution, you agree that your contribution will be licensed under the GPL-3.0 license as documented in <a href="license.html">LICENSE</a>.</p></article>
+  </main>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Guide (EN) — Soundpad Studio</title>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body style="cursor:auto;">
+  <header class="docs-header">
+    <a class="docs-brand" href="../index.html">
+      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
+      <span>SOUNDPAD STUDIO // DOCS</span>
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a class="pill-btn" href="../index.html">← HOME</a>
+      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/USER_GUIDE.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+<a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
+<a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
+<a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
+<a class="doc-nav-link active" href="user-guide.html">User Guide (EN)</a>
+<a class="doc-nav-link" href="user-guide-tr.html">Kullanım Kılavuzu (TR)</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">PROJECT</div>
+<a class="doc-nav-link" href="changelog.html">Changelog</a>
+<a class="doc-nav-link" href="roadmap.html">Roadmap</a>
+</div>
+<div class="doc-group"><div class="doc-group-title">LEGAL</div>
+<a class="doc-nav-link" href="license.html">GNU GPL-3.0 License</a>
+<a class="doc-nav-link" href="security.html">Security Policy</a>
+<a class="doc-nav-link" href="third-party-notices.html">Third-Party Notices</a>
+<a class="doc-nav-link" href="contributing.html">Contributing Guidelines</a>
+<a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
+<a class="doc-nav-link" href="support.html">Support Policy</a>
+</div></aside>
+    <article class="doc-article"><h1>Soundpad Studio — Complete User Guide</h1>
+<blockquote><strong>Language:</strong> <strong>English</strong> | <a href="user-guide-tr.html">Türkçe Rehber (USER_GUIDE.tr.md)</a></blockquote>
+<p>Welcome to the complete visual guide for <strong>Soundpad Studio v1.6.0</strong>. This guide walks you through one-click installation, virtual audio routing, <strong>Normal Mode vs. DJ Mix Mode</strong>, <strong>Auto-DJ BPM Beatmatching</strong>, <strong>Live Mix Recording (WAV/MP3)</strong>, <strong>20 Mic FX</strong>, <strong>14 Music FX</strong>, and <strong>Soundpad shortcuts</strong>.</p>
+<hr />
+<h2>1. One-Click Installation (&quot;Plug &amp; Play&quot;)</h2>
+<h3>macOS 14+ (Native SwiftUI App)</h3>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_macos.sh
+./install_macos.sh</code></pre>
+<p><code>install_macos.sh</code> installs Homebrew (if missing), Python 3, FFmpeg, BlackHole 2ch, creates <code>.venv</code>, compiles <code>~/Applications/byk1lla Soundpad Studio.app</code>, and launches it automatically.</p>
+<h3>Windows 10/11</h3>
+<ol>
+<li>Download or clone the repository and double-click **<code>install_windows.bat</code>**.</li>
+<li>Install <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a> for Discord/OBS/game routing.</li>
+<li>Click <strong>Auto-Setup</strong> inside Soundpad Studio.</li>
+</ol>
+<h3>Linux (PipeWire / PulseAudio)</h3>
+<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_linux.sh
+./install_linux.sh</code></pre>
+<hr />
+<h2>2. Interface Overview</h2>
+<p>!<a href="screenshots/main-studio.png">Soundpad Studio Main Window</a></p>
+<h3>Audio Signal Flow</h3>
+<pre><code>flowchart LR
+    A[&quot;Deck A (Music + 14 FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-DJ BPM Sync&quot;]
+    B[&quot;Deck B (Mashup + Vocal/Beat EQ)&quot;] --&gt; CF
+    MIC[&quot;Hardware Mic + 20 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Dual-Bus Mixer&quot;]
+    PAD[&quot;Soundpad Clips + Hotkeys&quot;] --&gt; MIX
+    CF --&gt; MIX
+    MIX --&gt;|&quot;Headphones (OUT / CUE)&quot;| EAR[&quot;Your Ears (Private CUE)&quot;]
+    MIX --&gt;|&quot;Virtual Cable (SEND / ON AIR)&quot;| DC[&quot;Discord / OBS / Roblox / Games&quot;]
+    MIX --&gt;|&quot;Non-Blocking Background Thread&quot;| REC[&quot;Mix Recorder (MP3 320k / WAV)&quot;]</code></pre>
+<hr />
+<h2>3. Audio Routing Setup (Discord, OBS, Games)</h2>
+<ol>
+<li>Click <strong>Auto-Setup</strong> in the top bar (or Audio Routing section).</li>
+<li>In <strong>Discord / OBS / Game Settings</strong>, set your <strong>Input Device (Microphone)</strong> to:</li>
+</ol>
+<ul>
+<li><strong>macOS:</strong> <code>BlackHole 2ch</code></li>
+<li><strong>Windows:</strong> <code>CABLE Output (VB-Audio Virtual Cable)</code></li>
+<li><strong>Linux:</strong> <code>Monitor of Soundpad_SEND</code></li>
+</ul>
+<ol>
+<li>Keep <strong>Send to Discord (SEND)</strong> enabled. If you plug in new headphones or a USB mic, open <strong>Settings → Reset Audio Streams</strong>.</li>
+</ol>
+<p>For OS-specific troubleshooting, see:</p>
+<ul>
+<li><a href="guide-macos.html">macOS Guide</a></li>
+<li><a href="guide-windows.html">Windows Guide</a></li>
+<li><a href="guide-linux.html">Linux Guide</a></li>
+</ul>
+<hr />
+<h2>4. Normal Mode vs. DJ Mix Mode</h2>
+<p>At the top-left of the Music section, switch anytime between:</p>
+<ul>
+<li><strong>♪ Normal Mode:</strong> Clean, distraction-free single-deck player for everyday music + soundboard use.</li>
+<li><strong>🎛 DJ Mix Mode:</strong> Expands into the <strong>Side-by-Side Deck A | Deck B</strong> dual DJ console with:</li>
+<li><strong>Drag &amp; Drop:</strong> Grab any track from Search, Liked Songs, or Playlists and drop it directly onto <strong>Deck A</strong> or <strong>Deck B</strong>.</li>
+<li><strong>Private Headphone CUE vs. ON AIR:</strong> Keep Deck B on <strong>CUE (Private)</strong> to preview &amp; cue your drop in headphones while Deck A plays live to Discord. Flip Deck B to <strong>ON AIR</strong> when ready!</li>
+<li><strong>One-Click Smooth Crossfade:</strong> Click **<code>◄ A (3s)</code><strong>, </strong><code>50/50</code><strong>, or </strong><code>B ► (3s)</code>** for hands-free 3-second transitions, or drag the crossfader manually.</li>
+<li><strong>DJ Timestamps &amp; CUE Points:</strong> Nudge <code>-10s / -5s / +5s / +10s</code>, type <code>mm:ss</code> to jump instantly, and save/jump to your drop with **<code>SET CUE</code> / <code>▶ CUE</code>**.</li>
+</ul>
+<hr />
+<h2>5. Auto-DJ Playlist Mixer (BPM Beatmatch &amp; Pitch Glide)</h2>
+<ol>
+<li>Open <strong>Liked Songs</strong> or any <strong>Spotify Playlist</strong>.</li>
+<li>Click **<code>🎛 Auto-Mix Playlist</code>*<em> next to </em>Play All*.</li>
+<li>Soundpad Studio automatically:</li>
+</ol>
+<ul>
+<li>Opens <strong>DJ Mix Mode</strong> and starts Track #1 on <strong>Deck A</strong>.</li>
+<li>With 10 seconds remaining (or immediately when you click **<code>⏭ Mix Next</code><strong>), loads Track #2 on </strong>Deck B**.</li>
+<li>Estimates both tracks&#x27; <strong>BPM</strong> and pitch-matches the incoming track (<code>-3.5</code> to <code>+3.5 st</code>) so the tempos lock together.</li>
+<li>Performs a smooth <strong>6-second crossfade</strong> while gliding the incoming track&#x27;s pitch gently back to <code>0.0 st</code>.</li>
+</ul>
+<hr />
+<h2>6. Live Mix Recorder &amp; Animated DJ Mix Video Export (<code>9:16</code> &amp; <code>16:9</code>)</h2>
+<p>Inside <strong>DJ Mix Mode</strong>, right below the Crossfader:</p>
+<ol>
+<li>Choose **<code>MP3</code><strong> or </strong><code>WAV</code><strong>, and optionally check </strong><code>+ Mic</code>** to include your processed voice FX.</li>
+<li>Click **<code>● REC MIX</code><strong> to start recording and </strong><code>■ STOP</code>** to finalize. Leading digital silence is automatically trimmed so your mix starts right on the beat, and a <code>.mixmeta.json</code> timeline is saved alongside it.</li>
+<li>Choose **<code>9:16</code><strong> (Reels / TikTok / YouTube Shorts) or </strong><code>16:9</code><strong> (YouTube / Discord) and click </strong><code>🎬 Mix Video</code>**:</li>
+</ol>
+<ul>
+<li><strong>3D Coin-Flip Cover Transition:</strong> As the crossfader moves from Deck A to Deck B, the centered album sleeve flips 180° with a spinning vinyl disc and beat-reactive bounce.</li>
+<li><strong>48-Band FFT Spectrum:</strong> Real-time audio-reactive spectrum bars inside a glassmorphism HUD with transition markers.</li>
+</ul>
+<ol>
+<li>Click **<code>▶</code><strong> when finished to open the rendered MP4 immediately, or </strong><code>📁 Folder</code>** to open <code>~/Music/SoundpadStudio_Mixes/</code>.</li>
+</ol>
+<hr />
+<h2>7. Streamer Elements: Live OBS / SIGIL Overlay &amp; SheekBot</h2>
+<p>Switch to the **<code>📺 Streamer Elements</code>** tab at the top of the studio:</p>
+<ul>
+<li>**Live Stream Overlay (<code>http://127.0.0.1:18492/overlay</code>):**</li>
+<li>Add as a <strong>Browser Source</strong> (<code>600 × 170</code>, <code>60 FPS</code>, transparent background) in <strong>OBS Studio</strong> or <strong>SIGIL</strong>.</li>
+<li>Displays the spinning vinyl, beat-reactive bouncing album art, live 3D coin-flip when crossfading Deck A → Deck B, and an audio-reactive spectrum bar.</li>
+<li>Append <code>?bg=dark&amp;always=1</code> to preview in any browser.</li>
+<li><strong>SheekBot Live Stream Integration (Twitch / Kick / YouTube):</strong></li>
+<li>Open <strong>Settings → Integrations</strong>, enter your listen-only SheekBot **app token (<code>sbk_...</code>)<strong>, and click </strong>Save &amp; Verify**.</li>
+<li>Click <strong>Import Sounds</strong> to download and cache SheekBot&#x27;s 72 built-in alert sounds locally for <code>!pad &lt;name&gt;</code>.</li>
+<li>Viewers can trigger <code>!pad &lt;sound&gt;</code> and <code>!fx &lt;preset&gt;</code> live via SSE without opening any router ports.</li>
+</ul>
+<hr />
+<h2>7. Live Mic FX (20 Presets) &amp; Music FX (14 Presets)</h2>
+<ul>
+<li><strong>20 Mic FX Presets:</strong> <code>Clean</code>, <code>Studio Reverb</code>, <code>Bath Echo</code>, <code>Police Radio</code>, <code>Megaphone</code>, <code>Toaster</code>, <code>Robot</code>, <code>Alien</code>, <code>Deep Voice</code>, <code>Demon</code>, <code>Chipmunk</code>, <code>Helium</code>, <code>Cave</code>, <code>Stadium</code>, <code>Darth Vader</code>, <code>Ghost</code>, <code>Telephone</code>, <code>Giant / Titan</code>, <code>Cyberpunk</code>, <code>Podcast Pro</code>.</li>
+<li><strong>14 Music FX Presets:</strong> <code>Clean</code>, <code>Slowed + Reverb</code>, <code>Nightcore</code>, <code>Bass Boost</code>, <code>Underwater</code>, <code>8D Audio</code>, <code>Lo-Fi Radio</code>, <code>Concert Hall</code>, <code>Vaporwave</code>, <code>Outside Club</code>, <code>Psychedelic</code>, <code>Mega Bass</code>, <code>Vintage Phone</code>, <code>Cathedral</code>.</li>
+</ul>
+<hr />
+<h2>8. Soundpad Board &amp; Hotkeys</h2>
+<ul>
+<li>Drag &amp; drop <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.flac</code>, <code>.m4a</code>, or video files (<code>.mp4</code>, <code>.mov</code>, <code>.mkv</code>, <code>.webm</code> auto-extracted via FFmpeg).</li>
+<li>Click the pencil icon to <strong>rename</strong> any clip inline.</li>
+<li>Click <strong>Set Key</strong> and press any keyboard key to bind a hotkey (<code>Backspace</code> clears, <code>Esc</code> cancels).</li>
+<li><strong>3-Second Repeat-to-Stop:</strong> Pressing the same clip again within 3 seconds stops it instead of double-playing.</li>
+</ul>
+<hr />
+<h2>9. Settings, Spotify API &amp; Engine Logs</h2>
+<p>!<a href="screenshots/settings-modal.png">Soundpad Studio Settings Modal</a></p>
+<ul>
+<li>Enter your optional Spotify Developer <strong>Client ID</strong> &amp; <strong>Client Secret</strong> here to load Liked Songs and Playlists. Keys are stored only in your local gitignored <code>config.json</code> (<code>0600</code> permissions).</li>
+<li>Use <strong>Live Engine Logs</strong> to inspect device sample rates, stream status, and Auto-DJ transitions.</li>
+</ul>
+<hr />
+<h2>10. Video Walkthrough &amp; Demo Clips</h2>
+<blockquote><em>Video demos are being recorded and will be linked here once published on YouTube/GitHub Releases.</em></blockquote>
+<blockquote></blockquote>
+<blockquote><strong>Planned Demo Videos:</strong></blockquote>
+<blockquote>1. <em>60-Second One-Click Setup &amp; Discord Routing (macOS / Windows / Linux)</em></blockquote>
+<blockquote>2. <em>DJ Mix Mode: CUE Preview → ON AIR Drop + Auto-DJ BPM Beatmatching</em></blockquote>
+<blockquote>3. <em>20 Live Voice Changer FX &amp; 14 Music FX Showcase</em></blockquote></article>
+  </main>
+</body>
+</html>
