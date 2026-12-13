@@ -362,6 +362,7 @@ final class StudioStore: ObservableObject {
     @Published var deckAFlipped: Bool = false
     @Published var deckBFlipped: Bool = false
     @Published var mainTab: String = "music"
+    @Published var showLibraryDrawer: Bool = false
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1968,58 +1969,52 @@ struct ContentView: View {
     }
 
     private func musicVolumeStrip() -> some View {
-        HStack(spacing: 14) {
+        let discordBlurple = Color(red: 0.345, green: 0.396, blue: 0.949)
+        return HStack(spacing: 14) {
             HStack(spacing: 6) {
                 Image(systemName: "headphones")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(.green)
-                Text(store.tr("Ear", "Kulaklık"))
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.secondary)
-                Slider(value: $store.earMusicGain, in: 0...1.5, step: 0.02) { editing in
-                    store.setDragging(editing)
-                    if !editing { store.post("settings", payload: ["music_gain": store.earMusicGain]) }
-                }
-                .tint(.green)
-                .frame(width: 110)
-                .onChange(of: store.earMusicGain) { _, v in
-                    store.post("settings", payload: ["music_gain": v])
-                }
-                Text("\(Int(store.earMusicGain * 100))%")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(.green)
-                    .frame(width: 36, alignment: .trailing)
+                RotaryKnob(
+                    title: store.tr("EAR VOL", "KULAKLIK"),
+                    valueText: "\(Int(store.earMusicGain * 100))%",
+                    tint: .green,
+                    value: $store.earMusicGain,
+                    range: 0...1.5,
+                    defaultValue: 0.75,
+                    onCommit: { store.post("settings", payload: ["music_gain": $0]) },
+                    onDragState: store.setDragging
+                )
             }
 
-            Divider().frame(height: 16)
+            Divider().frame(height: 52)
 
             HStack(spacing: 6) {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.indigo)
-                Text("Discord")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.secondary)
-                Slider(value: $store.dcMusicGain, in: 0...1.5, step: 0.02) { editing in
-                    store.setDragging(editing)
-                    if !editing { store.post("settings", payload: ["dc_music_gain": store.dcMusicGain]) }
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(discordBlurple.opacity(0.24))
+                        .frame(width: 26, height: 26)
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(discordBlurple)
                 }
-                .tint(.indigo)
-                .frame(width: 110)
-                .onChange(of: store.dcMusicGain) { _, v in
-                    store.post("settings", payload: ["dc_music_gain": v])
-                }
-                Text("\(Int(store.dcMusicGain * 100))%")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(.indigo)
-                    .frame(width: 36, alignment: .trailing)
+                RotaryKnob(
+                    title: "DISCORD",
+                    valueText: "\(Int(store.dcMusicGain * 100))%",
+                    tint: discordBlurple,
+                    value: $store.dcMusicGain,
+                    range: 0...1.5,
+                    defaultValue: 0.75,
+                    onCommit: { store.post("settings", payload: ["dc_music_gain": $0]) },
+                    onDragState: store.setDragging
+                )
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .background(Color.black.opacity(0.32))
-        .cornerRadius(10)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08), lineWidth: 1))
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
 
     private func musicPlayerDeck(_ st: StudioState) -> some View {
@@ -2067,37 +2062,88 @@ struct ContentView: View {
                 musicVolumeStrip()
             }
 
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField(store.tr("Search song, album or artist (Enter)...", "Şarkı, albüm veya sanatçı ara (Enter)..."), text: $store.musicQuery)
-                    .textFieldStyle(.plain)
-                    .onSubmit {
-                        store.searchMusicNow()
+            // COLLAPSIBLE SEARCH & LIBRARY DRAWER (BETWEEN TOP BAR & DECKS/MIXER)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button(action: {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                            store.showLibraryDrawer.toggle()
+                        }
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: store.showLibraryDrawer ? "chevron.down" : "chevron.right")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(.green)
+                            Image(systemName: "magnifyingglass")
+                                .foregroundColor(.green)
+                            Text(store.tr("Search & Library Drawer", "Şarkı Ara & Kütüphane Çekmecesi"))
+                                .font(.system(size: 12, weight: .bold))
+                            if !st.search_results.isEmpty {
+                                Text("\(st.search_results.count)")
+                                    .font(.caption2.bold().monospaced())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1)
+                                    .background(Color.green.opacity(0.22))
+                                    .foregroundColor(.green)
+                                    .cornerRadius(99)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { inside in
+                        if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
                     }
 
-                if store.isSearchingMusic {
-                    ProgressView().controlSize(.small)
-                }
+                    Spacer()
 
-                Button(store.tr("Search", "Ara")) {
-                    store.searchMusicNow()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
+                    Button(action: {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { store.showLibraryDrawer = true }
+                        store.loadLikedTracks()
+                    }) {
+                        Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
+                            .font(.caption2.bold())
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
 
-                Button(action: { store.loadLikedTracks() }) {
-                    Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
+                    Button(action: {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { store.showLibraryDrawer = true }
+                        store.loadPlaylists()
+                    }) {
+                        Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
+                            .font(.caption2.bold())
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.30))
+                .cornerRadius(10)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(store.showLibraryDrawer ? Color.green.opacity(0.38) : Color.white.opacity(0.08), lineWidth: 1))
 
-                Button(action: { store.loadPlaylists() }) {
-                    Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
+                if store.showLibraryDrawer {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.secondary)
+                    TextField(store.tr("Search song, album or artist (Enter)...", "Şarkı, albüm veya sanatçı ara (Enter)..."), text: $store.musicQuery)
+                        .textFieldStyle(.plain)
+                        .onSubmit {
+                            store.searchMusicNow()
+                        }
+
+                    if store.isSearchingMusic {
+                        ProgressView().controlSize(.small)
+                    }
+
+                    Button(store.tr("Search", "Ara")) {
+                        store.searchMusicNow()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
                 }
-                .buttonStyle(.bordered)
-            }
-            .padding(10)
-            .background(Color.black.opacity(0.28))
+                .padding(10)
+                .background(Color.black.opacity(0.28))
             .cornerRadius(10)
 
             if st.view_mode == "playlists" && !st.playlists.isEmpty {
@@ -2467,6 +2513,8 @@ struct ContentView: View {
                     .frame(maxHeight: 225)
                 }
             }
+            } // end showLibraryDrawer
+            } // end drawer VStack
 
             // SINGLE DECK (NORMAL) OR SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
             HStack(alignment: .top, spacing: 12) {
