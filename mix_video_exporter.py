@@ -230,30 +230,36 @@ def _prepare_cover_card(img: Image.Image, card_size: int, radius: int) -> Image.
 
 
 def _prepare_vinyl_disc(cover_img: Image.Image, disc_size: int) -> Image.Image:
-    """Create a sleek vinyl record with center label taken from the track's cover art."""
+    """Create a full-bleed Picture-Disc vinyl record with album art fitted inside the round disc."""
     disc = Image.new("RGBA", (disc_size, disc_size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(disc)
+    draw = ImageDraw.Draw(disc, "RGBA")
     cx = cy = disc_size // 2
-    r_outer = disc_size // 2 - 2
+    r_outer = disc_size // 2 - 4
 
-    # Dark vinyl body
-    draw.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer], fill=(14, 15, 20, 248), outline=(255, 255, 255, 34), width=2)
-    # Grooves
-    for frac in (0.90, 0.82, 0.74, 0.66, 0.58, 0.50):
+    # Outer dark vinyl rim
+    draw.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer], fill=(14, 15, 19, 255), outline=(255, 255, 255, 48), width=2)
+
+    # Full circular album art inside the vinyl disc
+    r_art = int(r_outer * 0.93)
+    art_sz = r_art * 2
+    art_sq = cover_img.resize((art_sz, art_sz), Image.Resampling.LANCZOS).convert("RGBA")
+    amask = Image.new("L", (art_sz, art_sz), 0)
+    ImageDraw.Draw(amask).ellipse([0, 0, art_sz - 1, art_sz - 1], fill=255)
+    disc.paste(art_sq, (cx - r_art, cy - r_art), amask)
+
+    # Concentric vinyl grooves + subtle glossy sheen over the picture disc
+    groove_layer = Image.new("RGBA", (disc_size, disc_size), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(groove_layer, "RGBA")
+    for frac in (0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.50, 0.43, 0.36):
         rg = int(r_outer * frac)
-        draw.ellipse([cx - rg, cy - rg, cx + rg, cy + rg], outline=(255, 255, 255, 20), width=2)
-
-    # Center art label
-    r_lbl = int(r_outer * 0.36)
-    lbl_sz = r_lbl * 2
-    lbl_sq = cover_img.resize((lbl_sz, lbl_sz), Image.Resampling.LANCZOS).convert("RGBA")
-    lmask = Image.new("L", (lbl_sz, lbl_sz), 0)
-    ImageDraw.Draw(lmask).ellipse([0, 0, lbl_sz - 1, lbl_sz - 1], fill=255)
-    disc.paste(lbl_sq, (cx - r_lbl, cy - r_lbl), lmask)
-
-    # Spindle hole
-    r_hole = max(8, int(r_outer * 0.055))
-    draw.ellipse([cx - r_hole, cy - r_hole, cx + r_hole, cy + r_hole], fill=(12, 14, 20, 255), outline=(255, 255, 255, 90), width=2)
+        gdraw.ellipse([cx - rg, cy - rg, cx + rg, cy + rg], outline=(10, 12, 16, 48), width=2)
+        gdraw.ellipse([cx - rg + 1, cy - rg + 1, cx + rg - 1, cy + rg - 1], outline=(255, 255, 255, 20), width=1)
+    # Center collar ring + spindle hole
+    r_collar = int(r_outer * 0.13)
+    gdraw.ellipse([cx - r_collar, cy - r_collar, cx + r_collar, cy + r_collar], fill=(20, 22, 28, 235), outline=(255, 255, 255, 110), width=2)
+    r_hole = max(9, int(r_outer * 0.045))
+    gdraw.ellipse([cx - r_hole, cy - r_hole, cx + r_hole, cy + r_hole], fill=(10, 11, 14, 255), outline=(255, 255, 255, 140), width=2)
+    disc = Image.alpha_composite(disc, groove_layer)
     return disc
 
 
@@ -296,7 +302,7 @@ def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Imag
     return bg.convert("RGB")
 
 
-def _draw_platter_and_tonearm(
+def _draw_platter_base(
     draw: ImageDraw.ImageDraw,
     cx: float,
     cy: float,
@@ -304,13 +310,12 @@ def _draw_platter_and_tonearm(
     t: float,
     accent: tuple[int, int, int],
 ):
-    """Draw a precision-machined turntable platter with stroboscopic dots and tonearm."""
+    """Draw the precision-machined turntable platter & stroboscopic dots underneath the vinyl."""
     r_platter = int(card_size * 0.63)
     x0, y0, x1, y1 = int(cx - r_platter), int(cy - r_platter), int(cx + r_platter), int(cy + r_platter)
     draw.ellipse([x0 - 8, y0 - 8, x1 + 8, y1 + 8], fill=(10, 11, 14, 240), outline=(255, 255, 255, 22), width=1)
     draw.ellipse([x0, y0, x1, y1], fill=(22, 24, 30, 235), outline=(64, 68, 78, 220), width=2)
 
-    # Stroboscopic platter rim dots rotating with time
     r_dots = r_platter - 9
     n_dots = 36
     base_ang = t * 0.55
@@ -318,20 +323,67 @@ def _draw_platter_and_tonearm(
         ang = base_ang + (2.0 * math.pi * i) / n_dots
         dx = cx + r_dots * math.cos(ang)
         dy = cy + r_dots * math.sin(ang)
-        col = (*accent, 145) if (i % 3 == 0) else (160, 168, 184, 75)
+        col = (*accent, 155) if (i % 3 == 0) else (160, 168, 184, 75)
         draw.ellipse([dx - 2, dy - 2, dx + 2, dy + 2], fill=col)
 
-    # Pivot tonearm on upper-right of platter bay
-    piv_x = cx + r_platter * 0.88
-    piv_y = cy - r_platter * 0.72
+    # Center spindle pin
+    draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=(210, 215, 225, 255))
+
+
+def _paste_vinyl_record(
+    canvas: Image.Image,
+    vinyl_disc: Image.Image,
+    cx: float,
+    cy: float,
+    angle: float,
+    scale: float = 1.0,
+    alpha: float = 1.0,
+):
+    """Rotate, scale, and composite a Picture-Disc vinyl record onto the platter."""
+    alpha = max(0.0, min(1.0, float(alpha)))
+    if alpha <= 0.02:
+        return
+    rot = vinyl_disc.rotate(-angle, resample=Image.Resampling.BILINEAR, expand=False)
+    if abs(scale - 1.0) > 0.005:
+        nw = max(24, int(round(rot.width * scale)))
+        nh = max(24, int(round(rot.height * scale)))
+        rot = rot.resize((nw, nh), Image.Resampling.BILINEAR)
+    if alpha < 0.99:
+        ra = rot.getchannel("A").point(lambda px: int(px * alpha))
+        rot.putalpha(ra)
+    px = int(round(cx - rot.width / 2))
+    py = int(round(cy - rot.height / 2))
+    canvas.alpha_composite(rot, (px, py))
+
+
+def _draw_tonearm(
+    draw: ImageDraw.ImageDraw,
+    cx: float,
+    cy: float,
+    card_size: int,
+    t: float,
+    arm_park: float = 0.0,
+):
+    """Draw the turntable tonearm ON TOP of the vinyl; swings outward when arm_park -> 1.0."""
+    r_platter = int(card_size * 0.63)
+    piv_x = cx + r_platter * 0.90
+    piv_y = cy - r_platter * 0.74
     draw.ellipse([piv_x - 16, piv_y - 16, piv_x + 16, piv_y + 16], fill=(26, 28, 34, 255), outline=(88, 94, 108, 220), width=2)
-    draw.ellipse([piv_x - 7, piv_y - 7, piv_x + 7, piv_y + 7], fill=(255, 107, 43, 230))
-    tip_x = cx + r_platter * 0.56
-    tip_y = cy + r_platter * 0.28 + math.sin(t * 2.0) * 2.0
-    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(190, 198, 212, 230), width=5)
-    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(255, 255, 255, 140), width=1)
-    # Headshell
-    draw.rounded_rectangle([tip_x - 7, tip_y - 5, tip_x + 9, tip_y + 11], radius=3, fill=(38, 42, 50, 255), outline=(255, 107, 43, 220), width=2)
+    draw.ellipse([piv_x - 7, piv_y - 7, piv_x + 7, piv_y + 7], fill=(255, 107, 43, 240))
+
+    # Play position on outer vinyl groove vs parked off-platter position
+    play_x = cx + r_platter * 0.56
+    play_y = cy + r_platter * 0.30 + math.sin(t * 2.0) * 1.5
+    park_x = cx + r_platter * 1.06
+    park_y = cy + r_platter * 0.22
+    tip_x = play_x + (park_x - play_x) * arm_park
+    tip_y = play_y + (park_y - play_y) * arm_park
+
+    # Subtle drop shadow under tonearm
+    draw.line([(piv_x + 3, piv_y + 4), (tip_x + 3, tip_y + 4)], fill=(0, 0, 0, 120), width=6)
+    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(196, 204, 218, 240), width=5)
+    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(255, 255, 255, 160), width=1)
+    draw.rounded_rectangle([tip_x - 7, tip_y - 5, tip_x + 9, tip_y + 11], radius=3, fill=(38, 42, 50, 255), outline=(255, 107, 43, 235), width=2)
 
 
 def _draw_led_spectrum(
@@ -685,8 +737,8 @@ def render_mix_video(
     card_a = _prepare_cover_card(img_a, card_size, card_radius)
     card_b = _prepare_cover_card(img_b, card_size, card_radius) if has_b else card_a
 
-    vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 0.88))
-    vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 0.88)) if has_b else vinyl_a
+    vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 1.16))
+    vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 1.16)) if has_b else vinyl_a
 
     font_badge = _load_font(18 if aspect_norm == "landscape" else 20, bold=True)
     font_title = _load_font(42 if aspect_norm == "landscape" else 40, bold=True)
@@ -813,35 +865,36 @@ def render_mix_video(
                     draw.text((margin_x, hk_y), "▸", font=font_sub, fill=(255, 107, 43, a_txt))
                     draw.text((margin_x + 20, hk_y), hk_txt, font=font_sub, fill=(238, 242, 248, a_txt))
 
-            # 3. Turntable Platter Bay + 3D Coin-Flip Sleeve (0° Deck A -> 90° -> 180° Deck B)
-            _draw_platter_and_tonearm(draw, cover_x, cover_y, card_size, t, accent_now)
-            pulse = 1.0 + bass_val * 0.04
-            vinyl_deg = (t * 32.0) % 360.0
-            vinyl_offset = card_size * 0.28
+            # 3. Turntable Platter + Picture-Disc Vinyl + Lift & Swap Transition + Tonearm
+            _draw_platter_base(draw, cover_x, cover_y, card_size, t, accent_now)
+            pulse = 1.0 + bass_val * 0.032
+            vinyl_deg = (t * 44.0) % 360.0
 
-            theta = (cf_eased if has_b else 0.0) * math.pi
-            cos_t = math.cos(theta)
-            sin_t = math.sin(theta)
-            x_squeeze = max(0.02, abs(cos_t))
-            z_scale = pulse * (1.0 - 0.06 * sin_t)
-            shade = 1.0 - 0.22 * sin_t
-
-            if not has_b or cos_t >= 0.0:
-                _paste_cover_coin_flip(
-                    canvas, card_a, vinyl_a,
-                    cover_x, cover_y,
-                    z_scale, x_squeeze,
-                    vinyl_deg, vinyl_offset,
-                    shade=shade,
-                )
+            if not has_b or cf_eased <= 0.01:
+                _paste_vinyl_record(canvas, vinyl_a, cover_x, cover_y, vinyl_deg, scale=pulse, alpha=1.0)
+                arm_park = 0.0
+            elif cf_eased >= 0.99:
+                _paste_vinyl_record(canvas, vinyl_b, cover_x, cover_y, vinyl_deg + 35.0, scale=pulse, alpha=1.0)
+                arm_park = 0.0
             else:
-                _paste_cover_coin_flip(
-                    canvas, card_b, vinyl_b,
-                    cover_x, cover_y,
-                    z_scale, x_squeeze,
-                    vinyl_deg + 45.0, vinyl_offset,
-                    shade=shade,
-                )
+                if cf_eased < 0.5:
+                    p = _smoothstep(cf_eased * 2.0)
+                    arm_park = _smoothstep(min(1.0, cf_eased * 4.5))
+                    lift_scale = pulse * (1.0 + 0.07 * math.sin(p * math.pi))
+                    dx = -p * 340.0
+                    dy = -p * 110.0
+                    alpha = max(0.0, 1.0 - max(0.0, (p - 0.50) / 0.50))
+                    _paste_vinyl_record(canvas, vinyl_a, cover_x + dx, cover_y + dy, vinyl_deg, scale=lift_scale, alpha=alpha)
+                else:
+                    p = _smoothstep((cf_eased - 0.5) * 2.0)
+                    arm_park = _smoothstep(min(1.0, (1.0 - cf_eased) * 4.5))
+                    drop_scale = pulse * (1.0 + 0.07 * (1.0 - p))
+                    dx = (1.0 - p) * 340.0
+                    dy = -(1.0 - p) * 110.0
+                    alpha = min(1.0, p / 0.40)
+                    _paste_vinyl_record(canvas, vinyl_b, cover_x + dx, cover_y + dy, vinyl_deg + 35.0, scale=drop_scale, alpha=alpha)
+
+            _draw_tonearm(draw, cover_x, cover_y, card_size, t, arm_park=arm_park)
 
             cur_a_t = snap.get("a_title") or a_title
             cur_a_ar = snap.get("a_artist") or a_artist
