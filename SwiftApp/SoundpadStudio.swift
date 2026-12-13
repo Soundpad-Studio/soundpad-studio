@@ -1026,6 +1026,100 @@ struct SoundCardView: View {
     }
 }
 
+struct RotaryKnob: View {
+    let title: String
+    let valueText: String
+    let tint: Color
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let defaultValue: Double
+    let onCommit: (Double) -> Void
+    let onDragState: (Bool) -> Void
+
+    private final class Anchor { var startVal: Double? = nil }
+    private let anchor = Anchor()
+
+    private var norm: Double {
+        let span = max(0.0001, range.upperBound - range.lowerBound)
+        return max(0.0, min(1.0, (value - range.lowerBound) / span))
+    }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ZStack {
+                Circle()
+                    .fill(Color.black.opacity(0.60))
+                    .frame(width: 52, height: 52)
+                    .overlay(Circle().stroke(Color.white.opacity(0.10), lineWidth: 1.2))
+
+                Circle()
+                    .trim(from: 0.0, to: 0.75)
+                    .stroke(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                    .frame(width: 44, height: 44)
+                    .rotationEffect(.degrees(135))
+
+                Circle()
+                    .trim(from: 0.0, to: CGFloat(norm * 0.75))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                    .frame(width: 44, height: 44)
+                    .rotationEffect(.degrees(135))
+
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color(white: 0.28), Color(white: 0.11)],
+                            center: .topLeading,
+                            startRadius: 2,
+                            endRadius: 22
+                        )
+                    )
+                    .frame(width: 32, height: 32)
+                    .overlay(Circle().stroke(Color.white.opacity(0.16), lineWidth: 1))
+
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(tint)
+                    .frame(width: 3, height: 11)
+                    .offset(y: -8)
+                    .rotationEffect(.degrees(-135 + norm * 270))
+            }
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { g in
+                        if anchor.startVal == nil {
+                            anchor.startVal = value
+                            onDragState(true)
+                        }
+                        let span = range.upperBound - range.lowerBound
+                        let delta = Double(-g.translation.height) / 110.0 * span
+                        let next = max(range.lowerBound, min(range.upperBound, (anchor.startVal ?? value) + delta))
+                        value = next
+                        onCommit(next)
+                    }
+                    .onEnded { _ in
+                        anchor.startVal = nil
+                        onDragState(false)
+                        onCommit(value)
+                    }
+            )
+            .onTapGesture(count: 2) {
+                value = defaultValue
+                onCommit(defaultValue)
+            }
+
+            Text(title)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+            Text(valueText)
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundColor(tint)
+                .lineLimit(1)
+        }
+        .frame(width: 66)
+    }
+}
+
 struct ContentView: View {
     @ObservedObject var store: StudioStore
 
@@ -1333,24 +1427,6 @@ struct ContentView: View {
                 .font(.caption2)
                 .foregroundColor(store.isMixMode ? .pink : .secondary)
                 .lineLimit(1)
-            }
-
-            // SINGLE DECK (NORMAL) OR SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
-            HStack(alignment: .top, spacing: 12) {
-                // ===== DECK A RECTANGLE =====
-                deckACard(st)
-                // ===== DECK B RECTANGLE (DJ MIX MODE ONLY) =====
-                if store.isMixMode {
-                    deckBCard(st)
-                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
-                }
-            }
-            .animation(.spring(response: 0.36, dampingFraction: 0.82), value: store.isMixMode)
-
-            // SHARED DJ CROSSFADER + MIX RECORDER BAR (DJ MIX MODE ONLY)
-            if store.isMixMode {
-                crossfaderAndRecorderBar(st)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             HStack(spacing: 8) {
@@ -1753,6 +1829,25 @@ struct ContentView: View {
                     .frame(maxHeight: 225)
                 }
             }
+
+            // SINGLE DECK (NORMAL) OR SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
+            HStack(alignment: .top, spacing: 12) {
+                // ===== DECK A RECTANGLE =====
+                deckACard(st)
+                // ===== DECK B RECTANGLE (DJ MIX MODE ONLY) =====
+                if store.isMixMode {
+                    deckBCard(st)
+                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.36, dampingFraction: 0.82), value: store.isMixMode)
+
+            // SHARED DJ CROSSFADER + MIX RECORDER BAR (DJ MIX MODE ONLY)
+            if store.isMixMode {
+                crossfaderAndRecorderBar(st)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
         }
         .padding(16)
         .background(Color.white.opacity(0.05))
@@ -2205,49 +2300,161 @@ struct ContentView: View {
     }
 
     private func crossfaderAndRecorderBar(_ st: StudioState) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Button("◄ A (3s)") {
-                    store.post("crossfade_to", payload: ["target": 0.0, "seconds": 3.0])
-                }
-                .buttonStyle(.bordered)
-                .tint(.green)
-                .controlSize(.mini)
-
-                Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
-                    store.setDragging(editing)
-                    store.post("settings", payload: ["crossfader": store.crossfader])
-                }
-                .tint(.pink)
-                .onChange(of: store.crossfader) { _, v in
-                    store.post("settings", payload: ["crossfader": v])
-                }
-
-                Button("50/50") {
-                    store.crossfader = 0.5
-                    store.post("settings", payload: ["crossfader": 0.5])
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-
-                Button(action: { store.post("decks_sync_toggle") }) {
-                    Label(
-                        (st.music_paused || st.deck_b_paused) ? "A+B" : "A+B",
-                        systemImage: (st.music_paused || st.deck_b_paused) ? "play.fill" : "pause.fill"
+        let anyPaused = st.music_paused || st.deck_b_paused
+        return VStack(spacing: 12) {
+            // PRO FL/ABLETON DJ CONSOLE: LEFT KNOBS | BIG CENTER PLAY + CROSSFADER | RIGHT KNOBS
+            HStack(spacing: 14) {
+                // LEFT WING: DECK A ROTARY KNOBS
+                HStack(spacing: 8) {
+                    RotaryKnob(
+                        title: "A PITCH",
+                        valueText: String(format: "%+.1fst", store.musicPitchSemi),
+                        tint: .green,
+                        value: $store.musicPitchSemi,
+                        range: -12...12,
+                        defaultValue: 0.0,
+                        onCommit: { store.post("settings", payload: ["music_pitch_semi": $0]) },
+                        onDragState: store.setDragging
                     )
-                    .font(.caption2.bold())
+                    RotaryKnob(
+                        title: "A BASS",
+                        valueText: "\(Int(store.musicBass * 100))%",
+                        tint: .cyan,
+                        value: $store.musicBass,
+                        range: 0...1,
+                        defaultValue: 0.0,
+                        onCommit: { store.post("settings", payload: ["music_bass": $0]) },
+                        onDragState: store.setDragging
+                    )
+                    RotaryKnob(
+                        title: "FILTER",
+                        valueText: "\(Int(store.musicLowpass * 100))%",
+                        tint: .teal,
+                        value: $store.musicLowpass,
+                        range: 0...1,
+                        defaultValue: 0.0,
+                        onCommit: { store.post("settings", payload: ["music_lowpass": $0]) },
+                        onDragState: store.setDragging
+                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .tint((st.music_paused || st.deck_b_paused) ? .green : .orange)
-                .controlSize(.mini)
-                .help(store.tr("Play / Pause Deck A and Deck B together", "Deck A ve Deck B'yi tek tuşla birlikte başlat / duraklat"))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.32))
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.green.opacity(0.22), lineWidth: 1))
 
-                Button("B ► (3s)") {
-                    store.post("crossfade_to", payload: ["target": 1.0, "seconds": 3.0])
+                // CENTER HERO: BIG CIRCULAR A+B PLAY BUTTON + CROSSFADER
+                VStack(spacing: 10) {
+                    HStack(spacing: 14) {
+                        Button("◄ A (3s)") {
+                            store.post("crossfade_to", payload: ["target": 0.0, "seconds": 3.0])
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.green)
+                        .controlSize(.small)
+
+                        Button(action: { store.post("decks_sync_toggle") }) {
+                            ZStack {
+                                Circle()
+                                    .fill(
+                                        RadialGradient(
+                                            colors: anyPaused
+                                                ? [Color.green, Color.green.opacity(0.55)]
+                                                : [Color.orange, Color.pink.opacity(0.75)],
+                                            center: .topLeading,
+                                            startRadius: 4,
+                                            endRadius: 34
+                                        )
+                                    )
+                                    .frame(width: 58, height: 58)
+                                    .shadow(color: (anyPaused ? Color.green : Color.pink).opacity(0.45), radius: 10)
+                                    .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 2))
+
+                                VStack(spacing: 1) {
+                                    Image(systemName: anyPaused ? "play.fill" : "pause.fill")
+                                        .font(.system(size: 18, weight: .black))
+                                        .foregroundColor(.white)
+                                    Text("A+B")
+                                        .font(.system(size: 8, weight: .black, design: .rounded))
+                                        .foregroundColor(.white.opacity(0.92))
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .help(store.tr("Play / Pause Deck A and Deck B together", "Deck A ve Deck B'yi tek tuşla birlikte başlat / duraklat"))
+
+                        Button("B ► (3s)") {
+                            store.post("crossfade_to", payload: ["target": 1.0, "seconds": 3.0])
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.pink)
+                        .controlSize(.small)
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("A").font(.caption2.weight(.black)).foregroundColor(.green)
+                        Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
+                            store.setDragging(editing)
+                            store.post("settings", payload: ["crossfader": store.crossfader])
+                        }
+                        .tint(.pink)
+                        .onChange(of: store.crossfader) { _, v in
+                            store.post("settings", payload: ["crossfader": v])
+                        }
+                        Button("50/50") {
+                            store.crossfader = 0.5
+                            store.post("settings", payload: ["crossfader": 0.5])
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        Text("B").font(.caption2.weight(.black)).foregroundColor(.pink)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(.pink)
-                .controlSize(.mini)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.28))
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.10), lineWidth: 1))
+
+                // RIGHT WING: DECK B ROTARY KNOBS
+                HStack(spacing: 8) {
+                    RotaryKnob(
+                        title: "B PITCH",
+                        valueText: String(format: "%+.1fst", store.deckBPitchSemi),
+                        tint: .purple,
+                        value: $store.deckBPitchSemi,
+                        range: -12...12,
+                        defaultValue: 0.0,
+                        onCommit: { store.post("settings", payload: ["deck_b_pitch_semi": $0]) },
+                        onDragState: store.setDragging
+                    )
+                    RotaryKnob(
+                        title: "B VOL",
+                        valueText: "\(Int(store.deckBGain * 100))%",
+                        tint: .pink,
+                        value: $store.deckBGain,
+                        range: 0...1.5,
+                        defaultValue: 0.85,
+                        onCommit: { store.post("settings", payload: ["deck_b_gain": $0]) },
+                        onDragState: store.setDragging
+                    )
+                    RotaryKnob(
+                        title: "8D SPIN",
+                        valueText: "\(Int(store.music8D * 100))%",
+                        tint: .indigo,
+                        value: $store.music8D,
+                        range: 0...1,
+                        defaultValue: 0.0,
+                        onCommit: { store.post("settings", payload: ["music_8d": $0]) },
+                        onDragState: store.setDragging
+                    )
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.32))
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.pink.opacity(0.24), lineWidth: 1))
             }
 
             HStack(spacing: 10) {
