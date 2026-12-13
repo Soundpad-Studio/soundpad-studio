@@ -93,6 +93,7 @@
   label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; user-select: none; }
   .art { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; background: rgba(52,211,153,0.14); flex-shrink: 0; }
   .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .grid-2-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; }
   .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
   .grid-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 10px 0; }
   .grid-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; max-height: 230px; overflow-y: auto; margin-top: 8px; }
@@ -175,51 +176,111 @@
     </div>
   </div>
 
-  <!-- MUSIC PLAYER (DECK A) -->
-  <div id="deckACard" class="card green-border" style="display:flex;flex-direction:column;gap:12px;" ondragover="onDeckDragOver(event,'deckACard')" ondragleave="onDeckDragLeave('deckACard')" ondrop="onDeckDrop(event,'play_track','deckACard')">
-    <div class="row between" style="align-items:flex-start;">
-      <div class="row" style="flex:1;min-width:260px;">
-        <img id="curArt" class="art" src="" alt="" />
-        <div style="flex:1;min-width:0;">
-          <div class="row" style="gap:6px;margin-bottom:4px;">
-            <span class="badge">DECK A • MAIN</span>
+  <!-- DUAL DJ DECKS (DECK A | DECK B) + SHARED LIBRARY -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="grid-2-decks">
+      <!-- DECK A RECTANGLE -->
+      <div id="deckACard" class="card green-border" style="background:rgba(0,0,0,0.24);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckACard')" ondragleave="onDeckDragLeave('deckACard')" ondrop="onDeckDrop(event,'play_track','deckACard')">
+        <div class="row between">
+          <div class="row" style="gap:6px;">
+            <span class="badge">DECK A</span>
             <button id="deckAEarBtn" class="small" onclick="if(state)setSetting('deck_a_ear',!state.deck_a_ear)">🎧</button>
             <button id="deckASendBtn" class="small" onclick="if(state)setSetting('deck_a_send',!state.deck_a_send)">📡 ON AIR</button>
-            <span id="musicStatus" style="font-size:12px;color:var(--muted);">Ready</span>
-            <span id="queueBadge" class="badge" style="display:none;background:rgba(251,146,60,0.2);color:var(--orange);cursor:pointer;" onclick="api('queue_clear')" title="Click to clear queue"></span>
           </div>
-          <div id="curTrack" class="ellipsis" style="font-size:16px;font-weight:700;">No track playing</div>
-          <div id="curArtist" class="ellipsis" style="font-size:12px;color:var(--muted);"></div>
-          <div id="seekRow" style="margin-top:6px;display:none;flex-direction:column;gap:6px;">
-            <div class="row">
-              <span id="curPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
-              <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
-              <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
-            </div>
-            <div class="row" style="gap:5px;">
-              <button class="small" onclick="api('seek_music',{delta:-10})">-10s</button>
-              <button class="small" onclick="api('seek_music',{delta:-5})">-5s</button>
-              <button class="small" onclick="api('seek_music',{delta:5})">+5s</button>
-              <button class="small" onclick="api('seek_music',{delta:10})">+10s</button>
-              <button class="small" onclick="if(state)setSetting('deck_a_cue',state.current_pos)">SET CUE</button>
-              <button id="deckACueJumpBtn" class="small primary-orange" onclick="if(state)api('seek_music',{seconds:state.deck_a_cue||0})">▶ CUE 0:00</button>
-              <input type="text" id="deckATimeInput" style="width:62px;padding:3px 6px;font-size:11px;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('seek_music','deckATimeInput')" />
+          <span id="queueBadge" class="badge" style="display:none;background:rgba(251,146,60,0.2);color:var(--orange);cursor:pointer;" onclick="api('queue_clear')" title="Click to clear queue"></span>
+        </div>
+        <div class="row" style="align-items:center;">
+          <img id="curArt" class="art" src="" alt="" />
+          <div style="flex:1;min-width:0;">
+            <div id="curTrack" class="ellipsis" style="font-size:15px;font-weight:700;">No track playing</div>
+            <div id="curArtist" class="ellipsis" style="font-size:12px;color:var(--muted);"></div>
+            <div id="musicStatus" class="ellipsis" style="font-size:11px;color:var(--muted);margin-bottom:4px;">Ready</div>
+            <div class="row" style="gap:6px;">
+              <button class="small" onclick="api('next_track',{step:-1})">⏮</button>
+              <button id="pauseBtn" class="small primary-green" onclick="api('toggle_pause')">⏸</button>
+              <button class="small" onclick="api('next_track',{step:1})">⏭</button>
+              <button class="small primary-red" onclick="api('stop_music')">■</button>
             </div>
           </div>
         </div>
-      </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
-        <div class="row">
-          <button onclick="api('next_track',{step:-1})">⏮</button>
-          <button id="pauseBtn" class="primary-green" onclick="api('toggle_pause')">⏸</button>
-          <button onclick="api('next_track',{step:1})">⏭</button>
-          <button class="primary-red" onclick="api('stop_music')">■</button>
+        <div id="seekRow" style="display:flex;flex-direction:column;gap:6px;">
+          <div class="row">
+            <span id="curPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+            <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
+            <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+          </div>
+          <div class="row" style="gap:4px;">
+            <button class="small" onclick="api('seek_music',{delta:-10})">-10s</button>
+            <button class="small" onclick="api('seek_music',{delta:-5})">-5s</button>
+            <button class="small" onclick="api('seek_music',{delta:5})">+5s</button>
+            <button class="small" onclick="api('seek_music',{delta:10})">+10s</button>
+            <button class="small" onclick="if(state)setSetting('deck_a_cue',state.current_pos)">CUE</button>
+            <button id="deckACueJumpBtn" class="small primary-orange" onclick="if(state)api('seek_music',{seconds:state.deck_a_cue||0})">▶ 0:00</button>
+            <input type="text" id="deckATimeInput" style="width:58px;padding:3px 6px;font-size:11px;margin-left:auto;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('seek_music','deckATimeInput')" />
+          </div>
         </div>
         <div class="row" style="gap:12px;">
-          <label class="toggle"><input type="checkbox" id="chkAutoQueue" /> <span data-i18n="autoQueue">Auto Queue</span></label>
-          <label class="toggle"><input type="checkbox" id="chkLiveFollow" /> <span data-i18n="liveFollow">Follow External Spotify</span></label>
+          <label class="toggle" style="font-size:11px;"><input type="checkbox" id="chkAutoQueue" /> <span data-i18n="autoQueue">Auto Queue</span></label>
+          <label class="toggle" style="font-size:11px;"><input type="checkbox" id="chkLiveFollow" /> <span data-i18n="liveFollow">Follow External Spotify</span></label>
         </div>
       </div>
+
+      <!-- DECK B RECTANGLE -->
+      <div id="deckBCard" class="card" style="background:rgba(0,0,0,0.24);border-color:rgba(244,114,182,0.35);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckBCard')" ondragleave="onDeckDragLeave('deckBCard')" ondrop="onDeckDrop(event,'deck_b_play','deckBCard')">
+        <div class="row between">
+          <div class="row" style="gap:6px;">
+            <span class="badge" style="background:rgba(244,114,182,0.22);color:var(--pink);">DECK B</span>
+            <button id="deckBEarBtn" class="small" onclick="if(state)setSetting('deck_b_ear',!state.deck_b_ear)">🎧</button>
+            <button id="deckBSendBtn" class="small" onclick="if(state)setSetting('deck_b_send',!state.deck_b_send)">🎧 CUE</button>
+          </div>
+          <div class="row" style="gap:4px;">
+            <button id="modeFullBtn" class="small" onclick="setSetting('deck_b_mode','full')" data-i18n="modeFull">Full</button>
+            <button id="modeVocalBtn" class="small" onclick="setSetting('deck_b_mode','vocal')" data-i18n="modeVocal">Vocal</button>
+            <button id="modeBeatBtn" class="small" onclick="setSetting('deck_b_mode','beat')" data-i18n="modeBeat">Beat</button>
+          </div>
+        </div>
+        <div class="row" style="align-items:center;">
+          <img id="deckBArt" class="art" style="background:rgba(244,114,182,0.16);" src="" alt="" />
+          <div style="flex:1;min-width:0;">
+            <div id="deckBTrack" class="ellipsis" style="font-size:15px;font-weight:700;">Drop a song here (Deck B)</div>
+            <div id="deckBArtist" class="ellipsis" style="font-size:12px;color:var(--muted);"></div>
+            <div id="deckBStatus" class="ellipsis" style="font-size:11px;color:var(--pink);margin-bottom:4px;">Ready</div>
+            <div class="row" style="gap:6px;">
+              <button id="deckBPauseBtn" class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="api('deck_b_toggle_pause')">⏸</button>
+              <button class="small primary-red" onclick="api('deck_b_stop')">■</button>
+              <input type="text" id="deckBInput" style="flex:1;padding:4px 8px;font-size:11px;" placeholder="Quick load + Enter..." />
+            </div>
+          </div>
+        </div>
+        <div id="deckBNowRow" style="display:flex;flex-direction:column;gap:6px;">
+          <div id="deckBSeekRow" class="row">
+            <span id="deckBPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+            <input type="range" id="deckBSeekSlider" class="range-pink" min="0" max="100" value="0" style="flex:1;" />
+            <span id="deckBDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+          </div>
+          <div id="deckBCueRow" class="row" style="gap:4px;">
+            <button class="small" onclick="api('deck_b_seek',{delta:-10})">-10s</button>
+            <button class="small" onclick="api('deck_b_seek',{delta:-5})">-5s</button>
+            <button class="small" onclick="api('deck_b_seek',{delta:5})">+5s</button>
+            <button class="small" onclick="api('deck_b_seek',{delta:10})">+10s</button>
+            <button class="small" onclick="if(state)setSetting('deck_b_cue',state.deck_b_pos)">CUE</button>
+            <button id="deckBCueJumpBtn" class="small primary-orange" onclick="if(state)api('deck_b_seek',{seconds:state.deck_b_cue||0})">▶ 0:00</button>
+            <input type="text" id="deckBTimeInput" style="width:58px;padding:3px 6px;font-size:11px;margin-left:auto;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('deck_b_seek','deckBTimeInput')" />
+          </div>
+        </div>
+        <div class="row" style="gap:10px;">
+          <div class="row" style="flex:1;gap:4px;"><span style="font-size:11px;color:var(--muted);">Pitch</span><input type="range" id="deckBPitchSlider" class="range-purple" min="-12" max="12" step="0.5" value="0" style="flex:1;" /><span id="deckBPitchVal" style="font-size:11px;color:var(--purple);">+0.0</span></div>
+          <div class="row" style="flex:1;gap:4px;"><span style="font-size:11px;color:var(--muted);" data-i18n="deckBVol">Vol</span><input type="range" id="deckBVolSlider" class="range-pink" min="0" max="1.5" step="0.02" value="0.85" style="flex:1;" /><span id="deckBVolVal" style="font-size:11px;color:var(--pink);">85%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHARED CROSSFADER -->
+    <div class="row" style="background:rgba(0,0,0,0.24);padding:6px 12px;border-radius:10px;">
+      <span style="font-size:11px;color:var(--green);font-weight:800;">DECK A</span>
+      <input type="range" id="crossfaderSlider" class="range-pink" min="0" max="1" step="0.02" value="0.5" style="flex:1;" />
+      <button class="small" onclick="setSetting('crossfader',0.5)">50/50</button>
+      <span style="font-size:11px;color:var(--pink);font-weight:800;">DECK B</span>
     </div>
 
     <div class="row" style="background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;">
@@ -240,68 +301,6 @@
         <input type="text" id="listFilterInput" style="width:180px;padding:4px 8px;" placeholder="Filter in list..." />
       </div>
       <div id="musicListGrid" class="grid-tracks"></div>
-    </div>
-  </div>
-
-  <!-- DJ MASHUP / DECK B -->
-  <div id="deckBCard" class="card" style="border-color:rgba(244,114,182,0.32);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckBCard')" ondragleave="onDeckDragLeave('deckBCard')" ondrop="onDeckDrop(event,'deck_b_play','deckBCard')">
-    <div class="row between">
-      <div class="row">
-        <span class="section-title" style="color:var(--pink);" data-i18n="deckBTitle">DJ MASHUP • DECK B (DRAG TRACK HERE)</span>
-        <button id="deckBEarBtn" class="small" onclick="if(state)setSetting('deck_b_ear',!state.deck_b_ear)">🎧</button>
-        <button id="deckBSendBtn" class="small" onclick="if(state)setSetting('deck_b_send',!state.deck_b_send)">🎧 CUE Only</button>
-        <span id="deckBStatus" style="font-size:11px;color:var(--pink);">Ready</span>
-      </div>
-      <div class="row">
-        <button id="deckBPauseBtn" class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="api('deck_b_toggle_pause')">⏸</button>
-        <button class="small primary-red" onclick="api('deck_b_stop')">■</button>
-      </div>
-    </div>
-    <div class="row" style="background:rgba(0,0,0,0.28);padding:6px 10px;border-radius:10px;">
-      <input type="text" id="deckBInput" style="flex:1;border:none;background:transparent;" placeholder="Deck B track (e.g. MF DOOM Doomsday acapella) + Enter..." />
-      <button class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="loadDeckB()" data-i18n="loadDeckB">Load Deck B</button>
-    </div>
-    <div id="deckBNowRow" class="row between" style="display:none;">
-      <div class="row" style="min-width:0;flex:1;">
-        <img id="deckBArt" class="track-art" src="" alt="" />
-        <div style="min-width:0;flex:1;">
-          <div id="deckBTrack" class="ellipsis" style="font-size:13px;font-weight:700;"></div>
-          <div id="deckBArtist" class="ellipsis" style="font-size:11px;color:var(--muted);"></div>
-        </div>
-      </div>
-      <div id="deckBSeekRow" class="row" style="width:260px;display:none;">
-        <span id="deckBPos" style="font-size:11px;color:var(--muted);">0:00</span>
-        <input type="range" id="deckBSeekSlider" class="range-pink" min="0" max="100" value="0" style="flex:1;" />
-        <span id="deckBDur" style="font-size:11px;color:var(--muted);">0:00</span>
-      </div>
-    </div>
-    <div id="deckBCueRow" class="row" style="display:none;gap:5px;">
-      <button class="small" onclick="api('deck_b_seek',{delta:-10})">-10s</button>
-      <button class="small" onclick="api('deck_b_seek',{delta:-5})">-5s</button>
-      <button class="small" onclick="api('deck_b_seek',{delta:5})">+5s</button>
-      <button class="small" onclick="api('deck_b_seek',{delta:10})">+10s</button>
-      <button class="small" onclick="if(state)setSetting('deck_b_cue',state.deck_b_pos)">SET CUE</button>
-      <button id="deckBCueJumpBtn" class="small primary-orange" onclick="if(state)api('deck_b_seek',{seconds:state.deck_b_cue||0})">▶ CUE 0:00</button>
-      <input type="text" id="deckBTimeInput" style="width:62px;padding:3px 6px;font-size:11px;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('deck_b_seek','deckBTimeInput')" />
-    </div>
-    <div class="grid-4" style="align-items:center;">
-      <div>
-        <div class="row between"><span style="font-size:11px;color:var(--green);font-weight:700;">Deck A</span><button class="small" style="padding:2px 6px;" onclick="setSetting('crossfader',0.5)">50/50</button><span style="font-size:11px;color:var(--pink);font-weight:700;">Deck B</span></div>
-        <input type="range" id="crossfaderSlider" class="range-pink" min="0" max="1" step="0.02" value="0.5" />
-      </div>
-      <div class="row" style="gap:5px;">
-        <button id="modeFullBtn" class="small" onclick="setSetting('deck_b_mode','full')" data-i18n="modeFull">Full Mix</button>
-        <button id="modeVocalBtn" class="small" onclick="setSetting('deck_b_mode','vocal')" data-i18n="modeVocal">Vocal Focus</button>
-        <button id="modeBeatBtn" class="small" onclick="setSetting('deck_b_mode','beat')" data-i18n="modeBeat">Beat / Bass</button>
-      </div>
-      <div>
-        <div class="row between"><span style="font-size:11px;color:var(--muted);">Deck B Pitch</span><span id="deckBPitchVal" style="font-size:11px;color:var(--purple);">+0.0 st</span></div>
-        <input type="range" id="deckBPitchSlider" class="range-purple" min="-12" max="12" step="0.5" value="0" />
-      </div>
-      <div>
-        <div class="row between"><span style="font-size:11px;color:var(--muted);" data-i18n="deckBVol">Deck B Vol</span><span id="deckBVolVal" style="font-size:11px;color:var(--pink);">85%</span></div>
-        <input type="range" id="deckBVolSlider" class="range-pink" min="0" max="1.5" step="0.02" value="0.85" />
-      </div>
     </div>
   </div>
 
@@ -870,30 +869,18 @@ function renderAll(st) {
   document.getElementById('deckACueJumpBtn').textContent = '▶ CUE ' + fmtTime(st.deck_a_cue || 0);
   document.getElementById('deckBCueJumpBtn').textContent = '▶ CUE ' + fmtTime(st.deck_b_cue || 0);
 
-  // Deck B sync
+  // Deck B sync (always visible rectangle)
   document.getElementById('deckBStatus').textContent = trStatus(st.deck_b_status || '');
   document.getElementById('deckBPauseBtn').textContent = st.deck_b_paused ? '▶' : '⏸';
-  if (st.deck_b_title) {
-    document.getElementById('deckBNowRow').style.display = 'flex';
-    document.getElementById('deckBCueRow').style.display = 'flex';
-    document.getElementById('deckBTrack').textContent = st.deck_b_title;
-    document.getElementById('deckBArtist').textContent = st.deck_b_artist || '';
-    document.getElementById('deckBArt').src = st.deck_b_art || '';
-    if (st.deck_b_duration > 0) {
-      document.getElementById('deckBSeekRow').style.display = 'flex';
-      document.getElementById('deckBDur').textContent = fmtTime(st.deck_b_duration);
-      if (!isSeeking) {
-        document.getElementById('deckBPos').textContent = fmtTime(st.deck_b_pos);
-        const bs = document.getElementById('deckBSeekSlider');
-        bs.max = st.deck_b_duration;
-        bs.value = st.deck_b_pos;
-      }
-    } else {
-      document.getElementById('deckBSeekRow').style.display = 'none';
-    }
-  } else {
-    document.getElementById('deckBNowRow').style.display = 'none';
-    document.getElementById('deckBCueRow').style.display = 'none';
+  document.getElementById('deckBTrack').textContent = st.deck_b_title || (lang === 'tr' ? "Deck B'ye şarkı sürükle veya yaz" : 'Drop a song here (Deck B)');
+  document.getElementById('deckBArtist').textContent = st.deck_b_artist || '';
+  document.getElementById('deckBArt').src = st.deck_b_art || '';
+  document.getElementById('deckBDur').textContent = fmtTime(st.deck_b_duration || 0);
+  if (!isSeeking) {
+    document.getElementById('deckBPos').textContent = fmtTime(st.deck_b_pos || 0);
+    const bs = document.getElementById('deckBSeekSlider');
+    bs.max = Math.max(1, st.deck_b_duration || 1);
+    bs.value = st.deck_b_pos || 0;
   }
   ['full','vocal','beat'].forEach(m => {
     const id = m === 'full' ? 'modeFullBtn' : (m === 'vocal' ? 'modeVocalBtn' : 'modeBeatBtn');
@@ -977,17 +964,12 @@ function renderAll(st) {
   document.getElementById('curArtist').textContent = st.current_artist || '';
   document.getElementById('curArt').src = st.current_art || '';
   document.getElementById('pauseBtn').textContent = st.music_paused ? '▶' : '⏸';
-  if (st.current_duration > 0) {
-    document.getElementById('seekRow').style.display = 'flex';
-    document.getElementById('curDur').textContent = fmtTime(st.current_duration);
-    if (!isSeeking) {
-      document.getElementById('curPos').textContent = fmtTime(st.current_pos);
-      const sl = document.getElementById('seekSlider');
-      sl.max = st.current_duration;
-      sl.value = st.current_pos;
-    }
-  } else {
-    document.getElementById('seekRow').style.display = 'none';
+  document.getElementById('curDur').textContent = fmtTime(st.current_duration || 0);
+  if (!isSeeking) {
+    document.getElementById('curPos').textContent = fmtTime(st.current_pos || 0);
+    const sl = document.getElementById('seekSlider');
+    sl.max = Math.max(1, st.current_duration || 1);
+    sl.value = st.current_pos || 0;
   }
 
   // Levels

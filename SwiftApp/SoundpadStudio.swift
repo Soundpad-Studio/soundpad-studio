@@ -1049,7 +1049,6 @@ struct ContentView: View {
                     ScrollView {
                         VStack(spacing: 14) {
                             musicPlayerDeck(st)
-                            djMashupDeck(st)
                             musicFxSection(st)
                             mixerGrid(st)
                             micFxSection(st)
@@ -1249,37 +1248,27 @@ struct ContentView: View {
     }
 
     private func musicPlayerDeck(_ st: StudioState) -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                Group {
-                    if let url = URL(string: st.current_art), !st.current_art.isEmpty {
-                        AsyncImage(url: url) { img in
-                            img.resizable().scaledToFill()
-                        } placeholder: {
-                            Color.white.opacity(0.08)
-                        }
-                    } else {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 14).fill(Color.green.opacity(0.15))
-                            Image(systemName: "music.note").font(.title).foregroundColor(.green)
-                        }
-                    }
-                }
-                .frame(width: 74, height: 74)
-                .cornerRadius(14)
-
-                VStack(alignment: .leading, spacing: 5) {
+        let deckBModes: [(id: String, en: String, tr: String, icon: String)] = [
+            ("full", "Full", "Tam", "waveform"),
+            ("vocal", "Vocal", "Vokal", "mic.fill"),
+            ("beat", "Beat", "Beat", "hifispeaker.fill"),
+        ]
+        return VStack(spacing: 12) {
+            // SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
+            HStack(alignment: .top, spacing: 12) {
+                // ===== DECK A RECTANGLE =====
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
-                        Text("DECK A • MAIN")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 8)
+                        Text("DECK A")
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 3)
-                            .background(Color.green.opacity(0.2))
+                            .background(Color.green.opacity(0.24))
                             .foregroundColor(.green)
                             .cornerRadius(99)
 
                         Button(action: { store.post("settings", payload: ["deck_a_ear": !st.deck_a_ear]) }) {
-                            Label(store.tr("Headphone", "Kulaklık"), systemImage: "headphones")
+                            Label(store.tr("Ear", "Kulak"), systemImage: "headphones")
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -1290,18 +1279,18 @@ struct ContentView: View {
                         .buttonStyle(.plain)
 
                         Button(action: { store.post("settings", payload: ["deck_a_send": !st.deck_a_send]) }) {
-                            Label(st.deck_a_send ? "ON AIR (Mic)" : store.tr("CUE Only", "Sadece Bana"), systemImage: st.deck_a_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
+                            Label(st.deck_a_send ? "ON AIR" : "CUE", systemImage: st.deck_a_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
                                 .font(.system(size: 10, weight: .bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(st.deck_a_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.22))
+                                .background(st.deck_a_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.24))
                                 .foregroundColor(st.deck_a_send ? .white : .orange)
                                 .cornerRadius(99)
                         }
                         .buttonStyle(.plain)
-                        Text(store.trStatus(st.music_status))
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+
+                        Spacer()
+
                         if !st.queue.isEmpty {
                             HStack(spacing: 4) {
                                 Text(store.tr("Queue: \(st.queue.count)", "Sırada: \(st.queue.count)"))
@@ -1313,7 +1302,6 @@ struct ContentView: View {
                                         .foregroundColor(.orange)
                                 }
                                 .buttonStyle(.plain)
-                                .help(store.tr("Clear queue", "Sırayı temizle"))
                             }
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -1322,119 +1310,379 @@ struct ContentView: View {
                         }
                     }
 
-                    Text(st.current_track.isEmpty ? store.tr("No track playing", "Çalan parça yok") : st.current_track)
-                        .font(.system(size: 16, weight: .bold))
-                        .lineLimit(1)
-
-                    if !st.current_artist.isEmpty {
-                        Text(st.current_artist)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                    }
-
-                    if st.current_duration > 0 {
-                        HStack(spacing: 8) {
-                            Text(formatTime(store.seekDraft))
-                                .font(.caption2.monospacedDigit())
-                                .foregroundColor(.secondary)
-                            Slider(
-                                value: $store.seekDraft,
-                                in: 0...max(1.0, st.current_duration),
-                                onEditingChanged: { editing in
-                                    store.setSeeking(editing)
-                                    if !editing {
-                                        store.post("seek_music", payload: ["seconds": store.seekDraft])
-                                    }
+                    HStack(spacing: 12) {
+                        Group {
+                            if let url = URL(string: st.current_art), !st.current_art.isEmpty {
+                                AsyncImage(url: url) { img in
+                                    img.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.white.opacity(0.08)
                                 }
-                            )
-                            .tint(.green)
-                            Text(formatTime(st.current_duration))
-                                .font(.caption2.monospacedDigit())
-                                .foregroundColor(.secondary)
+                            } else {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 12).fill(Color.green.opacity(0.15))
+                                    Image(systemName: "music.note").font(.title).foregroundColor(.green)
+                                }
+                            }
                         }
+                        .frame(width: 76, height: 76)
+                        .cornerRadius(12)
 
-                        HStack(spacing: 5) {
-                            ForEach([-10, -5, 5, 10], id: \.self) { delta in
-                                Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
-                                    store.post("seek_music", payload: ["delta": delta])
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(st.current_track.isEmpty ? store.tr("Drop a song here (Deck A)", "Deck A'ya şarkı sürükle veya seç") : st.current_track)
+                                .font(.system(size: 15, weight: .bold))
+                                .lineLimit(1)
+                            Text(st.current_artist.isEmpty ? store.trStatus(st.music_status) : st.current_artist)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+
+                            HStack(spacing: 6) {
+                                Button(action: { store.post("next_track", payload: ["step": -1]) }) {
+                                    Image(systemName: "backward.fill")
                                 }
                                 .buttonStyle(.bordered)
-                                .controlSize(.mini)
+                                .controlSize(.small)
+
+                                Button(action: { store.post("toggle_pause") }) {
+                                    Image(systemName: st.music_paused ? "play.fill" : "pause.fill")
+                                        .frame(width: 22)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.green)
+                                .controlSize(.small)
+
+                                Button(action: { store.post("next_track", payload: ["step": 1]) }) {
+                                    Image(systemName: "forward.fill")
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+
+                                Button(action: { store.post("stop_music") }) {
+                                    Image(systemName: "stop.fill")
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.red)
+                                .controlSize(.small)
                             }
-                            Button(store.tr("SET CUE", "CUE KAYDET")) {
-                                store.post("settings", payload: ["deck_a_cue": st.current_pos])
+                            .padding(.top, 2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+
+                    HStack(spacing: 6) {
+                        Text(formatTime(store.seekDraft))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundColor(.secondary)
+                        Slider(
+                            value: $store.seekDraft,
+                            in: 0...max(1.0, st.current_duration),
+                            onEditingChanged: { editing in
+                                store.setSeeking(editing)
+                                if !editing {
+                                    store.post("seek_music", payload: ["seconds": store.seekDraft])
+                                }
+                            }
+                        )
+                        .tint(.green)
+                        .disabled(st.current_duration <= 0)
+                        Text(formatTime(st.current_duration))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    }
+
+                    HStack(spacing: 4) {
+                        ForEach([-10, -5, 5, 10], id: \.self) { delta in
+                            Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
+                                store.post("seek_music", payload: ["delta": delta])
                             }
                             .buttonStyle(.bordered)
-                            .tint(.orange)
                             .controlSize(.mini)
-
-                            Button("▶ CUE \(formatTime(st.deck_a_cue))") {
-                                store.post("seek_music", payload: ["seconds": st.deck_a_cue])
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.orange)
-                            .controlSize(.mini)
-
-                            TextField("mm:ss", text: $store.deckATimeJump)
-                                .textFieldStyle(.roundedBorder)
-                                .font(.caption2.monospaced())
-                                .frame(width: 56)
-                                .onSubmit {
-                                    if let sec = store.parseTimestamp(store.deckATimeJump) {
-                                        store.post("seek_music", payload: ["seconds": sec])
-                                        store.deckATimeJump = ""
-                                    }
-                                }
                         }
-                    }
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Button(action: { store.post("next_track", payload: ["step": -1]) }) {
-                            Image(systemName: "backward.fill")
+                        Button(store.tr("SET CUE", "CUE")) {
+                            store.post("settings", payload: ["deck_a_cue": st.current_pos])
                         }
                         .buttonStyle(.bordered)
+                        .tint(.orange)
+                        .controlSize(.mini)
 
-                        Button(action: { store.post("toggle_pause") }) {
-                            Image(systemName: st.music_paused ? "play.fill" : "pause.fill")
-                                .frame(width: 24)
+                        Button("▶ \(formatTime(st.deck_a_cue))") {
+                            store.post("seek_music", payload: ["seconds": st.deck_a_cue])
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.green)
+                        .tint(.orange)
+                        .controlSize(.mini)
 
-                        Button(action: { store.post("next_track", payload: ["step": 1]) }) {
-                            Image(systemName: "forward.fill")
-                        }
-                        .buttonStyle(.bordered)
+                        Spacer(minLength: 2)
 
-                        Button(action: { store.post("stop_music") }) {
-                            Image(systemName: "stop.fill")
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.red)
+                        TextField("mm:ss", text: $store.deckATimeJump)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.caption2.monospaced())
+                            .frame(width: 54)
+                            .onSubmit {
+                                if let sec = store.parseTimestamp(store.deckATimeJump) {
+                                    store.post("seek_music", payload: ["seconds": sec])
+                                    store.deckATimeJump = ""
+                                }
+                            }
                     }
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         Toggle(store.tr("Auto Queue", "Otomatik sıra"), isOn: Binding(
                             get: { st.autoplay_next },
                             set: { store.post("settings", payload: ["autoplay_next": $0]) }
                         ))
                         .toggleStyle(.switch)
-                        .controlSize(.small)
+                        .controlSize(.mini)
 
-                        Toggle(store.tr("Follow External Spotify", "Harici Spoti takip"), isOn: Binding(
+                        Toggle(store.tr("Follow Spotify", "Spoti takip"), isOn: Binding(
                             get: { st.live_follow },
                             set: { store.post("settings", payload: ["live_follow": $0]) }
                         ))
                         .toggleStyle(.switch)
-                        .controlSize(.small)
+                        .controlSize(.mini)
+                        Spacer()
                     }
                 }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(store.isDeckADropTargeted ? Color.green.opacity(0.16) : Color.black.opacity(0.24))
+                .cornerRadius(14)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(store.isDeckADropTargeted ? Color.green : Color.green.opacity(0.35), lineWidth: store.isDeckADropTargeted ? 2.5 : 1))
+                .onDrop(of: [.plainText], isTargeted: $store.isDeckADropTargeted) { providers in
+                    store.handleTrackDrop(providers, endpoint: "play_track")
+                }
+
+                // ===== DECK B RECTANGLE =====
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text("DECK B")
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(Color.pink.opacity(0.24))
+                            .foregroundColor(.pink)
+                            .cornerRadius(99)
+
+                        Button(action: { store.post("settings", payload: ["deck_b_ear": !st.deck_b_ear]) }) {
+                            Label(store.tr("Ear", "Kulak"), systemImage: "headphones")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(st.deck_b_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
+                                .foregroundColor(st.deck_b_ear ? .cyan : .secondary)
+                                .cornerRadius(99)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: { store.post("settings", payload: ["deck_b_send": !st.deck_b_send]) }) {
+                            Label(st.deck_b_send ? "ON AIR" : store.tr("CUE (Private)", "Sadece Bana"), systemImage: st.deck_b_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(st.deck_b_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.24))
+                                .foregroundColor(st.deck_b_send ? .white : .orange)
+                                .cornerRadius(99)
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer()
+
+                        HStack(spacing: 3) {
+                            ForEach(deckBModes, id: \.id) { m in
+                                let sel = (st.deck_b_mode == m.id)
+                                Button(action: { store.post("settings", payload: ["deck_b_mode": m.id]) }) {
+                                    Text(store.tr(m.en, m.tr))
+                                        .font(.system(size: 10, weight: .bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(sel ? Color.pink : Color.white.opacity(0.08))
+                                        .foregroundColor(sel ? .white : .secondary)
+                                        .cornerRadius(6)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Group {
+                            if let url = URL(string: st.deck_b_art), !st.deck_b_art.isEmpty {
+                                AsyncImage(url: url) { img in
+                                    img.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.white.opacity(0.08)
+                                }
+                            } else {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 12).fill(Color.pink.opacity(0.16))
+                                    Image(systemName: "dial.medium.fill").font(.title).foregroundColor(.pink)
+                                }
+                            }
+                        }
+                        .frame(width: 76, height: 76)
+                        .cornerRadius(12)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(st.deck_b_title.isEmpty ? store.tr("Drop a song here (Deck B)", "Deck B'ye şarkı sürükle veya yaz") : st.deck_b_title)
+                                .font(.system(size: 15, weight: .bold))
+                                .lineLimit(1)
+                            Text(st.deck_b_artist.isEmpty ? store.trStatus(st.deck_b_status) : st.deck_b_artist)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+
+                            HStack(spacing: 6) {
+                                Button(action: { store.post("deck_b_toggle_pause") }) {
+                                    Image(systemName: st.deck_b_paused ? "play.fill" : "pause.fill")
+                                        .frame(width: 22)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.pink)
+                                .controlSize(.small)
+                                .disabled(st.deck_b_title.isEmpty)
+
+                                Button(action: { store.post("deck_b_stop") }) {
+                                    Image(systemName: "stop.fill")
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.red)
+                                .controlSize(.small)
+                                .disabled(st.deck_b_title.isEmpty)
+
+                                TextField(store.tr("Quick load...", "Hızlı yükle..."), text: $store.deckBQuery)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.caption2)
+                                    .onSubmit {
+                                        let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                                        if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
+                                    }
+                            }
+                            .padding(.top, 2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+
+                    HStack(spacing: 6) {
+                        Text(formatTime(store.deckBSeekDraft))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundColor(.secondary)
+                        Slider(
+                            value: $store.deckBSeekDraft,
+                            in: 0...max(1.0, st.deck_b_duration),
+                            onEditingChanged: { editing in
+                                store.setSeeking(editing)
+                                if !editing {
+                                    store.post("deck_b_seek", payload: ["seconds": store.deckBSeekDraft])
+                                }
+                            }
+                        )
+                        .tint(.pink)
+                        .disabled(st.deck_b_duration <= 0)
+                        Text(formatTime(st.deck_b_duration))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    }
+
+                    HStack(spacing: 4) {
+                        ForEach([-10, -5, 5, 10], id: \.self) { delta in
+                            Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
+                                store.post("deck_b_seek", payload: ["delta": delta])
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            .disabled(st.deck_b_title.isEmpty)
+                        }
+                        Button(store.tr("SET CUE", "CUE")) {
+                            store.post("settings", payload: ["deck_b_cue": st.deck_b_pos])
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.orange)
+                        .controlSize(.mini)
+                        .disabled(st.deck_b_title.isEmpty)
+
+                        Button("▶ \(formatTime(st.deck_b_cue))") {
+                            store.post("deck_b_seek", payload: ["seconds": st.deck_b_cue])
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.mini)
+                        .disabled(st.deck_b_title.isEmpty)
+
+                        Spacer(minLength: 2)
+
+                        TextField("mm:ss", text: $store.deckBTimeJump)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.caption2.monospaced())
+                            .frame(width: 54)
+                            .onSubmit {
+                                if let sec = store.parseTimestamp(store.deckBTimeJump) {
+                                    store.post("deck_b_seek", payload: ["seconds": sec])
+                                    store.deckBTimeJump = ""
+                                }
+                            }
+                    }
+
+                    HStack(spacing: 10) {
+                        HStack(spacing: 4) {
+                            Text("Pitch").font(.caption2).foregroundColor(.secondary)
+                            Slider(value: $store.deckBPitchSemi, in: -12...12, step: 0.5) { editing in
+                                store.setDragging(editing)
+                                store.post("settings", payload: ["deck_b_pitch_semi": store.deckBPitchSemi])
+                            }
+                            .tint(.purple)
+                            .onChange(of: store.deckBPitchSemi) { _, v in store.post("settings", payload: ["deck_b_pitch_semi": v]) }
+                            Text(String(format: "%+.1f", store.deckBPitchSemi)).font(.caption2.monospacedDigit()).foregroundColor(.purple)
+                        }
+                        HStack(spacing: 4) {
+                            Text(store.tr("Vol", "Ses")).font(.caption2).foregroundColor(.secondary)
+                            Slider(value: $store.deckBGain, in: 0...1.5, step: 0.02) { editing in
+                                store.setDragging(editing)
+                                store.post("settings", payload: ["deck_b_gain": store.deckBGain])
+                            }
+                            .tint(.pink)
+                            .onChange(of: store.deckBGain) { _, v in store.post("settings", payload: ["deck_b_gain": v]) }
+                            Text("\(Int(store.deckBGain * 100))%").font(.caption2.monospacedDigit()).foregroundColor(.pink)
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(store.isDeckBDropTargeted ? Color.pink.opacity(0.18) : Color.black.opacity(0.24))
+                .cornerRadius(14)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(store.isDeckBDropTargeted ? Color.pink : Color.pink.opacity(0.35), lineWidth: store.isDeckBDropTargeted ? 2.5 : 1))
+                .onDrop(of: [.plainText], isTargeted: $store.isDeckBDropTargeted) { providers in
+                    store.handleTrackDrop(providers, endpoint: "deck_b_play")
+                }
             }
+
+            // SHARED DJ CROSSFADER BAR
+            HStack(spacing: 12) {
+                Text("DECK A")
+                    .font(.caption2.bold())
+                    .foregroundColor(.green)
+                Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
+                    store.setDragging(editing)
+                    store.post("settings", payload: ["crossfader": store.crossfader])
+                }
+                .tint(.pink)
+                .onChange(of: store.crossfader) { _, v in
+                    store.post("settings", payload: ["crossfader": v])
+                }
+                Button("50/50") {
+                    store.crossfader = 0.5
+                    store.post("settings", payload: ["crossfader": 0.5])
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                Text("DECK B")
+                    .font(.caption2.bold())
+                    .foregroundColor(.pink)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.black.opacity(0.24))
+            .cornerRadius(10)
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
@@ -1802,12 +2050,9 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .background(store.isDeckADropTargeted ? Color.green.opacity(0.14) : Color.white.opacity(0.05))
+        .background(Color.white.opacity(0.05))
         .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(store.isDeckADropTargeted ? Color.green : Color.green.opacity(0.25), lineWidth: store.isDeckADropTargeted ? 2.5 : 1))
-        .onDrop(of: [.plainText], isTargeted: $store.isDeckADropTargeted) { providers in
-            store.handleTrackDrop(providers, endpoint: "play_track")
-        }
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
 
     private func mixerGrid(_ st: StudioState) -> some View {
@@ -1838,242 +2083,6 @@ struct ContentView: View {
             .padding(12)
             .background(Color.white.opacity(0.05))
             .cornerRadius(12)
-        }
-    }
-
-    private func djMashupDeck(_ st: StudioState) -> some View {
-        let modes: [(id: String, en: String, tr: String, icon: String)] = [
-            ("full", "Full Mix", "Tam Şarkı", "waveform"),
-            ("vocal", "Vocal Focus", "Vokal Öne Çıkar", "mic.fill"),
-            ("beat", "Beat / Bass", "Beat / Bass", "hifispeaker.fill"),
-        ]
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "dial.medium.fill")
-                        .foregroundColor(.pink)
-                    Text(store.tr("DJ MASHUP • DECK B (DRAG TRACK HERE)", "DJ MASHUP • DECK B (ŞARKIYI BURAYA SÜRÜKLE)"))
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(.secondary)
-
-                    Button(action: { store.post("settings", payload: ["deck_b_ear": !st.deck_b_ear]) }) {
-                        Label(store.tr("Headphone", "Kulaklık"), systemImage: "headphones")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(st.deck_b_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
-                            .foregroundColor(st.deck_b_ear ? .cyan : .secondary)
-                            .cornerRadius(99)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: { store.post("settings", payload: ["deck_b_send": !st.deck_b_send]) }) {
-                        Label(st.deck_b_send ? "ON AIR (Mic)" : store.tr("CUE Only (Private)", "Sadece Bana (CUE)"), systemImage: st.deck_b_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(st.deck_b_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.25))
-                            .foregroundColor(st.deck_b_send ? .white : .orange)
-                            .cornerRadius(99)
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Text(store.trStatus(st.deck_b_status))
-                    .font(.caption2)
-                    .foregroundColor(.pink)
-                    .lineLimit(1)
-
-                Spacer()
-
-                HStack(spacing: 6) {
-                    Button(action: { store.post("deck_b_toggle_pause") }) {
-                        Image(systemName: st.deck_b_paused ? "play.fill" : "pause.fill")
-                            .frame(width: 20)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.pink)
-                    .controlSize(.small)
-                    .disabled(st.deck_b_title.isEmpty)
-
-                    Button(action: { store.post("deck_b_stop") }) {
-                        Image(systemName: "stop.fill")
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .controlSize(.small)
-                    .disabled(st.deck_b_title.isEmpty)
-                }
-            }
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.pink)
-                TextField(
-                    store.tr("Deck B track (e.g. MF DOOM Doomsday acapella) + Enter...", "Deck B şarkısı (örn: MF DOOM Doomsday acapella) + Enter..."),
-                    text: $store.deckBQuery
-                )
-                .textFieldStyle(.plain)
-                .onSubmit {
-                    let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
-                }
-
-                Button(store.tr("Load Deck B", "Deck B'ye Yükle")) {
-                    let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.pink)
-                .controlSize(.small)
-            }
-            .padding(8)
-            .background(Color.black.opacity(0.28))
-            .cornerRadius(10)
-
-            if !st.deck_b_title.isEmpty {
-                HStack(spacing: 10) {
-                    if let url = URL(string: st.deck_b_art), !st.deck_b_art.isEmpty {
-                        AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
-                            .frame(width: 36, height: 36)
-                            .cornerRadius(7)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(st.deck_b_title)
-                            .font(.system(size: 13, weight: .bold))
-                            .lineLimit(1)
-                        if !st.deck_b_artist.isEmpty {
-                            Text(st.deck_b_artist).font(.caption2).foregroundColor(.secondary).lineLimit(1)
-                        }
-                    }
-                    Spacer()
-                    if st.deck_b_duration > 0 {
-                        HStack(spacing: 6) {
-                            Text(formatTime(store.deckBSeekDraft)).font(.caption2.monospacedDigit()).foregroundColor(.secondary)
-                            Slider(value: $store.deckBSeekDraft, in: 0...max(1.0, st.deck_b_duration), onEditingChanged: { editing in
-                                store.setSeeking(editing)
-                                if !editing { store.post("deck_b_seek", payload: ["seconds": store.deckBSeekDraft]) }
-                            })
-                            .tint(.pink)
-                            .frame(width: 200)
-                            Text(formatTime(st.deck_b_duration)).font(.caption2.monospacedDigit()).foregroundColor(.secondary)
-                        }
-                    }
-                }
-
-                HStack(spacing: 5) {
-                    ForEach([-10, -5, 5, 10], id: \.self) { delta in
-                        Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
-                            store.post("deck_b_seek", payload: ["delta": delta])
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
-                    }
-                    Button(store.tr("SET CUE", "CUE KAYDET")) {
-                        store.post("settings", payload: ["deck_b_cue": st.deck_b_pos])
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.orange)
-                    .controlSize(.mini)
-
-                    Button("▶ CUE \(formatTime(st.deck_b_cue))") {
-                        store.post("deck_b_seek", payload: ["seconds": st.deck_b_cue])
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
-                    .controlSize(.mini)
-
-                    TextField("mm:ss", text: $store.deckBTimeJump)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.caption2.monospaced())
-                        .frame(width: 56)
-                        .onSubmit {
-                            if let sec = store.parseTimestamp(store.deckBTimeJump) {
-                                store.post("deck_b_seek", payload: ["seconds": sec])
-                                store.deckBTimeJump = ""
-                            }
-                        }
-                    Spacer()
-                }
-            }
-
-            HStack(spacing: 12) {
-                // Crossfader A <-> B
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Deck A").font(.caption2.bold()).foregroundColor(.green)
-                        Spacer()
-                        Button("50/50") {
-                            store.crossfader = 0.5
-                            store.post("settings", payload: ["crossfader": 0.5])
-                        }
-                        .buttonStyle(.borderless)
-                        .font(.caption2.bold())
-                        .foregroundColor(.pink)
-                        Spacer()
-                        Text("Deck B").font(.caption2.bold()).foregroundColor(.pink)
-                    }
-                    Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
-                        store.setDragging(editing)
-                        store.post("settings", payload: ["crossfader": store.crossfader])
-                    }
-                    .tint(.pink)
-                    .onChange(of: store.crossfader) { _, v in
-                        store.post("settings", payload: ["crossfader": v])
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                // Deck B Mode (Full / Vocal / Beat)
-                HStack(spacing: 5) {
-                    ForEach(modes, id: \.id) { m in
-                        let sel = (st.deck_b_mode == m.id)
-                        Button(action: { store.post("settings", payload: ["deck_b_mode": m.id]) }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: m.icon).font(.caption2)
-                                Text(store.tr(m.en, m.tr)).font(.caption2.weight(.semibold))
-                            }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 6)
-                            .background(sel ? Color.pink : Color.white.opacity(0.08))
-                            .foregroundColor(sel ? .white : .primary)
-                            .cornerRadius(8)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                // Deck B Pitch
-                fxSlider(
-                    title: store.tr("Deck B Pitch", "Deck B Pitch"),
-                    valueText: String(format: "%+.1f st", store.deckBPitchSemi),
-                    tint: .purple,
-                    value: $store.deckBPitchSemi,
-                    range: -12...12,
-                    step: 0.5,
-                    settingKey: "deck_b_pitch_semi"
-                )
-                .frame(width: 150)
-
-                // Deck B Volume
-                fxSlider(
-                    title: store.tr("Deck B Vol", "Deck B Ses"),
-                    valueText: "\(Int(store.deckBGain * 100))%",
-                    tint: .pink,
-                    value: $store.deckBGain,
-                    range: 0...1.5,
-                    step: 0.02,
-                    settingKey: "deck_b_gain"
-                )
-                .frame(width: 130)
-            }
-        }
-        .padding(14)
-        .background(store.isDeckBDropTargeted ? Color.pink.opacity(0.16) : Color.white.opacity(0.05))
-        .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(store.isDeckBDropTargeted ? Color.pink : Color.pink.opacity(0.30), lineWidth: store.isDeckBDropTargeted ? 2.5 : 1))
-        .onDrop(of: [.plainText], isTargeted: $store.isDeckBDropTargeted) { providers in
-            store.handleTrackDrop(providers, endpoint: "deck_b_play")
         }
     }
 
