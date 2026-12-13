@@ -36,10 +36,12 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt pyflakes
 
-      - name: Validate Python syntax
-        run: python -m py_compile engine_server.py launcher.py
+      - name: Validate Python syntax & undefined names (pyflakes)
+        run: |
+          python -m py_compile engine_server.py launcher.py
+          pyflakes engine_server.py launcher.py
 
       - name: Run automated test suite
         run: python -m unittest discover -s tests -v

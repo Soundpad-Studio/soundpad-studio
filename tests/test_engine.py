@@ -331,6 +331,28 @@ class SoundpadEngineAuditTests(unittest.TestCase):
         self._req("POST", "/queue_clear", {})
         self.assertEqual(errors, [])
 
+    def test_14_temp_mic_fx_restores_custom_sliders(self):
+        with eng.state_lock:
+            eng.config["mic_fx_preset"] = "custom"
+            eng.config["mic_reverb"] = 0.42
+            eng.config["mic_pitch_semi"] = -3.5
+            eng.config["mic_robot"] = 0.33
+        ok = eng.apply_temp_mic_preset("robot", duration_sec=0.12)
+        self.assertTrue(ok)
+        self.assertEqual(eng.config["mic_fx_preset"], "robot")
+        self.assertFalse(eng.apply_temp_mic_preset("nonexistent_preset", duration_sec=0.1))
+        time.sleep(0.28)
+        self.assertEqual(eng.config["mic_fx_preset"], "custom")
+        self.assertAlmostEqual(eng.config["mic_reverb"], 0.42, places=2)
+        self.assertAlmostEqual(eng.config["mic_pitch_semi"], -3.5, places=2)
+        self.assertAlmostEqual(eng.config["mic_robot"], 0.33, places=2)
+
+    def test_15_ytdlp_url_sanitization(self):
+        self.assertEqual(eng._sanitize_media_url("--exec whoami"), "")
+        self.assertEqual(eng._sanitize_media_url("file:///etc/passwd"), "")
+        self.assertEqual(eng._sanitize_media_url("https://example.com/a.mp3"), "https://example.com/a.mp3")
+        self.assertEqual(eng._sanitize_media_url("http://example.com/b.wav"), "http://example.com/b.wav")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

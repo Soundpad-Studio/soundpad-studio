@@ -14,9 +14,11 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Optional
 from urllib.parse import urlparse
 
 import numpy as np
@@ -1680,6 +1682,13 @@ def apply_github_update():
     threading.Thread(target=_worker, daemon=True).start()
 
 
+def log_engine(msg: str):
+    try:
+        print(f"[engine] {msg}", flush=True)
+    except Exception:
+        pass
+
+
 def _get_engine_logs(nlines=25):
     try:
         with open(LOG_PATH, encoding="utf-8", errors="ignore") as f:
@@ -1986,33 +1995,48 @@ def load_audio(filename):
 
 
 MAX_OVERLAP_CLIPS = 6
+MIC_PRESETS = {
+    "clean", "studio", "hamam", "police", "megaphone", "toaster", "robot", "alien",
+    "deep", "demon", "chipmunk", "helium", "cave", "stadium", "vader", "ghost",
+    "telephone", "giant", "cyberpunk", "podcast",
+}
+_MIC_SLIDER_KEYS = (
+    "mic_fx_preset", "mic_reverb", "mic_pitch_semi", "mic_drive",
+    "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus",
+)
 _temp_mic_fx_lock = threading.Lock()
 _temp_mic_fx_gen = 0
-_temp_mic_fx_prev = None
+_temp_mic_fx_prev_snapshot = None
 
 
 def apply_temp_mic_preset(preset_name: str, duration_sec: float = 15.0):
-    """Apply a Mic FX preset temporarily (e.g. from SheekBot chat/channel points) and auto-revert."""
-    global _temp_mic_fx_gen, _temp_mic_fx_prev
+    """Apply a Mic FX preset temporarily (e.g. from SheekBot chat/channel points) and restore exact previous sliders."""
+    global _temp_mic_fx_gen, _temp_mic_fx_prev_snapshot
     if preset_name not in MIC_PRESETS:
         return False
-    dur = max(1.0, min(300.0, float(duration_sec or 15.0)))
+    dur = max(0.05, min(300.0, float(duration_sec or 15.0)))
     with _temp_mic_fx_lock:
-        if _temp_mic_fx_prev is None:
-            _temp_mic_fx_prev = str(config.get("mic_fx_preset", "clean"))
+        if _temp_mic_fx_prev_snapshot is None:
+            with state_lock:
+                _temp_mic_fx_prev_snapshot = {k: config.get(k) for k in _MIC_SLIDER_KEYS}
         _temp_mic_fx_gen += 1
         my_gen = _temp_mic_fx_gen
     apply_mic_preset(preset_name)
 
     def _revert():
-        global _temp_mic_fx_prev
+        global _temp_mic_fx_prev_snapshot
         time.sleep(dur)
         with _temp_mic_fx_lock:
             if _temp_mic_fx_gen != my_gen:
                 return
-            prev = _temp_mic_fx_prev or "clean"
-            _temp_mic_fx_prev = None
-        apply_mic_preset(prev)
+            snap = _temp_mic_fx_prev_snapshot
+            _temp_mic_fx_prev_snapshot = None
+        if snap:
+            with state_lock:
+                for k, v in snap.items():
+                    if v is not None:
+                        config[k] = v
+            save_config()
 
     threading.Thread(target=_revert, daemon=True).start()
     return True
@@ -2821,6 +2845,47 @@ def spotify_watcher_worker():
         time.sleep(1.5)
 
 
+sheekbot_status = "Bağlı değil"
+
+
+def _verify_sheekbot_token(token: str) -> str:
+    """Verify SheekBot personal token from Python backend (never webview) via /api/deck/v1/me."""
+    global sheekbot_status
+    tok = str(token or "").strip()
+    if not tok:
+        sheekbot_status = "Bağlı değil"
+        return sheekbot_status
+    try:
+        req = urllib.request.Request(
+            "https://sheekbot.com/api/deck/v1/me",
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "User-Agent": f"SoundpadStudio/{APP_VERSION}",
+                "Accept": "application/json",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            try:
+                info = json.loads(raw)
+                uname = info.get("username") or info.get("name") or info.get("user") or "OK"
+            except Exception:
+                uname = "OK"
+            sheekbot_status = f"Bağlandı ({uname})"
+            log_engine(f"SheekBot doğrulandı: {uname}")
+    except urllib.error.HTTPError as he:
+        if he.code in (401, 403):
+            sheekbot_status = "Geçersiz veya iptal edilmiş token (401)"
+        elif he.code == 429:
+            sheekbot_status = "Rate limit (429) — biraz sonra tekrar dene"
+        else:
+            sheekbot_status = f"SheekBot HTTP {he.code}"
+    except Exception as e:
+        sheekbot_status = f"Bağlantı hatası: {e}"
+    return sheekbot_status
+
+
 def build_state():
     devs = enumerate_devices()
     sounds = list_sound_files()
@@ -2837,6 +2902,7 @@ def build_state():
     _sp_cid = (os.environ.get("SPOTIFY_CLIENT_ID") or config.get("spotify_client_id") or SPOTIFY_CLIENT_ID or "").strip()
     _sp_sec = (os.environ.get("SPOTIFY_CLIENT_SECRET") or config.get("spotify_client_secret") or SPOTIFY_CLIENT_SECRET or "").strip()
     _sp_red = (os.environ.get("SPOTIFY_REDIRECT_URI") or config.get("spotify_redirect_uri") or SPOTIFY_REDIRECT_URI or "http://127.0.0.1:8888/callback").strip()
+    _sb_tok = str(config.get("sheekbot_token") or "").strip()
 
     return {
         "devices": devs,
@@ -2847,6 +2913,11 @@ def build_state():
         "spotify_configured": bool(_sp_cid and _sp_sec),
         "spotify_client_id_hint": (_sp_cid[:6] + "...") if len(_sp_cid) >= 6 else "",
         "spotify_redirect_uri": _sp_red,
+        "sheekbot_configured": bool(_sb_tok),
+        "sheekbot_token_hint": (_sb_tok[:8] + "...") if len(_sb_tok) >= 8 else "",
+        "sheekbot_status": sheekbot_status,
+        "sheekbot_enabled": bool(config.get("sheekbot_enabled", False)),
+        "sheekbot_fx_duration": float(config.get("sheekbot_fx_duration", 15.0)),
         "mic_device": int(config.get("mic_device", 7)),
         "bh_device": int(config.get("bh_device", 6)),
         "out_device": int(config.get("out_device", 1)),
@@ -3112,6 +3183,34 @@ class APIHandler(BaseHTTPRequestHandler):
             view_mode = "playlists"
         elif path == "/spotify_playlist_tracks":
             load_playlist_tracks(str(body.get("id", "")), str(body.get("name", "Playlist")), str(body.get("art", "")))
+        elif path == "/sheekbot_config":
+            if body.get("clear"):
+                with state_lock:
+                    config["sheekbot_token"] = ""
+                    config["sheekbot_enabled"] = False
+                save_config()
+                _verify_sheekbot_token("")
+            else:
+                tok = str(body.get("token") or "").strip()
+                with state_lock:
+                    if tok:
+                        config["sheekbot_token"] = tok
+                    if "enabled" in body:
+                        config["sheekbot_enabled"] = bool(body.get("enabled"))
+                    if "fx_duration" in body:
+                        try:
+                            d = float(body.get("fx_duration", 15.0))
+                            if math.isfinite(d):
+                                config["sheekbot_fx_duration"] = max(3.0, min(120.0, d))
+                        except (TypeError, ValueError):
+                            pass
+                save_config()
+                cur_tok = str(config.get("sheekbot_token") or "").strip()
+                if cur_tok:
+                    threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
+        elif path == "/sheekbot_test":
+            cur_tok = str(config.get("sheekbot_token") or "").strip()
+            threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
         elif path == "/spotify_config":
             with state_lock:
                 if body.get("clear"):

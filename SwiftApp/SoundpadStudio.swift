@@ -161,6 +161,11 @@ struct StudioState: Codable {
     var spotify_configured: Bool
     var spotify_client_id_hint: String
     var spotify_redirect_uri: String
+    var sheekbot_configured: Bool
+    var sheekbot_token_hint: String
+    var sheekbot_status: String
+    var sheekbot_enabled: Bool
+    var sheekbot_fx_duration: Double
     var view_mode: String
     var active_playlist: ActivePlaylistInfo?
     var overlap: Bool
@@ -252,6 +257,11 @@ struct StudioState: Codable {
         spotify_configured = (try? c.decodeIfPresent(Bool.self, forKey: .spotify_configured)) ?? false
         spotify_client_id_hint = (try? c.decodeIfPresent(String.self, forKey: .spotify_client_id_hint)) ?? ""
         spotify_redirect_uri = (try? c.decodeIfPresent(String.self, forKey: .spotify_redirect_uri)) ?? "http://127.0.0.1:8888/callback"
+        sheekbot_configured = (try? c.decodeIfPresent(Bool.self, forKey: .sheekbot_configured)) ?? false
+        sheekbot_token_hint = (try? c.decodeIfPresent(String.self, forKey: .sheekbot_token_hint)) ?? ""
+        sheekbot_status = (try? c.decodeIfPresent(String.self, forKey: .sheekbot_status)) ?? ""
+        sheekbot_enabled = (try? c.decodeIfPresent(Bool.self, forKey: .sheekbot_enabled)) ?? false
+        sheekbot_fx_duration = (try? c.decodeIfPresent(Double.self, forKey: .sheekbot_fx_duration)) ?? 15.0
         view_mode = (try? c.decodeIfPresent(String.self, forKey: .view_mode)) ?? "tracks"
         active_playlist = try? c.decodeIfPresent(ActivePlaylistInfo.self, forKey: .active_playlist)
         overlap = (try? c.decodeIfPresent(Bool.self, forKey: .overlap)) ?? true
@@ -342,6 +352,8 @@ final class StudioStore: ObservableObject {
     @Published var smartMixA: String = ""
     @Published var smartMixB: String = ""
     @Published var smartMixFade: String = "6"
+    @Published var settingsTab: String = "audio"
+    @Published var sheekbotTokenDraft: String = ""
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3085,6 +3097,32 @@ struct SettingsSheetView: View {
 
             Divider()
 
+            // MODERN 3-TAB SETTINGS SWITCHER
+            HStack(spacing: 6) {
+                ForEach([
+                    ("audio", store.tr("Audio & Engine", "Ses & Motor"), "waveform.path.ecg"),
+                    ("integrations", store.tr("Integrations (Spotify / SheekBot)", "Entegrasyonlar (Spotify / SheekBot)"), "bolt.horizontal.circle.fill"),
+                    ("system", store.tr("Updates & Logs", "Güncelleme & Loglar"), "terminal.fill"),
+                ], id: \.0) { tab in
+                    let active = (store.settingsTab == tab.0)
+                    Button(action: { store.settingsTab = tab.0 }) {
+                        Label(tab.1, systemImage: tab.2)
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(active ? Color.green.opacity(0.22) : Color.white.opacity(0.05))
+                            .foregroundColor(active ? .green : .secondary)
+                            .cornerRadius(9)
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(active ? Color.green.opacity(0.55) : Color.white.opacity(0.08), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+
+            ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+            if store.settingsTab == "audio" {
             // Engine Actions
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.tr("AUDIO ENGINE CONTROLS", "SES MOTORU YÖNETİMİ"))
@@ -3194,6 +3232,98 @@ struct SettingsSheetView: View {
             .padding(12)
             .background(Color.white.opacity(0.05))
             .cornerRadius(12)
+            } // end audio tab
+
+            if store.settingsTab == "integrations" {
+            // SheekBot Integration (Twitch / Kick / YouTube Stream Bot)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label(store.tr("SHEEKBOT STREAM INTEGRATION (LOCAL TOKEN)", "SHEEKBOT YAYIN ENTEGRASYONU (YEREL TOKEN)"), systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.caption.bold())
+                        .foregroundColor(.purple)
+                    Spacer()
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(cur.sheekbot_configured ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                        Text(cur.sheekbot_status.isEmpty
+                             ? (cur.sheekbot_configured ? store.tr("Saved", "Kayıtlı") : store.tr("Not connected", "Bağlı değil"))
+                             : cur.sheekbot_status)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(cur.sheekbot_configured ? .green : .orange)
+                    }
+                }
+
+                Text(store.tr(
+                    "Paste your SheekBot Control Deck token (sbk_...). Stored locally in config.json (0600) and verified strictly from Python — never exposed to webviews.",
+                    "SheekBot Dashboard → Control Deck token'ını (sbk_...) yapıştır. Sadece yerel config.json (0600) içine kaydedilir ve doğrudan Python motorundan doğrulanır."
+                ))
+                .font(.caption2)
+                .foregroundColor(.secondary)
+
+                HStack(spacing: 8) {
+                    SecureField(
+                        cur.sheekbot_token_hint.isEmpty
+                            ? "sbk_..."
+                            : store.tr("Saved (\(cur.sheekbot_token_hint)) — paste new token to replace", "Kayıtlı (\(cur.sheekbot_token_hint)) — değiştirmek için yapıştır"),
+                        text: $store.sheekbotTokenDraft
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption.monospaced())
+
+                    Button(action: {
+                        let tok = store.sheekbotTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.post("sheekbot_config", payload: [
+                            "token": tok,
+                            "enabled": true,
+                        ]) {
+                            store.sheekbotTokenDraft = ""
+                        }
+                    }) {
+                        Label(store.tr("Save & Verify", "Kaydet & Doğrula"), systemImage: "checkmark.shield.fill")
+                            .font(.caption.weight(.bold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.purple)
+                    .controlSize(.small)
+
+                    if cur.sheekbot_configured {
+                        Button(store.tr("Test", "Test")) {
+                            store.post("sheekbot_test")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button(store.tr("Clear", "Temizle")) {
+                            store.post("sheekbot_config", payload: ["clear": true])
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                        .controlSize(.small)
+                    }
+                }
+
+                HStack(spacing: 12) {
+                    Toggle(store.tr("Enable SheekBot Triggers", "SheekBot Tetiklemelerini Aktif Et"), isOn: Binding(
+                        get: { cur.sheekbot_enabled },
+                        set: { store.post("sheekbot_config", payload: ["enabled": $0]) }
+                    ))
+                    .font(.caption)
+                    Spacer()
+                    Text(store.tr("Temp Mic FX Duration: \(Int(cur.sheekbot_fx_duration))s", "Geçici Mik FX Süresi: \(Int(cur.sheekbot_fx_duration)) sn"))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundColor(.secondary)
+                    Stepper("", value: Binding(
+                        get: { cur.sheekbot_fx_duration },
+                        set: { store.post("sheekbot_config", payload: ["fx_duration": $0]) }
+                    ), in: 5...60, step: 5)
+                    .labelsHidden()
+                }
+            }
+            .padding(12)
+            .background(Color.purple.opacity(0.08))
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.purple.opacity(0.28), lineWidth: 1))
 
             // Spotify API Credentials (stored locally in config.json with 0600 permissions)
             VStack(alignment: .leading, spacing: 8) {
@@ -3258,7 +3388,9 @@ struct SettingsSheetView: View {
             .padding(12)
             .background(Color.white.opacity(0.05))
             .cornerRadius(12)
+            } // end integrations tab
 
+            if store.settingsTab == "system" {
             // Version & Auto-Update
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -3369,13 +3501,16 @@ struct SettingsSheetView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
                 }
-                .frame(height: 110)
+                .frame(height: 150)
                 .background(Color.black.opacity(0.45))
                 .cornerRadius(8)
             }
+            } // end system tab
+            }
+            }
         }
         .padding(18)
-        .frame(width: 620)
+        .frame(width: 680, height: 540)
     }
 }
 
