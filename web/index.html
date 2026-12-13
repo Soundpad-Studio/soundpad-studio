@@ -304,6 +304,17 @@
         <button class="small" onclick="api('open_recordings')">📁</button>
         <span id="recStatusLbl" style="font-size:11px;color:var(--green);"></span>
       </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;">
+        <span style="font-size:11px;font-weight:700;color:#facc15;">⚡ Smart Mix:</span>
+        <span style="font-size:11px;color:var(--green);">Deck A</span>
+        <input type="text" id="smartMixA" style="width:56px;padding:3px 6px;font-size:11px;" placeholder="1:20" />
+        <span style="font-size:11px;color:var(--muted);">→</span>
+        <span style="font-size:11px;color:var(--pink);">Deck B</span>
+        <input type="text" id="smartMixB" style="width:56px;padding:3px 6px;font-size:11px;" placeholder="0:15" />
+        <span style="font-size:11px;color:var(--muted);">Fade(s)</span>
+        <input type="text" id="smartMixFade" style="width:38px;padding:3px 6px;font-size:11px;" value="6" />
+        <button class="small primary-orange" onclick="api('smart_mix',{a_at:document.getElementById('smartMixA').value,b_from:document.getElementById('smartMixB').value,fade:Number(document.getElementById('smartMixFade').value)||6})">⚡ Smart Mix</button>
+      </div>
     </div>
 
     <div class="row" style="background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;">

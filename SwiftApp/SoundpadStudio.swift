@@ -339,6 +339,9 @@ final class StudioStore: ObservableObject {
     @Published var isMixMode: Bool = false
     @Published var recordFormat: String = "mp3"
     @Published var recordIncludeMic: Bool = false
+    @Published var smartMixA: String = ""
+    @Published var smartMixB: String = ""
+    @Published var smartMixFade: String = "6"
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2345,6 +2348,59 @@ struct ContentView: View {
                         .foregroundColor(st.recording_active ? .red : .green)
                         .lineLimit(1)
                 }
+            }
+
+            // SMART TIMESTAMP MIX BAR (A mm:ss -> B mm:ss + Fade + BPM Sync)
+            HStack(spacing: 8) {
+                Label(store.tr("Smart Mix:", "Akıllı Mix:"), systemImage: "bolt.fill")
+                    .font(.caption2.bold())
+                    .foregroundColor(.yellow)
+
+                Text(store.tr("Deck A at", "Deck A dk:"))
+                    .font(.caption2)
+                    .foregroundColor(.green)
+                TextField("1:20", text: $store.smartMixA)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption2.monospaced())
+                    .frame(width: 56)
+
+                Text("→")
+                    .font(.caption2.bold())
+                    .foregroundColor(.secondary)
+
+                Text(store.tr("Deck B from", "Deck B dk:"))
+                    .font(.caption2)
+                    .foregroundColor(.pink)
+                TextField("0:15", text: $store.smartMixB)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption2.monospaced())
+                    .frame(width: 56)
+
+                Text(store.tr("Fade(s):", "Geçiş(sn):"))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                TextField("6", text: $store.smartMixFade)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption2.monospaced())
+                    .frame(width: 38)
+
+                Button(action: {
+                    let fadeVal = Double(store.smartMixFade.trimmingCharacters(in: .whitespaces)) ?? 6.0
+                    store.post("smart_mix", payload: [
+                        "a_at": store.smartMixA,
+                        "b_from": store.smartMixB,
+                        "fade": fadeVal,
+                    ])
+                }) {
+                    Label(store.tr("Run Smart Mix", "Akıllı Mixle"), systemImage: "wand.and.stars")
+                        .font(.caption2.bold())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .controlSize(.small)
+                .disabled(st.current_track.isEmpty || st.deck_b_title.isEmpty)
+
+                Spacer()
             }
         }
         .padding(.horizontal, 12)

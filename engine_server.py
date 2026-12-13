@@ -2630,6 +2630,105 @@ def stop_playlist_automix():
         automix_status = ""
 
 
+def _parse_ts_sec(raw) -> Optional[float]:
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    try:
+        if ":" in s:
+            parts = s.split(":")
+            if len(parts) == 2:
+                return max(0.0, float(parts[0]) * 60.0 + float(parts[1]))
+            if len(parts) == 3:
+                return max(0.0, float(parts[0]) * 3600.0 + float(parts[1]) * 60.0 + float(parts[2]))
+        return max(0.0, float(s))
+    except (TypeError, ValueError):
+        return None
+
+
+def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
+    """Jump/wait to Deck A timestamp, drop Deck B at exact timestamp with BPM beatmatch & smooth crossfade."""
+    global automix_status
+    if not current_music_title or not deck_b_title:
+        automix_status = "Akıllı Mix için hem Deck A hem Deck B'de şarkı olmalı!"
+        return False
+    a_at = _parse_ts_sec(a_at_raw)
+    b_from = _parse_ts_sec(b_from_raw)
+    if b_from is None:
+        b_from = float(config.get("deck_b_cue", 0.0))
+    fade_sec = max(1.0, min(20.0, float(fade_sec or 6.0)))
+
+    def _run():
+        global automix_status
+        try:
+            with state_lock:
+                config["deck_a_ear"] = True
+                config["deck_a_send"] = True
+                config["deck_b_ear"] = True
+                config["deck_b_send"] = True
+                config["crossfader"] = 0.0
+            if a_at is not None:
+                # Eğer kullanıcı ileri/geri bir dakika girdiyse direkt 3 sn öncesine atla ki beklemesin!
+                if abs(current_music_pos - a_at) > 6.0:
+                    lead_in = max(0.0, a_at - 3.0)
+                    automix_status = f"Akıllı Mix: Deck A {int(a_at//60)}:{int(a_at%60):02d} hazırlanıyor..."
+                    is_dir_a = current_music_query.startswith("http")
+                    start_music_stream(
+                        "" if is_dir_a else current_music_query,
+                        initial_pos_sec=lead_in,
+                        title=current_music_title,
+                        artist=current_music_artist,
+                        art=current_music_art,
+                        duration=current_music_duration,
+                        direct_url=current_music_query if is_dir_a else "",
+                        track_id=current_music_id,
+                        track_uri=current_music_uri,
+                    )
+                    time.sleep(2.8)
+                elif a_at > current_music_pos:
+                    wait_s = min(6.0, a_at - current_music_pos)
+                    automix_status = f"Akıllı Mix: {wait_s:.1f}s sonra geçiş..."
+                    time.sleep(wait_s)
+
+            bpm_a = _estimate_bpm_from_queue(music_pcm_queue)
+            automix_status = f"Akıllı Mix: Deck B {int(b_from//60)}:{int(b_from%60):02d} giriyor..."
+            is_dir_b = deck_b_query.startswith("http")
+            start_deck_b_stream(
+                "" if is_dir_b else deck_b_query,
+                initial_pos_sec=b_from,
+                title=deck_b_title,
+                artist=deck_b_artist,
+                art=deck_b_art,
+                duration=deck_b_duration,
+                direct_url=deck_b_query if is_dir_b else "",
+            )
+            time.sleep(1.5)
+            bpm_b = _estimate_bpm_from_queue(deck_b_pcm_queue)
+            semi = _compute_beatmatch_semitones(bpm_a, bpm_b)
+            with state_lock:
+                config["deck_b_pitch_semi"] = semi
+            automix_status = f"Akıllı Mix: {int(bpm_a)}→{int(bpm_b)} BPM (Pitch {semi:+.1f}→0.0 st • {int(fade_sec)}s)"
+            log_engine(automix_status)
+            _smooth_crossfade(
+                0.0,
+                1.0,
+                duration_sec=fade_sec,
+                respect_automix_stop=False,
+                pitch_key="deck_b_pitch_semi",
+                pitch_start=semi,
+                pitch_end=0.0,
+            )
+            automix_status = f"Akıllı Mix Tamamlandı! (Deck B • {int(bpm_b)} BPM)"
+        except Exception as e:
+            automix_status = f"Akıllı Mix hatası: {e}"
+            log_engine(automix_status)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return True
+
+
 def spotify_watcher_worker():
     global music_status_text
     while not stop_event.is_set():
@@ -3140,6 +3239,16 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/playlist_automix_next":
             if automix_active:
                 automix_force_next.set()
+        elif path == "/smart_mix":
+            try:
+                fade_s = float(body.get("fade", 6.0))
+            except (TypeError, ValueError):
+                fade_s = 6.0
+            start_smart_mix(
+                a_at_raw=body.get("a_at", ""),
+                b_from_raw=body.get("b_from", ""),
+                fade_sec=fade_s,
+            )
         elif path == "/crossfade_to":
             try:
                 tgt = max(0.0, min(1.0, float(body.get("target", 0.5))))
