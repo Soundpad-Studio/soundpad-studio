@@ -1062,6 +1062,27 @@ struct SoundCardView: View {
     }
 }
 
+final class KnobWheelController {
+    static let shared = KnobWheelController()
+    var activeHandler: ((CGFloat) -> Void)? = nil
+    private var installed = false
+
+    func installIfNeeded() {
+        guard !installed else { return }
+        installed = true
+        NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            if let handler = self?.activeHandler {
+                let dy: CGFloat = event.hasPreciseScrollingDeltas ? (event.scrollingDeltaY * 0.14) : (event.scrollingDeltaY * 1.35)
+                if abs(dy) > 0.001 {
+                    DispatchQueue.main.async { handler(dy) }
+                    return nil
+                }
+            }
+            return event
+        }
+    }
+}
+
 struct RotaryKnob: View {
     let title: String
     let valueText: String
@@ -1122,8 +1143,19 @@ struct RotaryKnob: View {
             .onHover { hovering in
                 if hovering {
                     NSCursor.openHand.set()
-                } else if anchor.startVal == nil {
-                    NSCursor.arrow.set()
+                    KnobWheelController.shared.installIfNeeded()
+                    KnobWheelController.shared.activeHandler = { dy in
+                        let span = range.upperBound - range.lowerBound
+                        let step = Double(dy) * 0.025 * span
+                        let next = max(range.lowerBound, min(range.upperBound, value + step))
+                        value = next
+                        onCommit(next)
+                    }
+                } else {
+                    KnobWheelController.shared.activeHandler = nil
+                    if anchor.startVal == nil {
+                        NSCursor.arrow.set()
+                    }
                 }
             }
             .gesture(
