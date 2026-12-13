@@ -349,6 +349,7 @@
 
   let state = null;
   let lastArtA = '';
+  let prevArtA = '';
   let lastArtB = '';
   let lastTrackA = '';
   let trackSpinDeg = 0;
@@ -379,18 +380,22 @@
         state = await r.json();
         const artA = state.current_art || '';
         const artB = state.deck_b_art || '';
+        const hasDeckB = !!(state.deck_b_title || '').trim();
         const trA = (state.current_track || '').trim();
         if (trA && lastTrackA && trA !== lastTrackA) {
           trackSpinTarget += 360;
         }
         if (trA) lastTrackA = trA;
         if (artA !== lastArtA) {
+          if (lastArtA) prevArtA = lastArtA;
           lastArtA = artA;
           setFace(faceA, artA, 'A');
         }
-        if (artB !== lastArtB) {
-          lastArtB = artB;
-          setFace(faceB, artB, 'B');
+        const backArt = hasDeckB ? artB : (prevArtA || artA);
+        const backFallback = hasDeckB ? 'B' : '♪';
+        if (backArt !== lastArtB) {
+          lastArtB = backArt;
+          setFace(faceB, backArt, backFallback);
         }
       }
     } catch (_) {}
