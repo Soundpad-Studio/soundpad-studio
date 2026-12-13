@@ -533,6 +533,47 @@ function fmtTime(sec) {
   return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
 }
 
+function trStatus(raw) {
+  const s = String(raw || '');
+  if (lang === 'tr') return s;
+  return s
+    .replaceAll('Aktif', 'Active')
+    .replaceAll('Kulak:', 'Out:')
+    .replaceAll('Gönder:', 'Send:')
+    .replaceAll('Kapalı', 'Off')
+    .replaceAll('Çalıyor • ', 'Playing • ')
+    .replaceAll('Arama / Liste', 'Search / List')
+    .replaceAll('Spotify Arama:', 'Spotify Search:')
+    .replaceAll('Arama:', 'Search:')
+    .replaceAll('Spotify Beğenilen Şarkılar', 'Spotify Liked Songs')
+    .replaceAll('Beğenilenler yüklendi', 'Liked songs loaded')
+    .replaceAll('playlist listelendi', 'playlists loaded')
+    .replaceAll('şarkı bulundu', 'tracks found')
+    .replaceAll('parça', 'tracks')
+    .replaceAll('Açılıyor:', 'Opening:')
+    .replaceAll('Yeniden bağlanıyor:', 'Reconnecting:')
+    .replaceAll('Sıraya eklendi', 'Added to queue')
+    .replaceAll('Spotify bağlı değil', 'Spotify not connected')
+    .replaceAll('Spotify duraklatıldı', 'Spotify paused')
+    .replaceAll('Playlist hatası', 'Playlist error')
+    .replaceAll('Ses akışı bulunamadı', 'Audio stream not found')
+    .replaceAll('Çıkış cihazı yeniden algılanıyor...', 'Detecting audio output...')
+    .replaceAll('Hazır', 'Ready');
+}
+
+function trUpdateMsg(raw) {
+  const s = String(raw || '');
+  if (lang !== 'tr') return s;
+  return s
+    .replaceAll('Up to date', 'Güncel')
+    .replaceAll('Update available:', 'Yeni sürüm mevcut:')
+    .replaceAll('Pulling latest code from GitHub...', "GitHub'dan son kod çekiliyor...")
+    .replaceAll('Recompiling macOS app...', 'macOS uygulaması yeniden derleniyor...')
+    .replaceAll('Updated! Restarting engine...', 'Güncellendi! Motor yeniden başlatılıyor...')
+    .replaceAll('Open GitHub Releases to download latest ZIP.', 'Son ZIP paketini indirmek için GitHub Releases sayfasını açın.')
+    .replaceAll('Check failed:', 'Kontrol hatası:');
+}
+
 function setLang(l) {
   lang = l;
   localStorage.setItem('app_lang', l);
@@ -654,7 +695,7 @@ let lastListSig = '';
 let lastSoundsSig = '';
 
 function renderAll(st) {
-  document.getElementById('statusText').textContent = st.status || 'Active';
+  document.getElementById('statusText').textContent = trStatus(st.status || (lang === 'tr' ? 'Aktif' : 'Active'));
   const ver = st.version || '1.2.1';
   document.getElementById('verBadge').textContent = 'v' + ver;
   document.getElementById('setVerTxt').textContent = 'v' + ver;
@@ -668,7 +709,7 @@ function renderAll(st) {
     updBadge.style.display = 'none';
     document.getElementById('applyUpdBtn').style.display = 'none';
   }
-  document.getElementById('updMsgTxt').textContent = upd.message || '';
+  document.getElementById('updMsgTxt').textContent = trUpdateMsg(upd.message || '');
   document.getElementById('topOverlap').checked = !!st.overlap;
   document.getElementById('setOverlap').checked = !!st.overlap;
   document.getElementById('chkAutoQueue').checked = !!st.autoplay_next;
@@ -709,10 +750,10 @@ function renderAll(st) {
   spBadge.textContent = st.spotify_configured ? `● ${t('configured')}` : `● ${t('notConfigured')}`;
   spBadge.style.color = st.spotify_configured ? 'var(--green)' : 'var(--orange)';
   document.getElementById('spClearBtn').style.display = st.spotify_configured ? 'inline-flex' : 'none';
-  document.getElementById('engineLogsPre').textContent = st.engine_logs || 'Engine running cleanly.';
+  document.getElementById('engineLogsPre').textContent = st.engine_logs || (lang === 'tr' ? 'Motor sorunsuz çalışıyor (hata yok).' : 'Engine running cleanly (no errors).');
 
   // Music Player
-  document.getElementById('musicStatus').textContent = st.music_status || '';
+  document.getElementById('musicStatus').textContent = trStatus(st.music_status || '');
   const qLen = (st.queue || []).length;
   const qBadge = document.getElementById('queueBadge');
   if (qLen > 0) {
@@ -808,7 +849,7 @@ function renderAll(st) {
           <img class="track-art" src="${p.art || ''}" alt="" />
           <div style="flex:1;min-width:0;">
             <div class="ellipsis" style="font-size:12px;font-weight:700;">${esc(p.name)}</div>
-            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${p.count} tracks</div>
+            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${p.count} ${lang==='tr'?'parça':'tracks'}</div>
           </div>
           <span style="color:var(--green);">›</span>
         </div>
@@ -820,7 +861,7 @@ function renderAll(st) {
     document.getElementById('playAllBtn').style.display = 'inline-flex';
     document.getElementById('shuffleBtn').className = st.shuffle_mode ? 'small primary-orange' : 'small';
     const filtered = st.search_results.filter(tr => !filterQ || tr.title.toLowerCase().includes(filterQ) || tr.artist.toLowerCase().includes(filterQ));
-    document.getElementById('listTitle').textContent = `${(st.active_list_title || '').toUpperCase()} (${filtered.length}/${st.search_results.length})`;
+    document.getElementById('listTitle').textContent = `${trStatus(st.active_list_title || '').toUpperCase()} (${filtered.length}/${st.search_results.length})`;
     const sig = 'tr|' + st.active_list_title + '|' + st.current_track + '|' + filtered.length + '|' + filterQ;
     if (sig !== lastListSig) {
       lastListSig = sig;

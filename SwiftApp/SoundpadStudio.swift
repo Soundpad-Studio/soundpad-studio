@@ -346,7 +346,21 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Spotify duraklatıldı", with: "Spotify paused")
             .replacingOccurrences(of: "Playlist hatası", with: "Playlist error")
             .replacingOccurrences(of: "Ses akışı bulunamadı", with: "Audio stream not found")
+            .replacingOccurrences(of: "Sıraya eklendi", with: "Added to queue")
+            .replacingOccurrences(of: "Yeniden bağlanıyor:", with: "Reconnecting:")
+            .replacingOccurrences(of: "Çıkış cihazı yeniden algılanıyor...", with: "Detecting audio output...")
             .replacingOccurrences(of: "Hazır", with: "Ready")
+    }
+    func trUpdateMsg(_ raw: String) -> String {
+        if appLang != "tr" { return raw }
+        return raw
+            .replacingOccurrences(of: "Up to date", with: "Güncel")
+            .replacingOccurrences(of: "Update available:", with: "Yeni sürüm mevcut:")
+            .replacingOccurrences(of: "Pulling latest code from GitHub...", with: "GitHub'dan son kod çekiliyor...")
+            .replacingOccurrences(of: "Recompiling macOS app...", with: "macOS uygulaması yeniden derleniyor...")
+            .replacingOccurrences(of: "Updated! Restarting engine...", with: "Güncellendi! Motor yeniden başlatılıyor...")
+            .replacingOccurrences(of: "Open GitHub Releases to download latest ZIP.", with: "Son ZIP paketini indirmek için GitHub Releases sayfasını açın.")
+            .replacingOccurrences(of: "Check failed:", with: "Kontrol hatası:")
     }
     @Published var engineConnected: Bool = false
     @Published var isSearchingMusic: Bool = false
@@ -2243,7 +2257,7 @@ struct SettingsSheetView: View {
                 }
 
                 if !cur.update_info.message.isEmpty {
-                    Text(cur.update_info.message)
+                    Text(store.trUpdateMsg(cur.update_info.message))
                         .font(.caption)
                         .foregroundColor(cur.update_info.update_available ? .green : .secondary)
                 }
