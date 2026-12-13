@@ -2680,7 +2680,7 @@ def _find_latest_mix_audio() -> str:
         candidates.append((os.path.getmtime(last_recording_path), last_recording_path))
     if os.path.isdir(RECORDINGS_DIR):
         for fn in os.listdir(RECORDINGS_DIR):
-            if fn.startswith("."):
+            if fn.startswith(".") or fn.startswith("live_mix_"):
                 continue
             if fn.lower().endswith((".mp3", ".wav")):
                 full = os.path.join(RECORDINGS_DIR, fn)
