@@ -1,4 +1,5 @@
 import base64
+from collections import deque
 import glob
 import hmac
 import json
@@ -2467,6 +2468,27 @@ def mixer_worker():
                         recording_queue.put_nowait(np.clip(rec_block, -1.0, 1.0).astype("float32", copy=True))
                     except queue.Full:
                         pass
+
+                # Always-on 90s live mix replay ring buffer (so 'Video Al' captures what you JUST mixed!)
+                live_mix_blk = ear_music + pad_stereo
+                if float(np.max(np.abs(live_mix_blk))) > 1e-4:
+                    if limiter_enabled:
+                        live_mix_blk = np.tanh(live_mix_blk)
+                    blk_c = np.clip(live_mix_blk, -1.0, 1.0).astype("float32", copy=True)
+                    now_ts = time.time()
+                    with replay_lock:
+                        replay_audio_ring.append((now_ts, blk_c))
+                        if len(replay_audio_ring) % 9 == 1:
+                            replay_meta_ring.append({
+                                "ts": now_ts,
+                                "crossfader": round(float(config.get("crossfader", 0.0)), 3),
+                                "a_title": current_music_title,
+                                "a_artist": current_music_artist,
+                                "a_art": current_music_art,
+                                "b_title": deck_b_title,
+                                "b_artist": deck_b_artist,
+                                "b_art": deck_b_art,
+                            })
         except Exception as e:
             last_mixer_status = f"Akış yenileniyor: {e}"
             print("Mixer hatası:", e, flush=True)
@@ -2489,6 +2511,10 @@ last_recording_path = ""
 recording_queue: "queue.Queue[Optional[np.ndarray]]" = queue.Queue(maxsize=400)
 recording_thread: Optional[threading.Thread] = None
 recording_keyframes: list[dict] = []
+REPLAY_MAX_BLOCKS = int(90.0 * SAMPLE_RATE / FRAMES)
+replay_lock = threading.Lock()
+replay_audio_ring: deque = deque(maxlen=REPLAY_MAX_BLOCKS)
+replay_meta_ring: deque = deque(maxlen=500)
 video_export_active = False
 video_export_progress = 0.0
 video_export_status = ""
@@ -2661,13 +2687,70 @@ def _find_latest_mix_audio() -> str:
     return candidates[0][1] if candidates else ""
 
 
+def _dump_replay_buffer_mix() -> str:
+    """Save the last ~90s of live mixed audio + exact crossfader keyframes to a fresh WAV + .mixmeta.json."""
+    if sf is None:
+        return ""
+    with replay_lock:
+        if len(replay_audio_ring) < int(1.5 * SAMPLE_RATE / FRAMES):
+            return ""
+        aud_items = list(replay_audio_ring)
+        meta_items = list(replay_meta_ring)
+    t0 = aud_items[0][0]
+    os.makedirs(RECORDINGS_DIR, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+    wav_path = os.path.join(RECORDINGS_DIR, f"live_mix_{stamp}.wav")
+    sidecar = os.path.splitext(wav_path)[0] + ".mixmeta.json"
+    with sf.SoundFile(wav_path, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="PCM_16") as wf:
+        for _, blk in aud_items:
+            wf.write(blk)
+    keyframes = []
+    for m in meta_items:
+        if m["ts"] >= t0 - 0.5:
+            keyframes.append({
+                "t": round(max(0.0, m["ts"] - t0), 3),
+                "crossfader": m["crossfader"],
+                "a_title": m["a_title"],
+                "a_artist": m["a_artist"],
+                "a_art": m["a_art"],
+                "b_title": m["b_title"],
+                "b_artist": m["b_artist"],
+                "b_art": m["b_art"],
+            })
+    first_k = keyframes[0] if keyframes else {}
+    last_k = keyframes[-1] if keyframes else {}
+    payload = {
+        "version": APP_VERSION,
+        "deck_a": {
+            "title": first_k.get("a_title") or current_music_title,
+            "artist": first_k.get("a_artist") or current_music_artist,
+            "art": first_k.get("a_art") or current_music_art,
+        },
+        "deck_b": {
+            "title": last_k.get("b_title") or deck_b_title,
+            "artist": last_k.get("b_artist") or deck_b_artist,
+            "art": last_k.get("b_art") or deck_b_art,
+        },
+        "keyframes": keyframes,
+    }
+    with open(sidecar, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    return wav_path
+
+
 def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
-    """Render an animated DJ mix MP4 video from the latest recorded mix."""
+    """Render an animated DJ mix MP4 video from the latest recorded mix or live replay buffer."""
     global video_export_active, video_export_progress, video_export_status, last_video_path
     with video_export_lock:
         if video_export_active:
             return False
-        target_audio = str(audio_path or "").strip() or _find_latest_mix_audio()
+        explicit = str(audio_path or "").strip()
+        if explicit:
+            target_audio = explicit
+        elif last_recording_path and os.path.exists(last_recording_path):
+            target_audio = last_recording_path
+        else:
+            target_audio = _dump_replay_buffer_mix() or _find_latest_mix_audio()
         if target_audio:
             target_audio = os.path.realpath(target_audio)
             rec_real = os.path.realpath(RECORDINGS_DIR)
