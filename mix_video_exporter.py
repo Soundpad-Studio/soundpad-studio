@@ -302,6 +302,43 @@ def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Imag
     return bg.convert("RGB")
 
 
+_PERSP_CACHE: dict[tuple[int, float, float], tuple[float, ...]] = {}
+
+
+def _get_perspective_coeffs(size: int, tilt_y: float = 0.72, top_shrink: float = 0.085) -> tuple[float, ...]:
+    """Compute & cache PIL PERSPECTIVE coefficients mapping a square to a 3D tilted plane."""
+    key = (size, tilt_y, top_shrink)
+    if key in _PERSP_CACHE:
+        return _PERSP_CACHE[key]
+    w = float(size)
+    y_top = w * (1.0 - tilt_y) * 0.5
+    y_bot = w * (1.0 + tilt_y) * 0.5
+    # Output (tilted) -> Input (square) mapping for PIL.Image.Transform.PERSPECTIVE
+    out_pts = [
+        (w * top_shrink, y_top),
+        (w * (1.0 - top_shrink), y_top),
+        (w, y_bot),
+        (0.0, y_bot),
+    ]
+    in_pts = [(0.0, 0.0), (w, 0.0), (w, w), (0.0, w)]
+    matrix = []
+    rhs = []
+    for (ox, oy), (ix, iy) in zip(out_pts, in_pts):
+        matrix.append([ox, oy, 1.0, 0.0, 0.0, 0.0, -ix * ox, -ix * oy])
+        matrix.append([0.0, 0.0, 0.0, ox, oy, 1.0, -iy * ox, -iy * oy])
+        rhs.extend([ix, iy])
+    coeffs = tuple(float(v) for v in np.linalg.solve(np.array(matrix, dtype=np.float64), np.array(rhs, dtype=np.float64)))
+    _PERSP_CACHE[key] = coeffs
+    return coeffs
+
+
+def _tilt_perspective_rgba(img_sq: Image.Image, tilt_y: float = 0.72, top_shrink: float = 0.085) -> Image.Image:
+    """Warp a square RGBA image into a 3D-angled perspective plane."""
+    sz = img_sq.width
+    coeffs = _get_perspective_coeffs(sz, tilt_y=tilt_y, top_shrink=top_shrink)
+    return img_sq.transform((sz, sz), Image.Transform.PERSPECTIVE, coeffs, resample=Image.Resampling.BILINEAR)
+
+
 def _draw_platter_base(
     draw: ImageDraw.ImageDraw,
     cx: float,
@@ -310,24 +347,59 @@ def _draw_platter_base(
     t: float,
     accent: tuple[int, int, int],
 ):
-    """Draw the precision-machined turntable platter & stroboscopic dots underneath the vinyl."""
-    r_platter = int(card_size * 0.63)
-    x0, y0, x1, y1 = int(cx - r_platter), int(cy - r_platter), int(cx + r_platter), int(cy + r_platter)
-    draw.ellipse([x0 - 8, y0 - 8, x1 + 8, y1 + 8], fill=(10, 11, 14, 240), outline=(255, 255, 255, 22), width=1)
-    draw.ellipse([x0, y0, x1, y1], fill=(22, 24, 30, 235), outline=(64, 68, 78, 220), width=2)
+    """Draw a 3D-angled DJ turntable plinth, thick machined platter bevel, and stroboscopic dots."""
+    rx = int(card_size * 0.63)
+    tilt_y = 0.72
+    ry = int(rx * tilt_y)
 
-    r_dots = r_platter - 9
+    # 1. 3D Angled Turntable Plinth (machined deck body underneath the platter)
+    pw_top = int(rx * 1.18)
+    pw_bot = int(rx * 1.30)
+    py_top = int(cy - ry * 1.16)
+    py_bot = int(cy + ry * 1.18)
+    # Front 3D thickness edge of plinth
+    draw.polygon(
+        [(cx - pw_bot, py_bot), (cx + pw_bot, py_bot), (cx + pw_bot, py_bot + 14), (cx - pw_bot, py_bot + 14)],
+        fill=(14, 15, 19, 255),
+        outline=(55, 60, 72, 160),
+    )
+    # Top deck surface of plinth
+    draw.polygon(
+        [(cx - pw_top, py_top), (cx + pw_top, py_top), (cx + pw_bot, py_bot), (cx - pw_bot, py_bot)],
+        fill=(24, 26, 32, 248),
+        outline=(68, 74, 88, 190),
+    )
+    # Recessed Start/Stop hardware button on bottom-left of plinth
+    bx, by = int(cx - pw_bot + 26), int(py_bot - 30)
+    draw.rectangle([bx, by, bx + 28, by + 16], fill=(16, 17, 22, 255), outline=(95, 102, 118, 220), width=1)
+    draw.rectangle([bx + 5, by + 5, bx + 11, by + 11], fill=(*accent, 235))
+
+    # 2. 3D Platter Sidewall Thickness (stacked bevel below ellipse)
+    for dz in range(11, 0, -2):
+        shade = 26 + (11 - dz) * 2
+        draw.ellipse(
+            [cx - rx, cy - ry + dz, cx + rx, cy + ry + dz],
+            fill=(shade, shade + 2, shade + 6, 255),
+            outline=(70, 75, 88, 180) if dz == 11 else None,
+        )
+
+    # 3. Platter Top Face + Recessed Well
+    draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(20, 22, 28, 255), outline=(92, 98, 112, 220), width=2)
+    draw.ellipse([cx - rx + 12, cy - ry + 9, cx + rx - 12, cy + ry - 9], fill=(12, 13, 17, 255), outline=(48, 52, 62, 180), width=1)
+
+    # 4. Rotating Stroboscopic Dots around 3D tilted rim
     n_dots = 36
     base_ang = t * 0.55
     for i in range(n_dots):
         ang = base_ang + (2.0 * math.pi * i) / n_dots
-        dx = cx + r_dots * math.cos(ang)
-        dy = cy + r_dots * math.sin(ang)
-        col = (*accent, 155) if (i % 3 == 0) else (160, 168, 184, 75)
-        draw.ellipse([dx - 2, dy - 2, dx + 2, dy + 2], fill=col)
+        dx = cx + (rx - 6) * math.cos(ang)
+        dy = cy + (ry - 5) * math.sin(ang)
+        col = (*accent, 175) if (i % 3 == 0) else (175, 182, 198, 85)
+        draw.ellipse([dx - 2, dy - 1.5, dx + 2, dy + 1.5], fill=col)
 
-    # Center spindle pin
-    draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=(210, 215, 225, 255))
+    # 5. 3D Raised Chrome Spindle Pin
+    draw.line([(cx, cy + 2), (cx, cy - 8)], fill=(215, 222, 235, 255), width=4)
+    draw.ellipse([cx - 3, cy - 10, cx + 3, cy - 6], fill=(255, 255, 255, 255))
 
 
 def _paste_vinyl_record(
@@ -339,21 +411,22 @@ def _paste_vinyl_record(
     scale: float = 1.0,
     alpha: float = 1.0,
 ):
-    """Rotate, scale, and composite a Picture-Disc vinyl record onto the platter."""
+    """Rotate, 3D-tilt, scale, and composite a Picture-Disc vinyl record onto the platter."""
     alpha = max(0.0, min(1.0, float(alpha)))
     if alpha <= 0.02:
         return
     rot = vinyl_disc.rotate(-angle, resample=Image.Resampling.BILINEAR, expand=False)
+    tilted = _tilt_perspective_rgba(rot, tilt_y=0.72, top_shrink=0.085)
     if abs(scale - 1.0) > 0.005:
-        nw = max(24, int(round(rot.width * scale)))
-        nh = max(24, int(round(rot.height * scale)))
-        rot = rot.resize((nw, nh), Image.Resampling.BILINEAR)
+        nw = max(24, int(round(tilted.width * scale)))
+        nh = max(24, int(round(tilted.height * scale)))
+        tilted = tilted.resize((nw, nh), Image.Resampling.BILINEAR)
     if alpha < 0.99:
-        ra = rot.getchannel("A").point(lambda px: int(px * alpha))
-        rot.putalpha(ra)
-    px = int(round(cx - rot.width / 2))
-    py = int(round(cy - rot.height / 2))
-    canvas.alpha_composite(rot, (px, py))
+        ra = tilted.getchannel("A").point(lambda px: int(px * alpha))
+        tilted.putalpha(ra)
+    px = int(round(cx - tilted.width / 2))
+    py = int(round(cy - tilted.height / 2))
+    canvas.alpha_composite(tilted, (px, py))
 
 
 def _draw_tonearm(
@@ -364,26 +437,79 @@ def _draw_tonearm(
     t: float,
     arm_park: float = 0.0,
 ):
-    """Draw the turntable tonearm ON TOP of the vinyl; swings outward when arm_park -> 1.0."""
-    r_platter = int(card_size * 0.63)
-    piv_x = cx + r_platter * 0.90
-    piv_y = cy - r_platter * 0.74
-    draw.ellipse([piv_x - 16, piv_y - 16, piv_x + 16, piv_y + 16], fill=(26, 28, 34, 255), outline=(88, 94, 108, 220), width=2)
-    draw.ellipse([piv_x - 7, piv_y - 7, piv_x + 7, piv_y + 7], fill=(255, 107, 43, 240))
+    """Draw an authentic Technics-style 3D S-shaped tonearm, gimbal, counterweight, and angled headshell."""
+    rx = int(card_size * 0.63)
+    ry = int(rx * 0.72)
 
-    # Play position on outer vinyl groove vs parked off-platter position
-    play_x = cx + r_platter * 0.56
-    play_y = cy + r_platter * 0.30 + math.sin(t * 2.0) * 1.5
-    park_x = cx + r_platter * 1.06
-    park_y = cy + r_platter * 0.22
+    # Gimbal pivot mounted on upper-right of 3D plinth
+    piv_x = cx + rx * 0.95
+    piv_y = cy - ry * 0.58
+
+    # Play tip on vinyl groove vs parked rest clip on plinth edge
+    play_x = cx + rx * 0.50
+    play_y = cy + ry * 0.36 + math.sin(t * 2.0) * 1.2
+    park_x = cx + rx * 1.10
+    park_y = cy + ry * 0.42
     tip_x = play_x + (park_x - play_x) * arm_park
     tip_y = play_y + (park_y - play_y) * arm_park
 
-    # Subtle drop shadow under tonearm
-    draw.line([(piv_x + 3, piv_y + 4), (tip_x + 3, tip_y + 4)], fill=(0, 0, 0, 120), width=6)
-    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(196, 204, 218, 240), width=5)
-    draw.line([(piv_x, piv_y), (tip_x, tip_y)], fill=(255, 255, 255, 160), width=1)
-    draw.rounded_rectangle([tip_x - 7, tip_y - 5, tip_x + 9, tip_y + 11], radius=3, fill=(38, 42, 50, 255), outline=(255, 107, 43, 235), width=2)
+    # Tonearm rest clip on plinth
+    draw.rectangle([park_x - 5, park_y - 4, park_x + 7, park_y + 6], fill=(34, 38, 46, 255), outline=(120, 126, 140, 220), width=1)
+
+    # Unit vector from pivot to tip & perpendicular normal
+    vx, vy = tip_x - piv_x, tip_y - piv_y
+    arm_len = max(1.0, math.hypot(vx, vy))
+    ux, uy = vx / arm_len, vy / arm_len
+    nx, ny = -uy, ux
+
+    # 1. Counterweight behind pivot
+    cw0_x, cw0_y = piv_x - ux * 16.0, piv_y - uy * 16.0
+    cw1_x, cw1_y = piv_x - ux * 42.0, piv_y - uy * 42.0
+    draw.line([(cw0_x + 3, cw0_y + 5), (cw1_x + 3, cw1_y + 5)], fill=(0, 0, 0, 135), width=14)
+    draw.line([(cw0_x, cw0_y), (cw1_x, cw1_y)], fill=(72, 76, 88, 255), width=13)
+    draw.line([(cw0_x - ux * 6, cw0_y - uy * 6), (cw0_x - ux * 20, cw0_y - uy * 20)], fill=(175, 182, 196, 255), width=13)
+    draw.line([(cw0_x - ux * 2, cw0_y - uy * 2), (cw1_x, cw1_y)], fill=(235, 240, 248, 160), width=2)
+
+    # 2. 3D Gimbal Housing Assembly
+    draw.ellipse([piv_x - 24, piv_y - 18, piv_x + 24, piv_y + 18], fill=(18, 20, 26, 255), outline=(88, 94, 108, 230), width=2)
+    draw.ellipse([piv_x - 16, piv_y - 12, piv_x + 16, piv_y + 12], fill=(42, 46, 56, 255), outline=(150, 158, 174, 220), width=1)
+    draw.rectangle([piv_x - 8, piv_y - 14, piv_x + 8, piv_y + 10], fill=(64, 70, 82, 255), outline=(200, 208, 222, 210), width=1)
+    draw.ellipse([piv_x - 4, piv_y - 6, piv_x + 4, piv_y + 2], fill=(255, 107, 43, 255))
+
+    # 3. Smooth S-Shaped Brushed Chrome Tonearm Tube
+    pts = []
+    shadow_pts = []
+    steps = 18
+    lift_z = 4.0 + 7.0 * arm_park
+    for i in range(steps + 1):
+        s = i / float(steps)
+        # S-curve: swing gently right (+normal) then inward (-normal) toward headshell
+        s_off = math.sin(s * math.pi * 1.85) * 14.0 * (1.0 - 0.35 * s)
+        px = piv_x + vx * s + nx * s_off
+        py = piv_y + vy * s + ny * s_off - math.sin(s * math.pi) * 3.0
+        pts.append((px, py))
+        shadow_pts.append((px + 4, py + lift_z + 5))
+
+    draw.line(shadow_pts, fill=(0, 0, 0, 125), width=6, joint="curve")
+    draw.line(pts, fill=(148, 156, 170, 255), width=6, joint="curve")
+    draw.line([(x, y - 1) for (x, y) in pts], fill=(242, 246, 255, 220), width=2, joint="curve")
+
+    # 4. Angled DJ Headshell + Cartridge + Finger Lift
+    hx, hy = pts[-1]
+    # Angle headshell inward toward the spindle
+    ang_h = math.atan2(vy, vx) + 0.38
+    hux, huy = math.cos(ang_h), math.sin(ang_h)
+    hnx, hny = -huy, hux
+    c0x, c0y = hx, hy
+    c1x, c1y = hx + hux * 22.0, hy + huy * 22.0
+    draw.line([(c0x + 3, c0y + lift_z + 4), (c1x + 3, c1y + lift_z + 4)], fill=(0, 0, 0, 130), width=10)
+    draw.line([(c0x, c0y), (c1x, c1y)], fill=(28, 30, 36, 255), width=10)
+    draw.line([(c0x + hux * 3, c0y + huy * 3), (c1x - hux * 2, c1y - huy * 2)], fill=(75, 82, 96, 255), width=6)
+    # Finger lift wire on outer side
+    fl_x, fl_y = hx + hux * 10.0 - hnx * 9.0, hy + huy * 10.0 - hny * 9.0
+    draw.line([(hx + hux * 10.0, hy + huy * 10.0), (fl_x, fl_y)], fill=(220, 226, 238, 240), width=2)
+    # Glowing stylus needle indicator
+    draw.ellipse([c1x - 3, c1y - 3, c1x + 3, c1y + 3], fill=(255, 107, 43, 255))
 
 
 def _draw_led_spectrum(
