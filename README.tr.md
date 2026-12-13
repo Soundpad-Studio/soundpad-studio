@@ -135,4 +135,4 @@ Spotify olmadan da YouTube/SoundCloud üzerinden arama yapıp çalabilirsin. Ken
 
 ## Lisans
 
-[MIT License](LICENSE) ile açık kaynak olarak yayınlanmıştır.
+[GNU General Public License v3.0 (GPL-3.0)](LICENSE) ile açık kaynak olarak yayınlanmıştır. Türetilmiş dağıtımların da GPL-3.0 şartlarına uyması gerekir.

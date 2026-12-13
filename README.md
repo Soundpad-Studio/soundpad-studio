@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B%20SwiftUI-000000?style=flat-square&logo=apple" alt="macOS 14+ SwiftUI" />
   <img src="https://img.shields.io/badge/Engine-Python%203.10%2B%20Cross--Platform-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python Engine" />
   <img src="https://img.shields.io/badge/DSP-Spotify%20Pedalboard%20%2B%20NumPy-1DB954?style=flat-square" alt="Pedalboard DSP" />
-  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="GPL-3.0 License" />
   <img src="https://img.shields.io/badge/Languages-EN%20%7C%20TR-orange?style=flat-square" alt="EN | TR" />
 </p>
 
@@ -125,4 +125,4 @@ flowchart LR
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE). Any derivative works or distributions must also be licensed under GPL-3.0.
