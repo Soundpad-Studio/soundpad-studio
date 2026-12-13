@@ -973,6 +973,17 @@ def play_next_in_list(step=1):
     q=f"{nxt.get('artist','')} - {nxt.get('title','')} audio".strip(" -")
     return start_music_stream(q, track_key=nxt.get("id") or q, initial_pos_sec=0.0, title=nxt.get("title",""), artist=nxt.get("artist",""), art=nxt.get("art",""), duration=float(nxt.get("duration") or 0.0), direct_url=nxt.get("url",""))
 
+def _sanitize_media_url(raw: str) -> str:
+    """Allow only http(s):// URLs and block CLI flag injection (leading '-')."""
+    s = str(raw or "").strip()
+    if not s or s.startswith("-"):
+        return ""
+    low = s.lower()
+    if low.startswith("http://") or low.startswith("https://"):
+        return s
+    return ""
+
+
 def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", _retry=0):
     global current_music_proc, current_music_title, current_music_artist, current_music_art
     global current_music_track_id, current_music_query, current_music_duration, current_music_pos
@@ -1006,7 +1017,8 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
         finished_naturally = False
         my_proc = None
         try:
-            targets = [direct_url] if direct_url else [f"ytsearch1:{q}", f"scsearch1:{q}"]
+            safe_direct = _sanitize_media_url(direct_url)
+            targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
             bytes_per_block = FRAMES * 2 * 4
             got_audio = False
 
@@ -1020,6 +1032,7 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
                     "--no-playlist",
                     "--no-warnings",
                     "--quiet",
+                    "--",
                     target,
                 ]
                 url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
@@ -1220,13 +1233,14 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
         global deck_b_proc, deck_b_status, deck_b_pos
         my_proc = None
         try:
-            targets = [direct_url] if direct_url else [f"ytsearch1:{q}", f"scsearch1:{q}"]
+            safe_direct = _sanitize_media_url(direct_url)
+            targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
             bytes_per_block = FRAMES * 2 * 4
             got_audio = False
             for target in targets:
                 if not _is_active():
                     return
-                yt_cmd = [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--quiet", target]
+                yt_cmd = [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--quiet", "--", target]
                 url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
                 if not _is_active():
                     return
@@ -1347,11 +1361,12 @@ def search_tracks(query):
     try:
         cmd = [
             YT_DLP_BIN,
-            f"ytsearch10:{q}",
             "--dump-single-json",
             "--flat-playlist",
             "--no-warnings",
             "--quiet",
+            "--",
+            f"ytsearch10:{q}",
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
         if res.returncode != 0 or not res.stdout:
@@ -1970,17 +1985,51 @@ def load_audio(filename):
     return data
 
 
-def trigger_sound(fn):
+MAX_OVERLAP_CLIPS = 6
+_temp_mic_fx_lock = threading.Lock()
+_temp_mic_fx_gen = 0
+_temp_mic_fx_prev = None
+
+
+def apply_temp_mic_preset(preset_name: str, duration_sec: float = 15.0):
+    """Apply a Mic FX preset temporarily (e.g. from SheekBot chat/channel points) and auto-revert."""
+    global _temp_mic_fx_gen, _temp_mic_fx_prev
+    if preset_name not in MIC_PRESETS:
+        return False
+    dur = max(1.0, min(300.0, float(duration_sec or 15.0)))
+    with _temp_mic_fx_lock:
+        if _temp_mic_fx_prev is None:
+            _temp_mic_fx_prev = str(config.get("mic_fx_preset", "clean"))
+        _temp_mic_fx_gen += 1
+        my_gen = _temp_mic_fx_gen
+    apply_mic_preset(preset_name)
+
+    def _revert():
+        global _temp_mic_fx_prev
+        time.sleep(dur)
+        with _temp_mic_fx_lock:
+            if _temp_mic_fx_gen != my_gen:
+                return
+            prev = _temp_mic_fx_prev or "clean"
+            _temp_mic_fx_prev = None
+        apply_mic_preset(prev)
+
+    threading.Thread(target=_revert, daemon=True).start()
+    return True
+
+
+def trigger_sound(fn, skip_repeat_stop: bool = False):
     global _sound_seq
     name, target_path = _resolve_sound_path(fn)
     if not name or not target_path:
         return False
     now = time.monotonic()
-    with audio_lock:
-        recent_same = [s for s in active_sounds if s["name"] == name and (now - float(s.get("started_at", 0.0))) <= 3.0]
-        if recent_same:
-            active_sounds[:] = [s for s in active_sounds if s["name"] != name]
-            return False
+    if not skip_repeat_stop:
+        with audio_lock:
+            recent_same = [s for s in active_sounds if s["name"] == name and (now - float(s.get("started_at", 0.0))) <= 3.0]
+            if recent_same:
+                active_sounds[:] = [s for s in active_sounds if s["name"] != name]
+                return False
     data = load_audio(name)
     if data is None or len(data) == 0:
         return False
@@ -1990,6 +2039,9 @@ def trigger_sound(fn):
     with audio_lock:
         if not allow_overlap:
             active_sounds[:] = [s for s in active_sounds if s["name"] != name]
+        elif len(active_sounds) >= MAX_OVERLAP_CLIPS:
+            # Drop oldest active clip to prevent chat flood DoS
+            del active_sounds[: len(active_sounds) - MAX_OVERLAP_CLIPS + 1]
         _sound_seq += 1
         active_sounds.append({
             "id": _sound_seq,
