@@ -3269,6 +3269,13 @@ class APIHandler(BaseHTTPRequestHandler):
                     deck_b_paused = bool(body["paused"])
                 else:
                     deck_b_paused = not deck_b_paused
+        elif path == "/decks_sync_toggle":
+            if "paused" in body:
+                target_paused = bool(body["paused"])
+            else:
+                target_paused = (not music_paused) and (not deck_b_paused)
+            music_paused = target_paused
+            deck_b_paused = target_paused
         elif path == "/deck_b_stop":
             stop_deck_b_stream(clear_info=True)
         elif path == "/record_start":

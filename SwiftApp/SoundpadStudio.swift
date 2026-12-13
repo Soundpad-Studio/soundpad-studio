@@ -2230,6 +2230,18 @@ struct ContentView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
 
+                Button(action: { store.post("decks_sync_toggle") }) {
+                    Label(
+                        (st.music_paused || st.deck_b_paused) ? "A+B" : "A+B",
+                        systemImage: (st.music_paused || st.deck_b_paused) ? "play.fill" : "pause.fill"
+                    )
+                    .font(.caption2.bold())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint((st.music_paused || st.deck_b_paused) ? .green : .orange)
+                .controlSize(.mini)
+                .help(store.tr("Play / Pause Deck A and Deck B together", "Deck A ve Deck B'yi tek tuşla birlikte başlat / duraklat"))
+
                 Button("B ► (3s)") {
                     store.post("crossfade_to", payload: ["target": 1.0, "seconds": 3.0])
                 }
