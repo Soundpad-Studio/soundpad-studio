@@ -45,7 +45,9 @@
       <nav class="nav-links">
         <a href="#features" data-cursor="VIEW">Features</a>
         <a href="#interface" data-cursor="VIEW">Interface</a>
-        <a href="#install" data-cursor="SETUP">Install</a>
+        <a href="#install" data-cursor="GUIDE">Guides</a>
+        <a href="#developers" data-cursor="API">Integrations</a>
+        <a href="#legal" data-cursor="DOCS">Legal</a>
       </nav>
       <div class="nav-actions">
         <button class="pill-btn" id="navAudioBtn" onclick="toggleDemoAudio()" data-cursor="SOUND">▶ PLAY AUDIO</button>
@@ -187,11 +189,39 @@
       </div>
     </section>
 
-    <!-- Quick Install -->
+    <!-- Guides & Quick Install -->
     <section id="install" class="section">
       <div class="container">
-        <div class="sec-label" data-i18n="s3k">QUICK INSTALL</div>
-        <h2 class="sec-title" data-i18n="s3t">One command to launch your local audio studio.</h2>
+        <div class="sec-label" data-i18n="s3k">GUIDES &amp; INSTALL</div>
+        <h2 class="sec-title" data-i18n="s3t">Platform setup guides, full manual, and one-line installer.</h2>
+
+        <div class="guides-grid">
+          <a class="guide-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_MACOS.md" target="_blank" rel="noopener" data-cursor="READ">
+            <div>
+              <span class="b-num">MACOS 14+ // SWIFTUI</span>
+              <h3>macOS &amp; BlackHole 2ch</h3>
+              <p>Native SwiftUI studio, Apple Media Keys, Control Center Now Playing, and virtual cable routing.</p>
+            </div>
+            <span class="guide-link">docs/GUIDE_MACOS.md →</span>
+          </a>
+          <a class="guide-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_WINDOWS.md" target="_blank" rel="noopener" data-cursor="READ">
+            <div>
+              <span class="b-num">WINDOWS 10/11 // VB-CABLE</span>
+              <h3>Windows &amp; WASAPI</h3>
+              <p>Desktop launcher (start_windows.bat) with automatic VB-Cable and multi-device sample rate sync.</p>
+            </div>
+            <span class="guide-link">docs/GUIDE_WINDOWS.md →</span>
+          </a>
+          <a class="guide-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener" data-cursor="READ">
+            <div>
+              <span class="b-num">LINUX // PIPEWIRE</span>
+              <h3>Linux &amp; PulseAudio</h3>
+              <p>Automatic virtual sink &amp; loopback setup via install_linux.sh and start_linux.sh.</p>
+            </div>
+            <span class="guide-link">docs/GUIDE_LINUX.md →</span>
+          </a>
+        </div>
+
         <div class="install-panel">
           <div>
             <div class="os-list">
@@ -199,9 +229,14 @@
               <button class="os-pill" onclick="setInstallOs('win', this)">Windows 10/11</button>
               <button class="os-pill" onclick="setInstallOs('linux', this)">Linux</button>
             </div>
-            <p style="margin:0;color:var(--muted);font-size:14px;">
-              Runs locally on <code>127.0.0.1:18492</code> with automatic BlackHole / VB-Cable / PipeWire detection.
+            <p style="margin:0 0 12px;color:var(--muted);font-size:14px;">
+              Runs locally on <code>127.0.0.1:18492</code>. Need full step-by-step manuals?
             </p>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;">
+              <a href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/USER_GUIDE.md" target="_blank" rel="noopener" style="color:var(--cyan);">USER GUIDE (EN) →</a>
+              <a href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/USER_GUIDE.tr.md" target="_blank" rel="noopener" style="color:var(--cyan);">KULLANIM KILAVUZU (TR) →</a>
+              <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener" style="color:var(--orange);">RELEASES →</a>
+            </div>
           </div>
           <div class="cmd-box">
             <code id="installCmdCode">git clone https://github.com/byk1lla/soundpad-studio.git &amp;&amp; cd soundpad-studio &amp;&amp; ./install_macos.sh</code>
@@ -210,15 +245,82 @@
         </div>
       </div>
     </section>
+
+    <!-- Developers & Integrations -->
+    <section id="developers" class="section">
+      <div class="container">
+        <div class="sec-label" data-i18n="s4k">DEVELOPERS &amp; INTEGRATIONS</div>
+        <h2 class="sec-title" data-i18n="s4t">Connect OBS, SheekBot, Spotify, or your own automation scripts.</h2>
+        <div class="dev-shell">
+          <div class="dev-tabs">
+            <button class="dev-tab active" onclick="setDevTab('rest', this)">LOCAL REST API</button>
+            <button class="dev-tab" onclick="setDevTab('obs', this)">OBS / SIGIL OVERLAY</button>
+            <button class="dev-tab" onclick="setDevTab('sheekbot', this)">SHEEKBOT SSE</button>
+            <button class="dev-tab" onclick="setDevTab('spotify', this)">SPOTIFY API</button>
+          </div>
+          <div class="dev-body">
+            <div class="dev-info">
+              <h3 id="devTabTitle">Local HTTP REST API (127.0.0.1:18492)</h3>
+              <p id="devTabDesc">Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using your local X-Soundpad-Token.</p>
+              <button class="pill-btn" onclick="copyDevCode(this)" data-cursor="COPY">COPY SNIPPET</button>
+            </div>
+            <pre class="dev-pre" id="devTabCode"># 1. Read live studio state
+curl -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
+  http://127.0.0.1:18492/state
+
+# 2. Switch Mic FX to Auto-Tune
+curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
+  -H "Content-Type: application/json" \
+  -d '{"preset":"autotune"}' \
+  http://127.0.0.1:18492/mic_preset
+
+# 3. Trigger Smart Mix (Deck A -&gt; Deck B)
+curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
+  -H "Content-Type: application/json" \
+  -d '{"fade_sec":6}' \
+  http://127.0.0.1:18492/smart_mix</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legal, Security & Open Source Governance -->
+    <section id="legal" class="section">
+      <div class="container">
+        <div class="sec-label" data-i18n="s5k">LEGAL, SECURITY &amp; GOVERNANCE</div>
+        <h2 class="sec-title" data-i18n="s5t">Transparent open-source licensing and local-first security.</h2>
+        <div class="legal-grid">
+          <a class="legal-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/LICENSE" target="_blank" rel="noopener" data-cursor="READ">
+            <strong>GNU GPL-3.0 LICENSE</strong>
+            <span>Free &amp; open-source copyleft license. Inspect, fork, and redistribute freely.</span>
+          </a>
+          <a class="legal-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/SECURITY.md" target="_blank" rel="noopener" data-cursor="READ">
+            <strong>SECURITY &amp; PRIVACY</strong>
+            <span>127.0.0.1 loopback binding, per-install API token, zero telemetry, vulnerability reporting.</span>
+          </a>
+          <a class="legal-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener" data-cursor="READ">
+            <strong>THIRD-PARTY NOTICES</strong>
+            <span>License attributions for Pedalboard, Spotipy, yt-dlp, NumPy, Three.js, GSAP &amp; Lenis.</span>
+          </a>
+          <a class="legal-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-cursor="READ">
+            <strong>CONTRIBUTING &amp; COC</strong>
+            <span>Pull request guidelines, Code of Conduct, Support policy &amp; Roadmap.</span>
+          </a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="container footer-row">
       <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-      <div style="display:flex;gap:20px;">
+      <div style="display:flex;gap:18px;flex-wrap:wrap;">
         <a href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener">GITHUB</a>
         <a href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/USER_GUIDE.md" target="_blank" rel="noopener">USER GUIDE</a>
+        <a href="https://github.com/byk1lla/soundpad-studio/blob/main/ROADMAP.md" target="_blank" rel="noopener">ROADMAP</a>
         <a href="https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
+        <a href="https://github.com/byk1lla/soundpad-studio/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener">CODE OF CONDUCT</a>
+        <a href="https://github.com/byk1lla/soundpad-studio/blob/main/SUPPORT.md" target="_blank" rel="noopener">SUPPORT</a>
       </div>
     </div>
   </footer>

@@ -297,10 +297,10 @@
     gsap.to('.marquee-track', { xPercent: -50, repeat: -1, duration: 22, ease: 'none' });
 
     // Bento & Screenshot Scroll Reveals
-    gsap.utils.toArray('.b-card, .shot-card, .install-panel').forEach((card) => {
+    gsap.utils.toArray('.b-card, .shot-card, .install-panel, .guide-card, .dev-shell, .legal-card').forEach((card) => {
       gsap.from(card, {
         opacity: 0, y: 36, duration: 0.75, ease: 'power3.out',
-        scrollTrigger: { trigger: card, start: 'top 86%', once: true }
+        scrollTrigger: { trigger: card, start: 'top 88%', once: true }
       });
     });
   }
@@ -324,6 +324,56 @@
     setTimeout(() => btn.textContent = 'COPY', 1500);
   };
 
+  const DEV_TABS = {
+    rest: {
+      titleEn: 'Local HTTP REST API (127.0.0.1:18492)',
+      titleTr: 'Yerel HTTP REST API (127.0.0.1:18492)',
+      descEn: 'Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using your local X-Soundpad-Token.',
+      descTr: 'Stream Deck, TouchPortal veya kendi scriptlerinle Deck, Mikrofon FX, Soundboard, Akıllı Mix ve 3D video dışa aktarımını yerel X-Soundpad-Token ile kontrol et.',
+      code: `# 1. Read live studio state\ncurl -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  http://127.0.0.1:18492/state\n\n# 2. Switch Mic FX to Auto-Tune\ncurl -X POST -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"preset":"autotune"}' \\\n  http://127.0.0.1:18492/mic_preset\n\n# 3. Trigger Smart Mix (Deck A -> Deck B)\ncurl -X POST -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"fade_sec":6}' \\\n  http://127.0.0.1:18492/smart_mix`
+    },
+    obs: {
+      titleEn: 'OBS / SIGIL Browser Source Overlay',
+      titleTr: 'OBS / SIGIL Browser Source Overlay',
+      descEn: 'Design your layout visually in the Streamer Elements tab and paste the generated Browser Source URL into OBS Studio or SIGIL. Supports Now Playing, Mic FX badge, Soundpad alerts, and Visualizer.',
+      descTr: 'Streamer Elements sekmesinden yerleşimi sürükle-bırak ile ayarla, üretilen Browser Source URL’sini OBS Studio veya SIGIL içine yapıştır.',
+      code: `# OBS / SIGIL Browser Source URL\nhttp://127.0.0.1:18492/overlay?x=22&y=82&theme=glass&accent=auto&scale=1.0&vinyl=1&spec=1&fx=1&pad=1&vis=1\n\n# Supported URL Parameters:\n# theme  : glass | neon | gradient | dots | stripes | solid\n# font   : system | mono | rounded | serif\n# accent : auto | green | purple | cyan | rose | amber | white\n# fx,pad,vis : 1 (enabled) | 0 (hidden)`
+    },
+    sheekbot: {
+      titleEn: 'SheekBot Live SSE Chat Triggers',
+      titleTr: 'SheekBot Canlı SSE Chat Tetikleyicileri',
+      descEn: 'Connect Twitch, Kick, or YouTube channel-point rewards and chat commands (!pad, !fx) over outbound HTTPS SSE—no router port forwarding required. Supports Last-Event-ID replay.',
+      descTr: 'Twitch, Kick veya YouTube kanal puanı ödüllerini ve chat komutlarını (!pad, !fx) port açmadan giden HTTPS SSE üzerinden bağla. Last-Event-ID ile kaçan tetiklemeleri yakalar.',
+      code: `# SheekBot App Stream Endpoint\nGET https://sheekbot.com/api/app/v1/stream\nAuthorization: Bearer sbk_<43_CHAR_TOKEN>\nLast-Event-ID: <OPTIONAL_EVENT_ID>\n\n# Example Chat / Reward Triggers:\n!pad airhorn        -> Plays local or imported sheekbot_airhorn.mp3\n!fx autotune        -> Applies temporary Auto-Tune FX to mic\n!fx darth_vader     -> Applies Darth Vader FX for configured duration`
+    },
+    spotify: {
+      titleEn: 'Spotify Developer App Integration',
+      titleTr: 'Spotify Developer App Entegrasyonu',
+      descEn: 'Search tracks, browse Liked Songs & full playlists (with 100+ pagination), or follow external Spotify playback (live_follow) using your own Spotify Developer Client ID.',
+      descTr: 'Kendi Spotify Developer Client ID bilginle parça ara, Beğenilen Şarkılar ve playlistleri aç veya harici Spotify çalmayı canlı takip et (live_follow).',
+      code: `# 1. Create an app at https://developer.spotify.com/dashboard\n# 2. Add this exact Redirect URI:\nhttp://127.0.0.1:8888/callback\n\n# 3. Paste Client ID & Client Secret in:\nStudio Settings -> Integrations -> Spotify API`
+    }
+  };
+  let curDevTab = 'rest';
+  window.setDevTab = (tab, btn) => {
+    curDevTab = tab;
+    document.querySelectorAll('.dev-tab').forEach((b) => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const item = DEV_TABS[tab] || DEV_TABS.rest;
+    const tEl = document.getElementById('devTabTitle');
+    const dEl = document.getElementById('devTabDesc');
+    const cEl = document.getElementById('devTabCode');
+    if (tEl) tEl.textContent = lang === 'tr' ? item.titleTr : item.titleEn;
+    if (dEl) dEl.textContent = lang === 'tr' ? item.descTr : item.descEn;
+    if (cEl) cEl.textContent = item.code;
+  };
+  window.copyDevCode = (btn) => {
+    const txt = document.getElementById('devTabCode')?.textContent || '';
+    navigator.clipboard.writeText(txt);
+    btn.textContent = 'COPIED ✓';
+    setTimeout(() => btn.textContent = 'COPY', 1500);
+  };
+
   const I18N = {
     en: {
       sub: 'Dual-Deck DJ mashup mixer with CUE/ON AIR routing, 21 live microphone FX with real-time Auto-Tune, 14 music FX, OBS Streamer Elements, SheekBot triggers, and 3D vinyl video export.',
@@ -335,7 +385,9 @@
       b4t: 'Streamer Elements & SheekBot', b4d: 'Drag-and-drop OBS/SIGIL overlay canvas plus Twitch/Kick/YouTube !pad & !fx chat triggers with zero port forwarding.',
       b5t: '3D Vinyl Mix Video Exporter', b5d: 'Render 9:16 Shorts/Reels & 16:9 YouTube MP4s with a 3D angled turntable, S-tonearm, picture-disc vinyl swap & captions.',
       s2k: 'INTERFACE', s2t: 'Native SwiftUI on macOS. Matching Desktop Web UI on Windows & Linux.',
-      s3k: 'QUICK INSTALL', s3t: 'One command to launch your local audio studio.'
+      s3k: 'GUIDES & INSTALL', s3t: 'Platform setup guides, full manual, and one-line installer.',
+      s4k: 'DEVELOPERS & INTEGRATIONS', s4t: 'Connect OBS, SheekBot, Spotify, or your own automation scripts.',
+      s5k: 'LEGAL, SECURITY & GOVERNANCE', s5t: 'Transparent open-source licensing and local-first security.'
     },
     tr: {
       sub: 'CUE / ON AIR kulaklık yönlendirmeli Çift Deck DJ mikser, gerçek zamanlı Auto-Tune dahil 21 canlı mikrofon efekti, 14 şarkı efekti, OBS Streamer Elements, SheekBot ve 3D plak video dışa aktarıcı.',
@@ -347,7 +399,9 @@
       b4t: 'Streamer Elements & SheekBot', b4d: 'Sürükle-bırak OBS/SIGIL overlay editörü ve port açmadan Twitch/Kick/YouTube !pad & !fx canlı chat tetikleyicileri.',
       b5t: '3D Plak Mix Video Dışa Aktarıcı', b5d: 'Mixlerini 3D açılı pikap, S-kol, picture-disc plak değişimi ve hazır açıklamayla 9:16 Shorts/Reels MP4’e çevir.',
       s2k: 'ARAYÜZ', s2t: 'macOS’ta Native SwiftUI. Windows & Linux’ta birebir Masaüstü Web UI.',
-      s3k: 'HIZLI KURULUM', s3t: 'Yerel ses stüdyonu tek komutla ayağa kaldır.'
+      s3k: 'REHBERLER & KURULUM', s3t: 'Platform kurulum rehberleri, tam kullanım kılavuzu ve tek satır kurulum.',
+      s4k: 'GELİŞTİRİCİ & ENTEGRASYONLAR', s4t: 'OBS, SheekBot, Spotify veya kendi otomasyon scriptlerini bağla.',
+      s5k: 'SÖZLEŞMELER, GÜVENLİK & LİSANS', s5t: 'Şeffaf açık kaynak lisansı ve yerel-öncelikli güvenlik politikası.'
     }
   };
   let lang = 'en';
@@ -359,5 +413,6 @@
       const k = el.getAttribute('data-i18n');
       if (d[k]) el.textContent = d[k];
     });
+    window.setDevTab(curDevTab, document.querySelector('.dev-tab.active'));
   };
 })();
