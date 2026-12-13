@@ -193,6 +193,7 @@ config = {
     "mic_bitcrush": 0.0,
     "mic_echo": 0.0,
     "mic_chorus": 0.0,
+    "mic_autotune": 0.0,
     "mic_monitor": False,
     "music_fx_preset": "clean",
     "music_pitch_semi": 0.0,
@@ -268,6 +269,7 @@ SETTING_FLOAT_RANGES = {
     "mic_bitcrush": (0.0, 1.0),
     "mic_echo": (0.0, 1.0),
     "mic_chorus": (0.0, 1.0),
+    "mic_autotune": (0.0, 1.0),
     "music_pitch_semi": (-12.0, 12.0),
     "music_reverb": (0.0, 1.0),
     "music_bass": (0.0, 1.0),
@@ -416,6 +418,66 @@ class LiveMicDSP:
         self.ps_phase = 0.0
         self._pb_sig = None
         self._pb_board = None
+        # Gerçek zamanlı Auto-Tune (YIN/otokorelasyon perde tespiti + C Majör/A Minör scale snap)
+        self.at_len = 1536
+        self.at_buf = np.zeros(self.at_len, dtype=np.float32)
+        self.at_semi = 0.0
+
+    def _detect_autotune_semi(self, x: np.ndarray, autotune_amt: float) -> float:
+        mono = np.mean(x, axis=1).astype(np.float32) if x.ndim == 2 else x.astype(np.float32)
+        n = mono.shape[0]
+        if n >= self.at_len:
+            self.at_buf[:] = mono[-self.at_len:]
+        else:
+            self.at_buf[:-n] = self.at_buf[n:]
+            self.at_buf[-n:] = mono
+
+        rms = float(np.sqrt(np.mean(mono * mono)))
+        if rms < 0.012:
+            # Sessizlikte perdeyi sıfıra doğru yumuşakça söndür
+            self.at_semi *= 0.85
+            return self.at_semi
+
+        # 2x downsample ile hızlı vektörize otokorelasyon (24kHz'de 75Hz..685Hz)
+        ds = self.at_buf[::2]
+        ds = ds - float(np.mean(ds))
+        sr_ds = float(self.sr) * 0.5
+        min_lag = max(12, int(sr_ds / 685.0))
+        max_lag = min(len(ds) // 2 - 2, int(sr_ds / 75.0))
+        if max_lag <= min_lag + 4:
+            return self.at_semi
+
+        ac = np.correlate(ds, ds, mode="full")[len(ds) - 1:]
+        e0 = float(ac[0])
+        if e0 <= 1e-6:
+            return self.at_semi
+        seg = ac[min_lag:max_lag + 1] / e0
+        best_rel = int(np.argmax(seg))
+        if float(seg[best_rel]) < 0.42:
+            self.at_semi *= 0.90
+            return self.at_semi
+
+        lag = min_lag + best_rel
+        # Parabolik enterpolasyon ile alt-örneklem hassasiyeti
+        if 0 < best_rel < len(seg) - 1:
+            y0, y1, y2 = float(seg[best_rel - 1]), float(seg[best_rel]), float(seg[best_rel + 1])
+            denom = 2.0 * (2.0 * y1 - y0 - y2)
+            if abs(denom) > 1e-6:
+                lag = lag + (y2 - y0) / denom
+
+        f0 = sr_ds / max(1.0, float(lag))
+        midi = 69.0 + 12.0 * math.log2(max(20.0, f0) / 440.0)
+        # C Major / A Minor (doğal melodik Auto-Tune dizisi)
+        scale_pcs = (0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0)
+        oct_base = math.floor(midi / 12.0) * 12.0
+        candidates = [oct_base + pc + off for off in (-12.0, 0.0, 12.0) for pc in scale_pcs]
+        target_midi = min(candidates, key=lambda c: abs(c - midi))
+        delta = max(-4.0, min(4.0, target_midi - midi))
+
+        # autotune_amt yükseldikçe T-Pain tarzı hızlı step-snap, düşükken yumuşak düzeltme
+        glide = 0.14 + 0.56 * max(0.0, min(1.0, autotune_amt))
+        self.at_semi = self.at_semi * (1.0 - glide) + delta * glide
+        return self.at_semi
 
     def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
         n = x.shape[0]
@@ -496,6 +558,7 @@ class LiveMicDSP:
         crush_amt = float(config.get("mic_bitcrush", 0.0))
         echo_amt = float(config.get("mic_echo", 0.0))
         chorus_amt = float(config.get("mic_chorus", 0.0))
+        autotune_amt = float(config.get("mic_autotune", 0.0))
         radio_mode = preset in ("radio", "megaphone", "telephone", "darth_vader")
         phaser_mode = preset in ("ghost", "cyberpunk")
         podcast_mode = (preset == "podcast")
@@ -509,15 +572,18 @@ class LiveMicDSP:
             and crush_amt <= 0.01
             and echo_amt <= 0.01
             and chorus_amt <= 0.01
+            and autotune_amt <= 0.01
         ):
             return np.clip(block, -1.0, 1.0).astype(np.float32)
 
         x = block.astype(np.float32, copy=True)
         n = x.shape[0]
 
-        # Önce canlı dual-tap pitch shift uygula
-        if abs(pitch_semi) >= 0.2:
-            x = self._pitch_shift_realtime(x, pitch_semi)
+        # Önce canlı Auto-Tune + dual-tap pitch shift uygula
+        at_semi = self._detect_autotune_semi(x, autotune_amt) * autotune_amt if autotune_amt > 0.01 else 0.0
+        total_semi = pitch_semi + at_semi
+        if abs(total_semi) >= 0.05:
+            x = self._pitch_shift_realtime(x, total_semi)
 
         board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt, phaser_mode, podcast_mode)
         if board is not None:
@@ -823,7 +889,7 @@ _spotify_client = None
 def apply_mic_preset(preset_name: str):
     p = (preset_name or "clean").lower()
     config["mic_fx_preset"] = p
-    base = {"mic_reverb": 0.0, "mic_pitch_semi": 0.0, "mic_drive": 0.0, "mic_robot": 0.0, "mic_bitcrush": 0.0, "mic_echo": 0.0, "mic_chorus": 0.0}
+    base = {"mic_reverb": 0.0, "mic_pitch_semi": 0.0, "mic_drive": 0.0, "mic_robot": 0.0, "mic_bitcrush": 0.0, "mic_echo": 0.0, "mic_chorus": 0.0, "mic_autotune": 0.0}
     if p == "clean":
         pass
     elif p == "studio_reverb":
@@ -864,6 +930,8 @@ def apply_mic_preset(preset_name: str):
         base.update({"mic_bitcrush": 0.55, "mic_robot": 0.55, "mic_drive": 0.35, "mic_echo": 0.20})
     elif p == "podcast":
         base.update({"mic_reverb": 0.06})
+    elif p == "autotune":
+        base.update({"mic_autotune": 0.92, "mic_reverb": 0.26, "mic_echo": 0.14, "mic_chorus": 0.18})
     config.update(base)
     save_config()
 
@@ -2014,16 +2082,19 @@ MAX_OVERLAP_CLIPS = 6
 MIC_PRESETS = {
     "clean", "studio_reverb", "hamam", "radio", "toaster", "robot", "deep",
     "chipmunk", "demon", "helium", "cave", "megaphone", "alien", "stadium",
-    "darth_vader", "ghost", "telephone", "giant", "cyberpunk", "podcast",
+    "darth_vader", "ghost", "telephone", "giant", "cyberpunk", "podcast", "autotune",
 }
 MIC_PRESET_ALIASES = {
     "studio": "studio_reverb",
     "police": "radio",
     "vader": "darth_vader",
+    "tpain": "autotune",
+    "ototune": "autotune",
+    "melodic": "autotune",
 }
 _MIC_SLIDER_KEYS = (
     "mic_fx_preset", "mic_reverb", "mic_pitch_semi", "mic_drive",
-    "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus",
+    "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus", "mic_autotune",
 )
 _temp_mic_fx_lock = threading.Lock()
 _temp_mic_fx_gen = 0
@@ -3764,6 +3835,7 @@ def build_state():
         "mic_bitcrush": float(config.get("mic_bitcrush", 0.0)),
         "mic_echo": float(config.get("mic_echo", 0.0)),
         "mic_chorus": float(config.get("mic_chorus", 0.0)),
+        "mic_autotune": float(config.get("mic_autotune", 0.0)),
         "mic_monitor": bool(config.get("mic_monitor", False)),
         "music_fx_preset": str(config.get("music_fx_preset", "clean")),
         "music_pitch_semi": float(config.get("music_pitch_semi", 0.0)),
@@ -3985,7 +4057,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 updates[k] = coerced
             with state_lock:
                 config.update(updates)
-                if any(k in updates for k in ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")):
+                if any(k in updates for k in ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus", "mic_autotune")):
                     config["mic_fx_preset"] = "custom"
                 if any(k in updates for k in ("music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d")):
                     config["music_fx_preset"] = "custom"

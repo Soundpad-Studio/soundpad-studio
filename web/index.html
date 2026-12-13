@@ -757,6 +757,7 @@ const MIC_PRESETS = [
   {id:'giant', en:'Giant / Titan', tr:'Dev / Titan'},
   {id:'cyberpunk', en:'Cyberpunk', tr:'Cyberpunk'},
   {id:'podcast', en:'Podcast Pro', tr:'Yayıncı Pro'},
+  {id:'autotune', en:'Auto-Tune', tr:'Auto-Tune'},
 ];
 
 const MUSIC_SLIDERS = [
@@ -768,6 +769,7 @@ const MUSIC_SLIDERS = [
 ];
 
 const MIC_SLIDERS = [
+  {key:'mic_autotune', en:'Auto-Tune', tr:'Auto-Tune', min:0, max:1, step:0.02, cls:'range-cyan', fmt:v=>Math.round(v*100)+'%'},
   {key:'mic_reverb', en:'Reverb / Echo', tr:'Reverb / Yankı', min:0, max:1, step:0.02, cls:'range-cyan', fmt:v=>Math.round(v*100)+'%'},
   {key:'mic_pitch_semi', en:'Voice Pitch', tr:'Ses Tonu (Pitch)', min:-12, max:12, step:0.5, cls:'range-purple', fmt:v=>(v>=0?'+':'')+Number(v).toFixed(1)+' st'},
   {key:'mic_drive', en:'Radio / Drive', tr:'Telsiz / Drive', min:0, max:1, step:0.02, cls:'range-orange', fmt:v=>Math.round(v*100)+'%'},

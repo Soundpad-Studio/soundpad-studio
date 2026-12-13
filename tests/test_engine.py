@@ -354,7 +354,7 @@ class SoundpadEngineAuditTests(unittest.TestCase):
         self.assertEqual(eng._sanitize_media_url("http://example.com/b.wav"), "http://example.com/b.wav")
 
     def test_16_all_mic_presets_and_aliases_change_sliders(self):
-        slider_keys = ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")
+        slider_keys = ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus", "mic_autotune")
         for name in sorted(eng.MIC_PRESETS):
             eng.apply_mic_preset("clean")
             resolved = eng.resolve_mic_preset_name(name)
@@ -367,6 +367,26 @@ class SoundpadEngineAuditTests(unittest.TestCase):
                 self.assertGreater(sum(vals), 0.0, f"Preset '{name}' did not change any mic slider!")
         for alias, target in eng.MIC_PRESET_ALIASES.items():
             self.assertEqual(eng.resolve_mic_preset_name(alias), target)
+        eng.apply_mic_preset("clean")
+
+    def test_20_mic_autotune_dsp_runs_cleanly(self):
+        import numpy as np
+        dsp = eng.LiveMicDSP(48000)
+        t = np.arange(512, dtype=np.float32) / 48000.0
+        # Slightly sharp A4 (~452 Hz) vocal-like sine
+        sig = np.sin(2.0 * np.pi * 452.0 * t)[:, None] * np.ones((1, 2), dtype=np.float32) * 0.4
+        with eng.state_lock:
+            eng.config["mic_fx_preset"] = "autotune"
+            eng.config["mic_autotune"] = 1.0
+            eng.config["mic_pitch_semi"] = 0.0
+            eng.config["mic_reverb"] = 0.0
+            eng.config["mic_echo"] = 0.0
+            eng.config["mic_chorus"] = 0.0
+        for _ in range(4):
+            out = dsp.process(sig)
+        self.assertEqual(out.shape, (512, 2))
+        self.assertTrue(np.all(np.isfinite(out)))
+        self.assertGreater(float(np.max(np.abs(out))), 0.05)
         eng.apply_mic_preset("clean")
 
     def test_17_sheekbot_sse_trigger_dispatch_dedup_and_stale(self):

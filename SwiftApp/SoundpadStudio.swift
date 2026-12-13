@@ -184,6 +184,7 @@ struct StudioState: Codable {
     var mic_bitcrush: Double
     var mic_echo: Double
     var mic_chorus: Double
+    var mic_autotune: Double
     var mic_monitor: Bool
     var music_fx_preset: String
     var music_pitch_semi: Double
@@ -287,6 +288,7 @@ struct StudioState: Codable {
         mic_bitcrush = (try? c.decodeIfPresent(Double.self, forKey: .mic_bitcrush)) ?? 0.0
         mic_echo = (try? c.decodeIfPresent(Double.self, forKey: .mic_echo)) ?? 0.0
         mic_chorus = (try? c.decodeIfPresent(Double.self, forKey: .mic_chorus)) ?? 0.0
+        mic_autotune = (try? c.decodeIfPresent(Double.self, forKey: .mic_autotune)) ?? 0.0
         mic_monitor = (try? c.decodeIfPresent(Bool.self, forKey: .mic_monitor)) ?? false
         music_fx_preset = (try? c.decodeIfPresent(String.self, forKey: .music_fx_preset)) ?? "clean"
         music_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .music_pitch_semi)) ?? 0.0
@@ -494,6 +496,7 @@ final class StudioStore: ObservableObject {
         case "giant": return "Giant / Titan"
         case "cyberpunk": return "Cyberpunk"
         case "podcast": return "Podcast Pro"
+        case "autotune": return "Auto-Tune"
         default: return fallback
         }
     }
@@ -593,6 +596,7 @@ final class StudioStore: ObservableObject {
     @Published var micBitcrush: Double = 0.0
     @Published var micEcho: Double = 0.0
     @Published var micChorus: Double = 0.0
+    @Published var micAutotune: Double = 0.0
     @Published var musicPitchSemi: Double = 0.0
     @Published var musicReverb: Double = 0.0
     @Published var musicBass: Double = 0.0
@@ -803,6 +807,7 @@ final class StudioStore: ObservableObject {
                     if abs(self.micBitcrush - decoded.mic_bitcrush) > 0.03 { self.micBitcrush = decoded.mic_bitcrush }
                     if abs(self.micEcho - decoded.mic_echo) > 0.03 { self.micEcho = decoded.mic_echo }
                     if abs(self.micChorus - decoded.mic_chorus) > 0.03 { self.micChorus = decoded.mic_chorus }
+                    if abs(self.micAutotune - decoded.mic_autotune) > 0.03 { self.micAutotune = decoded.mic_autotune }
                     if abs(self.musicPitchSemi - decoded.music_pitch_semi) > 0.2 { self.musicPitchSemi = decoded.music_pitch_semi }
                     if abs(self.musicReverb - decoded.music_reverb) > 0.03 { self.musicReverb = decoded.music_reverb }
                     if abs(self.musicBass - decoded.music_bass) > 0.03 { self.musicBass = decoded.music_bass }
@@ -1550,6 +1555,7 @@ struct ContentView: View {
         ("giant", "Dev / Titan", "figure.stand"),
         ("cyberpunk", "Cyberpunk", "bolt.horizontal.fill"),
         ("podcast", "Yayıncı Pro", "mic.badge.plus"),
+        ("autotune", "Auto-Tune", "tuningfork"),
     ]
 
     private let musicPresets: [(id: String, label: String, icon: String)] = [
@@ -2369,6 +2375,16 @@ struct ContentView: View {
                 range: 0...1,
                 defaultValue: 0.0,
                 onCommit: { store.post("settings", payload: ["mic_bitcrush": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "TUNE",
+                valueText: "\(Int(store.micAutotune * 100))%",
+                tint: .cyan,
+                value: $store.micAutotune,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_autotune": $0]) },
                 onDragState: store.setDragging
             )
             Spacer(minLength: 0)
@@ -4392,6 +4408,15 @@ struct ContentView: View {
                     range: 0...1,
                     step: 0.02,
                     settingKey: "mic_bitcrush"
+                )
+                fxSlider(
+                    title: "Auto-Tune",
+                    valueText: "\(Int(store.micAutotune * 100))%",
+                    tint: .cyan,
+                    value: $store.micAutotune,
+                    range: 0...1,
+                    step: 0.02,
+                    settingKey: "mic_autotune"
                 )
             }
         }
