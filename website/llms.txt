@@ -1,0 +1,27 @@
+# Soundpad Studio
+
+> Free, open-source desktop audio studio combining a Dual-Deck DJ Mashup Mixer, 21 Live Microphone FX with real-time Auto-Tune, 14 Music FX, a customizable Soundboard, an OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot live chat triggers, and a 3D Picture-Disc Vinyl Mix Video Exporter. Licensed under GNU GPL-3.0 with zero telemetry.
+
+## Quick Facts
+- **Website:** https://soundpad-studio.github.io/
+- **Source Code:** https://github.com/byk1lla/soundpad-studio
+- **License:** GNU GPL-3.0 (Free & Open Source)
+- **Platforms:** macOS 14+ (Native SwiftUI + BlackHole 2ch), Windows 10/11 (Desktop Web UI + VB-Cable/WASAPI), Linux (Desktop Web UI + PipeWire/PulseAudio)
+- **Audio Engine:** Python 3.10+, Spotify Pedalboard, NumPy, SoundDevice (`44.1 kHz` / `48 kHz` auto-resampling), local loopback server on `127.0.0.1:18492`
+- **Voice FX (21 Presets):** Clean, Studio Reverb, Bath Echo, Police Radio, Megaphone, Toaster, Robot (Ring Mod), Alien, Deep Voice, Demon, Chipmunk, Helium, Cave, Stadium, Darth Vader, Ghost, Telephone, Giant/Titan, Cyberpunk, Podcast Pro, and Real-Time Auto-Tune (autocorrelation pitch detection + C Major/A Minor scale snap).
+- **Music FX (14 Presets):** Clean, Slowed + Reverb, Nightcore, Bass Boost, Underwater (LPF), 8D Surround, Lo-Fi Radio, Concert Hall, Vaporwave, Outside Club, Psychedelic, Mega Bass, Vintage Phone, Cathedral.
+
+## Documentation & Guides
+- [macOS Setup Guide](https://soundpad-studio.github.io/docs/guide-macos.html)
+- [Windows Setup Guide](https://soundpad-studio.github.io/docs/guide-windows.html)
+- [Linux Setup Guide](https://soundpad-studio.github.io/docs/guide-linux.html)
+- [Complete User Guide (EN)](https://soundpad-studio.github.io/docs/user-guide.html)
+- [Kullanım Kılavuzu (TR)](https://soundpad-studio.github.io/docs/user-guide-tr.html)
+- [Changelog](https://soundpad-studio.github.io/docs/changelog.html)
+- [Roadmap](https://soundpad-studio.github.io/docs/roadmap.html)
+
+## Legal & Security
+- [GNU GPL-3.0 License](https://soundpad-studio.github.io/docs/license.html)
+- [Security & Privacy Policy](https://soundpad-studio.github.io/docs/security.html)
+- [Third-Party Notices](https://soundpad-studio.github.io/docs/third-party-notices.html)
+- [Contributing Guidelines](https://soundpad-studio.github.io/docs/contributing.html)

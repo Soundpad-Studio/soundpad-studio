@@ -5,10 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Soundpad Studio — Open-Source DJ Mixer, Live Auto-Tune &amp; Streamer Studio</title>
   <meta name="description" content="Free &amp; open-source desktop audio studio: Dual-Deck DJ Mixer, 21 Live Mic FX with Auto-Tune, 14 Music FX, OBS Streamer Elements, SheekBot Triggers, and 3D Vinyl Mix Video Exporter." />
+  <meta name="keywords" content="Soundpad Studio, free soundboard, open source voice changer, live autotune mac, discord dj mixer, dual deck dj mixer, obs now playing overlay, sheekbot, pipewire soundboard" />
+  <link rel="canonical" href="https://soundpad-studio.github.io/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/" />
+  <meta property="og:site_name" content="Soundpad Studio" />
   <meta property="og:title" content="Soundpad Studio — Open-Source Live DJ &amp; Voice Studio" />
   <meta property="og:description" content="Dual-Deck DJ Mixer, Live Auto-Tune, 21 Mic FX, OBS Overlay Canvas &amp; 3D Vinyl Video Exporter. Free &amp; Open Source (GPL-3.0)." />
   <meta property="og:image" content="https://soundpad-studio.github.io/assets/soundpad_logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Soundpad Studio — Open-Source Live DJ &amp; Voice Studio" />
+  <meta name="twitter:description" content="Free GPL-3.0 desktop audio studio: Dual-Deck DJ Mixer, Live Auto-Tune, 21 Mic FX, OBS Overlays &amp; 3D Vinyl Video Exporter." />
+  <meta name="twitter:image" content="https://soundpad-studio.github.io/assets/soundpad_logo.png" />
   <meta name="google-site-verification" content="KRJJ7SGAVasrrSS6iJufHAkstgBDJiwKLa1QB9X38K4" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Soundpad Studio",
+    "operatingSystem": "macOS 14+, Windows 10, Windows 11, Linux",
+    "applicationCategory": "MultimediaApplication",
+    "softwareVersion": "1.6.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "url": "https://soundpad-studio.github.io/",
+    "downloadUrl": "https://github.com/byk1lla/soundpad-studio/releases",
+    "author": { "@type": "Person", "name": "byk1lla", "url": "https://github.com/byk1lla" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": "Dual-Deck DJ Mashup Mixer, Real-Time Auto-Tune, 21 Live Microphone FX, 14 Music FX, Customizable Soundboard, OBS/SIGIL Streamer Elements Overlay, SheekBot Live SSE Chat Triggers, 3D Picture-Disc Vinyl Mix Video Exporter"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is Soundpad Studio completely free and open source?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Soundpad Studio is licensed under GNU GPL-3.0 with zero ads, zero paywalls, and zero telemetry. Every feature runs locally on your machine." }
+      },
+      {
+        "@type": "Question",
+        "name": "Which operating systems does Soundpad Studio support?",
+        "acceptedAnswer": { "@type": "Answer", "text": "It ships as a native SwiftUI app on macOS 14+ (Apple Silicon/Intel) and a matching local desktop Web UI on Windows 10/11 and Linux, with automatic BlackHole, VB-Cable, and PipeWire routing." }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Soundpad Studio include real-time Auto-Tune and voice effects?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. It includes 21 live microphone FX presets including real-time autocorrelation Auto-Tune, Robot ring-mod, Darth Vader, Studio Reverb, Podcast Pro, and Noise Gate powered by Pedalboard and NumPy." }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I stream Dual-Deck DJ mixes to Discord or OBS without echoing?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Its dual-bus mixer separates your headphone CUE bus from the ON AIR broadcast bus, so you can preview Deck B privately before sending it live." }
+      }
+    ]
+  }
+  </script>
   <link rel="icon" type="image/png" href="assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -279,6 +332,51 @@ curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
   -d '{"fade_sec":6}' \
   http://127.0.0.1:18492/smart_mix</pre>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison & FAQ (SEO / GEO) -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="sec-label">COMPARISON &amp; FAQ</div>
+        <h2 class="sec-title">Why creators switch to Soundpad Studio.</h2>
+        <div class="cmp-wrap">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>CAPABILITY</th>
+                <th>SOUNDPAD STUDIO</th>
+                <th>TYPICAL PAID ALTERNATIVES</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Price &amp; License</td><td class="hi">Free • Open Source (GPL-3.0)</td><td>Paid / Monthly Subscription</td></tr>
+              <tr><td>Platforms</td><td class="hi">macOS 14+ Native + Windows + Linux</td><td>Windows-only or partial Mac</td></tr>
+              <tr><td>Dual-Deck DJ + CUE/ON AIR</td><td class="hi">Built-in + Smart Mix</td><td>Not included</td></tr>
+              <tr><td>Live Auto-Tune &amp; 21 Mic FX</td><td class="hi">Real-Time Pedalboard + NumPy</td><td>Paywalled Pro Tier</td></tr>
+              <tr><td>OBS Overlays &amp; 3D Video Export</td><td class="hi">Built-in Visual Canvas + MP4</td><td>Separate tools required</td></tr>
+              <tr><td>Telemetry / Cloud Account</td><td class="hi">Zero Telemetry (127.0.0.1)</td><td>Account + Cloud Tracking</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="faq-grid">
+          <article class="faq-item">
+            <h3>Is Soundpad Studio free and open source?</h3>
+            <p>Yes. Released under GNU GPL-3.0 with zero ads, zero paywalls, and zero telemetry. Every audio buffer and API call stays local on <code>127.0.0.1:18492</code>.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Does it work on macOS, Windows, and Linux?</h3>
+            <p>Yes. macOS 14+ runs a native SwiftUI app with Media Keys &amp; BlackHole 2ch; Windows 10/11 and Linux run a matching Desktop Web UI with VB-Cable and PipeWire auto-setup.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How does real-time Auto-Tune work?</h3>
+            <p><code>LiveMicDSP</code> uses fast autocorrelation pitch detection with C Major / A Minor scale quantization and a Hann-windowed dual-tap shifter for zero-crackling live vocal tuning.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How do Twitch &amp; Kick viewers trigger clips?</h3>
+            <p>Connect your SheekBot token in Settings to receive live <code>!pad</code> and <code>!fx</code> SSE events over outbound HTTPS without opening any router ports.</p>
+          </article>
         </div>
       </div>
     </section>
