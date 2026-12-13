@@ -615,7 +615,7 @@ def render_mix_video(
             draw.text((center_x - aw / 2, title_y + (42 if aspect_norm == "landscape" else 48)), ar_str, font=font_artist, fill=(196, 206, 224, 230))
 
             if is_mixing:
-                next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font=font_sub, max_tw)
+                next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
                 nw = draw.textlength(next_txt, font=font_sub)
                 draw.text((center_x - nw / 2, title_y + (74 if aspect_norm == "landscape" else 86)), next_txt, font=font_sub, fill=(245, 180, 70, 240))
 
