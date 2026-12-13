@@ -2354,8 +2354,10 @@ def mixer_worker():
                 b_send_r = np.linspace(_cf_prev[3], b_send_t, FRAMES, dtype="float32")[:, None]
                 _cf_prev[0], _cf_prev[1], _cf_prev[2], _cf_prev[3] = a_ear_t, b_ear_t, a_send_t, b_send_t
 
-                ear_music = (raw_music * a_ear_r + raw_deck_b * b_ear_r) * music_gain
-                dc_music = (raw_music * a_send_r + raw_deck_b * b_send_r) * dc_music_gain
+                ear_gain = (music_gain ** 2.4) if music_gain <= 1.0 else music_gain
+                dc_gain_taper = (dc_music_gain ** 2.4) if dc_music_gain <= 1.0 else dc_music_gain
+                ear_music = (raw_music * a_ear_r + raw_deck_b * b_ear_r) * ear_gain
+                dc_music = (raw_music * a_send_r + raw_deck_b * b_send_r) * dc_gain_taper
                 raw_music = raw_music * a_ear_r + raw_deck_b * b_ear_r
 
                 with audio_lock:
