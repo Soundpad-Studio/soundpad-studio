@@ -60,7 +60,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 GITHUB_REPO = "byk1lla/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
@@ -135,6 +135,10 @@ config = {
     "music_bass": 0.0,
     "music_lowpass": 0.0,
     "music_8d": 0.0,
+    "deck_b_gain": 0.85,
+    "deck_b_pitch_semi": 0.0,
+    "deck_b_mode": "full",
+    "crossfader": 0.5,
     "noise_gate": 0.0,
     "limiter_enabled": True,
 }
@@ -442,6 +446,80 @@ class LiveMusicDSP:
 
 music_dsp = LiveMusicDSP(SAMPLE_RATE)
 
+
+class LiveDeckBDSP:
+    def __init__(self, sr=SAMPLE_RATE):
+        self.sr = sr
+        self.ps_len = 8192
+        self.ps_buf = np.zeros((self.ps_len, 2), dtype=np.float32)
+        self.ps_write = 0
+        self.ps_phase = 0.0
+        self._pb_sig = None
+        self._pb_board = None
+
+    def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
+        n = x.shape[0]
+        L = self.ps_len
+        w_idx = (self.ps_write + np.arange(n, dtype=np.int32)) % L
+        self.ps_buf[w_idx] = x
+        self.ps_write = (self.ps_write + n) % L
+        ratio = 2.0 ** (semitones / 12.0)
+        step = (1.0 - ratio) / float(L // 2)
+        phases = (self.ps_phase + np.arange(n, dtype=np.float32) * step) % 1.0
+        self.ps_phase = float((self.ps_phase + n * step) % 1.0)
+        p1 = phases
+        p2 = (phases + 0.5) % 1.0
+        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
+        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+        half_L = float(L // 2)
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+        i1_0 = np.floor(r1).astype(np.int32)
+        f1 = (r1 - i1_0)[:, None]
+        s1 = self.ps_buf[i1_0] * (1.0 - f1) + self.ps_buf[(i1_0 + 1) % L] * f1
+        i2_0 = np.floor(r2).astype(np.int32)
+        f2 = (r2 - i2_0)[:, None]
+        s2 = self.ps_buf[i2_0] * (1.0 - f2) + self.ps_buf[(i2_0 + 1) % L] * f2
+        return (s1 * g1[:, None] + s2 * g2[:, None]).astype(np.float32)
+
+    def _get_pb_board(self, mode: str):
+        if not HAS_PEDALBOARD or mode == "full":
+            return None
+        if mode == self._pb_sig and self._pb_board is not None:
+            return self._pb_board
+        chain = []
+        if mode == "vocal":
+            # Vokal öne çıkar: sub-bass kes, orta-vokal bandını parlat
+            chain.append(HighpassFilter(cutoff_frequency_hz=260.0))
+            chain.append(LowpassFilter(cutoff_frequency_hz=7200.0))
+            chain.append(HighShelfFilter(cutoff_frequency_hz=2400.0, gain_db=3.5, q=0.7))
+        elif mode == "beat":
+            # Beat / Bass altyapı: tiz vokali yumuşat, bası güçlendir
+            chain.append(LowpassFilter(cutoff_frequency_hz=520.0))
+            chain.append(LowShelfFilter(cutoff_frequency_hz=120.0, gain_db=7.0, q=0.8))
+        self._pb_board = Pedalboard(chain) if chain else None
+        self._pb_sig = mode
+        return self._pb_board
+
+    def process(self, block: np.ndarray) -> np.ndarray:
+        pitch_semi = float(config.get("deck_b_pitch_semi", 0.0))
+        mode = str(config.get("deck_b_mode", "full")).lower()
+        if abs(pitch_semi) < 0.15 and mode == "full":
+            return block
+        x = block.astype(np.float32, copy=True)
+        if abs(pitch_semi) >= 0.15:
+            x = self._pitch_shift_realtime(x, pitch_semi)
+        board = self._get_pb_board(mode)
+        if board is not None:
+            try:
+                x = board(x, self.sr, reset=False)
+            except Exception:
+                pass
+        return x
+
+
+deck_b_dsp = LiveDeckBDSP(SAMPLE_RATE)
+
 active_sounds = []
 audio_cache = {}
 audio_lock = threading.Lock()
@@ -456,6 +534,21 @@ music_stop_event = threading.Event()
 music_proc_lock = threading.Lock()
 music_session_id = 0
 current_music_proc = None
+
+# Deck B (DJ Mashup second deck)
+deck_b_pcm_queue = queue.Queue(maxsize=180)
+deck_b_stop_event = threading.Event()
+deck_b_proc_lock = threading.Lock()
+deck_b_session_id = 0
+deck_b_proc = None
+deck_b_query = ""
+deck_b_title = ""
+deck_b_artist = ""
+deck_b_art = ""
+deck_b_duration = 0.0
+deck_b_pos = 0.0
+deck_b_paused = False
+deck_b_status = "Hazır"
 current_music_track_id = ""
 current_music_query = ""
 current_music_title = ""
@@ -828,6 +921,165 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
 
     threading.Thread(target=_stream_worker, daemon=True).start()
     return True
+
+
+def stop_deck_b_stream(clear_info=False):
+    global deck_b_proc, deck_b_title, deck_b_artist, deck_b_art
+    global deck_b_duration, deck_b_pos, deck_b_paused, deck_b_session_id, deck_b_status
+    with deck_b_proc_lock:
+        deck_b_session_id += 1
+        deck_b_stop_event.set()
+        proc = deck_b_proc
+        deck_b_proc = None
+    if proc is not None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=0.6)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+    while not deck_b_pcm_queue.empty():
+        try:
+            deck_b_pcm_queue.get_nowait()
+        except queue.Empty:
+            break
+    deck_b_paused = False
+    if clear_info:
+        deck_b_title = ""
+        deck_b_artist = ""
+        deck_b_art = ""
+        deck_b_duration = 0.0
+        deck_b_pos = 0.0
+        deck_b_status = "Hazır"
+
+
+def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
+    global deck_b_proc, deck_b_query, deck_b_title, deck_b_artist, deck_b_art
+    global deck_b_duration, deck_b_pos, deck_b_paused, deck_b_status, deck_b_session_id
+
+    q = (query_text or "").strip()
+    if not q and not direct_url:
+        return False
+
+    stop_deck_b_stream(clear_info=False)
+    with deck_b_proc_lock:
+        deck_b_session_id += 1
+        my_session = deck_b_session_id
+        deck_b_stop_event.clear()
+
+    deck_b_paused = False
+    deck_b_query = direct_url or q
+    deck_b_title = title or q.replace(" audio", "")
+    deck_b_artist = artist
+    deck_b_art = art
+    deck_b_duration = float(duration or 0.0)
+    deck_b_pos = float(initial_pos_sec or 0.0)
+    deck_b_status = f"Açılıyor: {deck_b_title}"
+
+    def _is_active():
+        return (not stop_event.is_set()) and (not deck_b_stop_event.is_set()) and (deck_b_session_id == my_session)
+
+    def _worker():
+        global deck_b_proc, deck_b_status, deck_b_pos
+        my_proc = None
+        try:
+            targets = [direct_url] if direct_url else [f"ytsearch1:{q}", f"scsearch1:{q}"]
+            bytes_per_block = FRAMES * 2 * 4
+            got_audio = False
+            for target in targets:
+                if not _is_active():
+                    return
+                yt_cmd = [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--quiet", target]
+                url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
+                if not _is_active():
+                    return
+                stream_url = (url_res.stdout or "").strip().splitlines()
+                if url_res.returncode != 0 or not stream_url:
+                    continue
+                seek_sec = max(0.0, float(initial_pos_sec))
+                deck_b_pos = seek_sec
+                ff_cmd = [FFMPEG_BIN, "-v", "error", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+                if seek_sec > 0.8:
+                    ff_cmd.extend(["-ss", f"{seek_sec:.2f}"])
+                ff_cmd.extend(["-i", stream_url[0], "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SAMPLE_RATE), "-"])
+                proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                my_proc = proc
+                with deck_b_proc_lock:
+                    if not _is_active():
+                        try:
+                            proc.terminate()
+                        except Exception:
+                            pass
+                        return
+                    deck_b_proc = proc
+
+                first_raw = proc.stdout.read(bytes_per_block)
+                if not _is_active():
+                    return
+                if not first_raw or len(first_raw) < bytes_per_block:
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
+                    with deck_b_proc_lock:
+                        if deck_b_proc is proc:
+                            deck_b_proc = None
+                    my_proc = None
+                    continue
+
+                got_audio = True
+                deck_b_status = f"Çalıyor • {deck_b_title}"
+                raw = first_raw
+                while _is_active():
+                    if deck_b_paused:
+                        time.sleep(0.05)
+                        continue
+                    arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
+                    while _is_active():
+                        if deck_b_paused:
+                            time.sleep(0.05)
+                            continue
+                        try:
+                            deck_b_pcm_queue.put(arr, timeout=0.12)
+                            break
+                        except queue.Full:
+                            continue
+                    if not _is_active():
+                        break
+                    raw = proc.stdout.read(bytes_per_block)
+                    if not raw or len(raw) < bytes_per_block:
+                        break
+                break
+            if not got_audio and _is_active():
+                deck_b_status = "Ses akışı bulunamadı"
+        except Exception as e:
+            if _is_active():
+                deck_b_status = f"Akış hatası: {e}"
+        finally:
+            if my_proc is not None:
+                try:
+                    my_proc.terminate()
+                except Exception:
+                    pass
+                with deck_b_proc_lock:
+                    if deck_b_proc is my_proc:
+                        deck_b_proc = None
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return True
+
+
+def _read_changelog():
+    try:
+        p = os.path.join(BASE_DIR, "CHANGELOG.md")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", errors="ignore") as f:
+                return f.read()
+    except Exception:
+        pass
+    return ""
 
 
 def search_tracks(query):
@@ -1510,7 +1762,7 @@ def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
 
 
 def mixer_worker():
-    global last_mixer_status, current_music_pos
+    global last_mixer_status, current_music_pos, deck_b_pos
     auto_setup_devices(force=False)
     while not stop_event.is_set():
         stream_reset_event.clear()
@@ -1608,6 +1860,21 @@ def mixer_worker():
                         current_music_pos += FRAMES / float(SAMPLE_RATE)
                     except queue.Empty:
                         pass
+
+                raw_deck_b = np.zeros((FRAMES, 2), dtype="float32")
+                deck_b_gain = float(config.get("deck_b_gain", 0.85))
+                if not deck_b_stop_event.is_set() and not deck_b_paused and deck_b_gain > 0.01 and (music_gain > 0 or dc_music_gain > 0):
+                    try:
+                        raw_deck_b = deck_b_dsp.process(deck_b_pcm_queue.get_nowait()) * deck_b_gain
+                        deck_b_pos += FRAMES / float(SAMPLE_RATE)
+                    except queue.Empty:
+                        pass
+
+                cf = max(0.0, min(1.0, float(config.get("crossfader", 0.5))))
+                a_cf = min(1.0, (1.0 - cf) * 2.0)
+                b_cf = min(1.0, cf * 2.0)
+                if deck_b_proc is not None or not deck_b_pcm_queue.empty():
+                    raw_music = raw_music * a_cf + raw_deck_b * b_cf
 
                 with audio_lock:
                     still = []
@@ -1804,6 +2071,18 @@ def build_state():
         "music_bass": float(config.get("music_bass", 0.0)),
         "music_lowpass": float(config.get("music_lowpass", 0.0)),
         "music_8d": float(config.get("music_8d", 0.0)),
+        "deck_b_gain": float(config.get("deck_b_gain", 0.85)),
+        "deck_b_pitch_semi": float(config.get("deck_b_pitch_semi", 0.0)),
+        "deck_b_mode": str(config.get("deck_b_mode", "full")),
+        "crossfader": float(config.get("crossfader", 0.5)),
+        "deck_b_title": deck_b_title,
+        "deck_b_artist": deck_b_artist,
+        "deck_b_art": deck_b_art,
+        "deck_b_duration": float(deck_b_duration),
+        "deck_b_pos": float(deck_b_pos),
+        "deck_b_paused": bool(deck_b_paused),
+        "deck_b_status": deck_b_status,
+        "changelog_md": _read_changelog(),
         "has_pedalboard": bool(HAS_PEDALBOARD),
         "sounds": sounds,
         "durations": durations,
@@ -1860,7 +2139,7 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True})
 
     def do_POST(self):
-        global music_paused, view_mode, _spotify_client
+        global music_paused, deck_b_paused, view_mode, _spotify_client
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", 0))
         try:
@@ -1875,6 +2154,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 "mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush",
                 "mic_echo", "mic_chorus", "mic_monitor",
                 "music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d",
+                "deck_b_gain", "deck_b_pitch_semi", "deck_b_mode", "crossfader",
                 "noise_gate", "limiter_enabled", "stop_hotkey",
             ):
                 if k in body:
@@ -1995,8 +2275,41 @@ class APIHandler(BaseHTTPRequestHandler):
             with audio_lock:
                 active_sounds.clear()
             stop_music_stream(clear_track_id=True)
+            stop_deck_b_stream(clear_info=True)
         elif path == "/stop_music":
             stop_music_stream(clear_track_id=True)
+        elif path == "/deck_b_play":
+            title = body.get("title", "")
+            artist = body.get("artist", "")
+            art = body.get("art", "")
+            dur = float(body.get("duration") or 0.0)
+            url = body.get("url", "")
+            q_raw = (body.get("query") or "").strip()
+            q = q_raw if q_raw else f"{artist} - {title} audio".strip(" -")
+            if q_raw and not title:
+                title = q_raw
+            start_deck_b_stream(q, initial_pos_sec=0.0, title=title, artist=artist, art=art, duration=dur, direct_url=url)
+        elif path == "/deck_b_toggle_pause":
+            if deck_b_proc is not None:
+                if "paused" in body:
+                    deck_b_paused = bool(body["paused"])
+                else:
+                    deck_b_paused = not deck_b_paused
+        elif path == "/deck_b_stop":
+            stop_deck_b_stream(clear_info=True)
+        elif path == "/deck_b_seek":
+            sec = max(0.0, float(body.get("seconds") or 0.0))
+            if deck_b_title:
+                is_direct = deck_b_query.startswith("http")
+                start_deck_b_stream(
+                    "" if is_direct else deck_b_query,
+                    initial_pos_sec=sec,
+                    title=deck_b_title,
+                    artist=deck_b_artist,
+                    art=deck_b_art,
+                    duration=deck_b_duration,
+                    direct_url=deck_b_query if is_direct else "",
+                )
         elif path == "/loop":
             config.setdefault("loops", {})[body.get("filename", "")] = bool(body.get("enabled", False))
             save_config()

@@ -154,7 +154,7 @@
       <div>
         <div class="row" style="gap:6px;">
           <div class="title">byk1lla Soundpad Studio</div>
-          <span id="verBadge" class="badge" style="background:rgba(255,255,255,0.10);color:var(--muted);">v1.2.1</span>
+          <span id="verBadge" class="badge" style="background:rgba(34,211,238,0.16);color:var(--cyan);cursor:pointer;" onclick="openPatchNotes()" title="Patch Notes">v1.3.0 • Notes</span>
           <span id="updBadge" class="badge" style="display:none;cursor:pointer;" onclick="openSettings()"></span>
         </div>
         <div class="sub"><span id="connDot" class="dot"></span><span id="statusText">Connecting to audio engine...</span></div>
@@ -226,6 +226,57 @@
         <input type="text" id="listFilterInput" style="width:180px;padding:4px 8px;" placeholder="Filter in list..." />
       </div>
       <div id="musicListGrid" class="grid-tracks"></div>
+    </div>
+  </div>
+
+  <!-- DJ MASHUP / DECK B -->
+  <div class="card" style="border-color:rgba(244,114,182,0.32);display:flex;flex-direction:column;gap:10px;">
+    <div class="row between">
+      <div class="row">
+        <span class="section-title" style="color:var(--pink);" data-i18n="deckBTitle">DJ MASHUP • DECK B (MIX OVER DECK A)</span>
+        <span id="deckBStatus" style="font-size:11px;color:var(--pink);">Ready</span>
+      </div>
+      <div class="row">
+        <button id="deckBPauseBtn" class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="api('deck_b_toggle_pause')">⏸</button>
+        <button class="small primary-red" onclick="api('deck_b_stop')">■</button>
+      </div>
+    </div>
+    <div class="row" style="background:rgba(0,0,0,0.28);padding:6px 10px;border-radius:10px;">
+      <input type="text" id="deckBInput" style="flex:1;border:none;background:transparent;" placeholder="Deck B track (e.g. MF DOOM Doomsday acapella) + Enter..." />
+      <button class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="loadDeckB()" data-i18n="loadDeckB">Load Deck B</button>
+    </div>
+    <div id="deckBNowRow" class="row between" style="display:none;">
+      <div class="row" style="min-width:0;flex:1;">
+        <img id="deckBArt" class="track-art" src="" alt="" />
+        <div style="min-width:0;flex:1;">
+          <div id="deckBTrack" class="ellipsis" style="font-size:13px;font-weight:700;"></div>
+          <div id="deckBArtist" class="ellipsis" style="font-size:11px;color:var(--muted);"></div>
+        </div>
+      </div>
+      <div id="deckBSeekRow" class="row" style="width:260px;display:none;">
+        <span id="deckBPos" style="font-size:11px;color:var(--muted);">0:00</span>
+        <input type="range" id="deckBSeekSlider" class="range-pink" min="0" max="100" value="0" style="flex:1;" />
+        <span id="deckBDur" style="font-size:11px;color:var(--muted);">0:00</span>
+      </div>
+    </div>
+    <div class="grid-4" style="align-items:center;">
+      <div>
+        <div class="row between"><span style="font-size:11px;color:var(--green);font-weight:700;">Deck A</span><button class="small" style="padding:2px 6px;" onclick="setSetting('crossfader',0.5)">50/50</button><span style="font-size:11px;color:var(--pink);font-weight:700;">Deck B</span></div>
+        <input type="range" id="crossfaderSlider" class="range-pink" min="0" max="1" step="0.02" value="0.5" />
+      </div>
+      <div class="row" style="gap:5px;">
+        <button id="modeFullBtn" class="small" onclick="setSetting('deck_b_mode','full')" data-i18n="modeFull">Full Mix</button>
+        <button id="modeVocalBtn" class="small" onclick="setSetting('deck_b_mode','vocal')" data-i18n="modeVocal">Vocal Focus</button>
+        <button id="modeBeatBtn" class="small" onclick="setSetting('deck_b_mode','beat')" data-i18n="modeBeat">Beat / Bass</button>
+      </div>
+      <div>
+        <div class="row between"><span style="font-size:11px;color:var(--muted);">Deck B Pitch</span><span id="deckBPitchVal" style="font-size:11px;color:var(--purple);">+0.0 st</span></div>
+        <input type="range" id="deckBPitchSlider" class="range-purple" min="-12" max="12" step="0.5" value="0" />
+      </div>
+      <div>
+        <div class="row between"><span style="font-size:11px;color:var(--muted);" data-i18n="deckBVol">Deck B Vol</span><span id="deckBVolVal" style="font-size:11px;color:var(--pink);">85%</span></div>
+        <input type="range" id="deckBVolSlider" class="range-pink" min="0" max="1.5" step="0.02" value="0.85" />
+      </div>
     </div>
   </div>
 
@@ -372,7 +423,7 @@
       <div class="row">
         <button class="small" onclick="api('check_update')">↻ <span data-i18n="checkUpdates">Check Updates</span></button>
         <button id="applyUpdBtn" class="primary-green small" style="display:none;" onclick="api('apply_update')">⬇ <span data-i18n="updateNow">Update Now</span></button>
-        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md','_blank')">📄 <span data-i18n="patchNotes">Patch Notes</span></button>
+        <button class="small" onclick="closeSettings();openPatchNotes()">📄 <span data-i18n="patchNotes">Patch Notes</span></button>
       </div>
     </div>
 
@@ -395,11 +446,26 @@
   </div>
 </div>
 
+<!-- PATCH NOTES MODAL -->
+<div id="patchNotesModal" class="modal-backdrop" onclick="if(event.target===this)closePatchNotes()">
+  <div class="modal" style="max-width:700px;">
+    <div class="row between">
+      <div class="title" style="font-size:16px;" data-i18n="patchNotesTitle">Patch Notes / Changelog</div>
+      <div class="row">
+        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/releases','_blank')">↗ GitHub Releases</button>
+        <button class="primary-green small" onclick="closePatchNotes()" data-i18n="done">Done</button>
+      </div>
+    </div>
+    <pre id="patchNotesPre" class="logs" style="max-height:440px;color:var(--text);line-height:1.45;">Loading...</pre>
+  </div>
+</div>
+
 <!-- TRACK RIGHT-CLICK CONTEXT MENU -->
 <div id="trackCtxMenu" class="ctx-menu">
   <button onclick="ctxAction('play')">▶ <span id="ctxPlayLbl">Play Now</span></button>
   <button onclick="ctxAction('next')">⤴ <span id="ctxNextLbl">Play Next</span></button>
   <button onclick="ctxAction('queue')">＋ <span id="ctxQueueLbl">Add to Queue</span></button>
+  <button onclick="ctxAction('deck_b')">🎛 <span id="ctxDeckBLbl">Mix in Deck B (Mashup)</span></button>
   <button onclick="ctxAction('copy')">⎘ <span id="ctxCopyLbl">Copy Title & Artist</span></button>
 </div>
 
@@ -429,6 +495,8 @@ const I18N = {
     engineLogs: "LIVE ENGINE LOGS (127.0.0.1:18492)", refresh: "Refresh",
     feedbackTitle: "FEEDBACK & BUG REPORTS", reportBug: "Report a Bug", giveFeedback: "Give Feedback / Feature",
     versionTitle: "VERSION & GITHUB UPDATES", checkUpdates: "Check Updates", updateNow: "Update Now", patchNotes: "Patch Notes",
+    patchNotesTitle: "Patch Notes / Changelog", deckBTitle: "DJ MASHUP • DECK B (MIX OVER DECK A)", loadDeckB: "Load Deck B",
+    modeFull: "Full Mix", modeVocal: "Vocal Focus", modeBeat: "Beat / Bass", deckBVol: "Deck B Vol",
     noTrack: "No track playing", searchPlaceholder: "Search song, album or artist (Enter)...",
     filterPlaceholder: "Filter in list...", searchClips: "Search clips...",
     noClips: "No clips yet. Click 'Add Audio / MP4' at the top right.",
@@ -452,6 +520,8 @@ const I18N = {
     engineLogs: "CANLI MOTOR KAYITLARI (127.0.0.1:18492)", refresh: "Yenile",
     feedbackTitle: "GERİ BİLDİRİM VE HATA BİLDİRİMİ", reportBug: "Hata Bildir", giveFeedback: "Öneri / Geri Bildirim",
     versionTitle: "SÜRÜM VE GITHUB GÜNCELLEMELERİ", checkUpdates: "Güncelleme Kontrol Et", updateNow: "Şimdi Güncelle", patchNotes: "Yama Notları",
+    patchNotesTitle: "Yama Notları / Sürüm Geçmişi", deckBTitle: "DJ MASHUP • DECK B (ŞARKI MİXLEME)", loadDeckB: "Deck B'ye Yükle",
+    modeFull: "Tam Şarkı", modeVocal: "Vokal Öne Çıkar", modeBeat: "Beat / Bass", deckBVol: "Deck B Ses",
     noTrack: "Çalan parça yok", searchPlaceholder: "Şarkı, albüm veya sanatçı ara (Enter)...",
     filterPlaceholder: "Liste içinde ara...", searchClips: "Efekt ara...",
     noClips: "Henüz efekt yok. Sağ üstteki 'Ses / MP4 Ekle' butonunu kullan.",
@@ -679,6 +749,9 @@ function toggleShuffle() {
 
 function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
 function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); capturingStopHotkey = false; }
+function openPatchNotes() { document.getElementById('patchNotesModal').classList.add('open'); if (state) document.getElementById('patchNotesPre').textContent = state.changelog_md || ''; }
+function closePatchNotes() { document.getElementById('patchNotesModal').classList.remove('open'); }
+function loadDeckB() { const q = document.getElementById('deckBInput').value.trim(); if (q) api('deck_b_play', {query: q}); }
 function toggleCaptureStopKey() { capturingHotkeyFor = null; capturingStopHotkey = !capturingStopHotkey; if (state) renderAll(state); }
 
 async function saveSpotifyKeys() {
@@ -696,9 +769,49 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   document.getElementById('statusText').textContent = trStatus(st.status || (lang === 'tr' ? 'Aktif' : 'Active'));
-  const ver = st.version || '1.2.1';
-  document.getElementById('verBadge').textContent = 'v' + ver;
+  const ver = st.version || '1.3.0';
+  document.getElementById('verBadge').textContent = 'v' + ver + (lang === 'tr' ? ' • Notlar' : ' • Notes');
   document.getElementById('setVerTxt').textContent = 'v' + ver;
+  document.getElementById('patchNotesPre').textContent = st.changelog_md || '';
+
+  // Deck B sync
+  document.getElementById('deckBStatus').textContent = trStatus(st.deck_b_status || '');
+  document.getElementById('deckBPauseBtn').textContent = st.deck_b_paused ? '▶' : '⏸';
+  if (st.deck_b_title) {
+    document.getElementById('deckBNowRow').style.display = 'flex';
+    document.getElementById('deckBTrack').textContent = st.deck_b_title;
+    document.getElementById('deckBArtist').textContent = st.deck_b_artist || '';
+    document.getElementById('deckBArt').src = st.deck_b_art || '';
+    if (st.deck_b_duration > 0) {
+      document.getElementById('deckBSeekRow').style.display = 'flex';
+      document.getElementById('deckBDur').textContent = fmtTime(st.deck_b_duration);
+      if (!isSeeking) {
+        document.getElementById('deckBPos').textContent = fmtTime(st.deck_b_pos);
+        const bs = document.getElementById('deckBSeekSlider');
+        bs.max = st.deck_b_duration;
+        bs.value = st.deck_b_pos;
+      }
+    } else {
+      document.getElementById('deckBSeekRow').style.display = 'none';
+    }
+  } else {
+    document.getElementById('deckBNowRow').style.display = 'none';
+  }
+  ['full','vocal','beat'].forEach(m => {
+    const id = m === 'full' ? 'modeFullBtn' : (m === 'vocal' ? 'modeVocalBtn' : 'modeBeatBtn');
+    const b = document.getElementById(id);
+    if (b) {
+      b.style.background = st.deck_b_mode === m ? '#db2777' : '';
+      b.style.color = st.deck_b_mode === m ? '#fff' : '';
+    }
+  });
+  if (!isDragging) {
+    document.getElementById('crossfaderSlider').value = st.crossfader ?? 0.5;
+    document.getElementById('deckBPitchSlider').value = st.deck_b_pitch_semi ?? 0;
+    document.getElementById('deckBPitchVal').textContent = ((st.deck_b_pitch_semi||0)>=0?'+':'') + Number(st.deck_b_pitch_semi||0).toFixed(1) + ' st';
+    document.getElementById('deckBVolSlider').value = st.deck_b_gain ?? 0.85;
+    document.getElementById('deckBVolVal').textContent = Math.round((st.deck_b_gain ?? 0.85)*100) + '%';
+  }
   const upd = st.update_info || {};
   const updBadge = document.getElementById('updBadge');
   if (upd.update_available) {
@@ -945,6 +1058,12 @@ function startCaptureKey(fn) { editingClipName = null; capturingStopHotkey = fal
 
 // Event listeners
 document.getElementById('musicSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+document.getElementById('deckBInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadDeckB(); });
+document.getElementById('crossfaderSlider').oninput = e => setSetting('crossfader', Number(e.target.value));
+document.getElementById('deckBPitchSlider').oninput = e => { const v = Number(e.target.value); document.getElementById('deckBPitchVal').textContent = (v>=0?'+':'')+v.toFixed(1)+' st'; setSetting('deck_b_pitch_semi', v); };
+document.getElementById('deckBVolSlider').oninput = e => { const v = Number(e.target.value); document.getElementById('deckBVolVal').textContent = Math.round(v*100)+'%'; setSetting('deck_b_gain', v); };
+document.getElementById('deckBSeekSlider').onpointerdown = () => isSeeking = true;
+document.getElementById('deckBSeekSlider').onchange = e => { isSeeking = false; api('deck_b_seek', {seconds: Number(e.target.value)}); };
 document.getElementById('listFilterInput').addEventListener('input', () => { if (state) renderAll(state); });
 document.getElementById('soundSearchInput').addEventListener('input', () => { if (state) renderAll(state); });
 document.getElementById('topOverlap').onchange = e => setSetting('overlap', e.target.checked);
@@ -1012,10 +1131,11 @@ function openTrackCtx(e, tr) {
   document.getElementById('ctxPlayLbl').textContent = lang === 'tr' ? 'Şimdi Çal' : 'Play Now';
   document.getElementById('ctxNextLbl').textContent = lang === 'tr' ? 'Hemen Sonra Çal' : 'Play Next';
   document.getElementById('ctxQueueLbl').textContent = lang === 'tr' ? 'Sıraya Ekle' : 'Add to Queue';
+  document.getElementById('ctxDeckBLbl').textContent = lang === 'tr' ? "Deck B'de Mixle (Mashup)" : 'Mix in Deck B (Mashup)';
   document.getElementById('ctxCopyLbl').textContent = lang === 'tr' ? 'Şarkı Adını Kopyala' : 'Copy Title & Artist';
   const menu = document.getElementById('trackCtxMenu');
   menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
-  menu.style.top = Math.min(e.clientY, window.innerHeight - 160) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 180) + 'px';
   menu.classList.add('open');
 }
 function ctxAction(act) {
@@ -1025,6 +1145,7 @@ function ctxAction(act) {
   if (act === 'play') api('play_track', ctxTrack);
   else if (act === 'next') api('queue_add', {...ctxTrack, front: true});
   else if (act === 'queue') api('queue_add', {...ctxTrack, front: false});
+  else if (act === 'deck_b') api('deck_b_play', ctxTrack);
   else if (act === 'copy') navigator.clipboard?.writeText(`${ctxTrack.artist} - ${ctxTrack.title}`);
 }
 window.addEventListener('click', () => document.getElementById('trackCtxMenu').classList.remove('open'));

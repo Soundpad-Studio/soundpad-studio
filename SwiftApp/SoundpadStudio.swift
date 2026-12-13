@@ -183,6 +183,18 @@ struct StudioState: Codable {
     var music_bass: Double
     var music_lowpass: Double
     var music_8d: Double
+    var deck_b_gain: Double
+    var deck_b_pitch_semi: Double
+    var deck_b_mode: String
+    var crossfader: Double
+    var deck_b_title: String
+    var deck_b_artist: String
+    var deck_b_art: String
+    var deck_b_duration: Double
+    var deck_b_pos: Double
+    var deck_b_paused: Bool
+    var deck_b_status: String
+    var changelog_md: String
     var has_pedalboard: Bool
     var sounds: [String]
     var durations: [String: Double]
@@ -249,6 +261,18 @@ struct StudioState: Codable {
         music_bass = (try? c.decodeIfPresent(Double.self, forKey: .music_bass)) ?? 0.0
         music_lowpass = (try? c.decodeIfPresent(Double.self, forKey: .music_lowpass)) ?? 0.0
         music_8d = (try? c.decodeIfPresent(Double.self, forKey: .music_8d)) ?? 0.0
+        deck_b_gain = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_gain)) ?? 0.85
+        deck_b_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_pitch_semi)) ?? 0.0
+        deck_b_mode = (try? c.decodeIfPresent(String.self, forKey: .deck_b_mode)) ?? "full"
+        crossfader = (try? c.decodeIfPresent(Double.self, forKey: .crossfader)) ?? 0.5
+        deck_b_title = (try? c.decodeIfPresent(String.self, forKey: .deck_b_title)) ?? ""
+        deck_b_artist = (try? c.decodeIfPresent(String.self, forKey: .deck_b_artist)) ?? ""
+        deck_b_art = (try? c.decodeIfPresent(String.self, forKey: .deck_b_art)) ?? ""
+        deck_b_duration = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_duration)) ?? 0.0
+        deck_b_pos = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_pos)) ?? 0.0
+        deck_b_paused = (try? c.decodeIfPresent(Bool.self, forKey: .deck_b_paused)) ?? false
+        deck_b_status = (try? c.decodeIfPresent(String.self, forKey: .deck_b_status)) ?? "Ready"
+        changelog_md = (try? c.decodeIfPresent(String.self, forKey: .changelog_md)) ?? ""
         has_pedalboard = (try? c.decodeIfPresent(Bool.self, forKey: .has_pedalboard)) ?? false
         sounds = (try? c.decodeIfPresent([String].self, forKey: .sounds)) ?? []
         durations = (try? c.decodeIfPresent([String: Double].self, forKey: .durations)) ?? [:]
@@ -276,6 +300,12 @@ final class StudioStore: ObservableObject {
     @Published var musicQuery: String = ""
     @Published var listFilterQuery: String = ""
     @Published var showSettings: Bool = false
+    @Published var showPatchNotes: Bool = false
+    @Published var deckBQuery: String = ""
+    @Published var deckBGain: Double = 0.85
+    @Published var deckBPitchSemi: Double = 0.0
+    @Published var crossfader: Double = 0.5
+    @Published var deckBSeekDraft: Double = 0.0
     @AppStorage("app_lang") var appLang: String = "en"
     func tr(_ en: String, _ tr: String) -> String { appLang == "tr" ? tr : en }
     func trPreset(_ id: String, _ fallback: String) -> String {
@@ -555,8 +585,12 @@ final class StudioStore: ObservableObject {
                 self.updateNowPlaying(decoded)
                 if !self.isSeeking {
                     self.seekDraft = decoded.current_pos
+                    self.deckBSeekDraft = decoded.deck_b_pos
                 }
                 if !self.isDraggingSlider {
+                    if abs(self.deckBGain - decoded.deck_b_gain) > 0.03 { self.deckBGain = decoded.deck_b_gain }
+                    if abs(self.deckBPitchSemi - decoded.deck_b_pitch_semi) > 0.2 { self.deckBPitchSemi = decoded.deck_b_pitch_semi }
+                    if abs(self.crossfader - decoded.crossfader) > 0.02 { self.crossfader = decoded.crossfader }
                     if abs(self.micGain - decoded.mic_gain) > 0.03 { self.micGain = decoded.mic_gain }
                     if abs(self.earMusicGain - decoded.music_gain) > 0.03 { self.earMusicGain = decoded.music_gain }
                     if abs(self.dcMusicGain - decoded.dc_music_gain) > 0.03 { self.dcMusicGain = decoded.dc_music_gain }
@@ -963,6 +997,7 @@ struct ContentView: View {
                     ScrollView {
                         VStack(spacing: 14) {
                             musicPlayerDeck(st)
+                            djMashupDeck(st)
                             musicFxSection(st)
                             mixerGrid(st)
                             micFxSection(st)
@@ -986,6 +1021,10 @@ struct ContentView: View {
                 SettingsSheetView(store: store, st: st)
                     .preferredColorScheme(.dark)
             }
+        }
+        .sheet(isPresented: $store.showPatchNotes) {
+            PatchNotesSheetView(store: store)
+                .preferredColorScheme(.dark)
         }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -1063,13 +1102,17 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Text("byk1lla Soundpad Studio")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
-                    Text("v\(store.state?.version ?? "1.2.1")")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.10))
-                        .foregroundColor(.secondary)
-                        .cornerRadius(6)
+                    Button(action: { store.showPatchNotes = true }) {
+                        Text("v\(store.state?.version ?? "1.3.0") • \(store.tr("Notes", "Notlar"))")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.white.opacity(0.10))
+                            .foregroundColor(.cyan)
+                            .cornerRadius(6)
+                    }
+                    .buttonStyle(.plain)
+                    .help(store.tr("View Patch Notes", "Yama Notlarını Gör"))
                     if let upd = store.state?.update_info, upd.update_available {
                         Button(action: { store.showSettings = true }) {
                             Text("↑ v\(upd.latest)")
@@ -1546,6 +1589,15 @@ struct ContentView: View {
                                         Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
                                     }
 
+                                    Button {
+                                        store.post("deck_b_play", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
+                                    }
+
                                     Divider()
 
                                     Button {
@@ -1600,6 +1652,15 @@ struct ContentView: View {
                                         Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
                                     }
 
+                                    Button {
+                                        store.post("deck_b_play", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
+                                    }
+
                                     Divider()
 
                                     Button {
@@ -1651,6 +1712,182 @@ struct ContentView: View {
             .background(Color.white.opacity(0.05))
             .cornerRadius(12)
         }
+    }
+
+    private func djMashupDeck(_ st: StudioState) -> some View {
+        let modes: [(id: String, en: String, tr: String, icon: String)] = [
+            ("full", "Full Mix", "Tam Şarkı", "waveform"),
+            ("vocal", "Vocal Focus", "Vokal Öne Çıkar", "mic.fill"),
+            ("beat", "Beat / Bass", "Beat / Bass", "hifispeaker.fill"),
+        ]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "dial.medium.fill")
+                        .foregroundColor(.pink)
+                    Text(store.tr("DJ MASHUP • DECK B (MIX OVER DECK A)", "DJ MASHUP • DECK B (ŞARKI MİXLEME)"))
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.secondary)
+                }
+
+                Text(store.trStatus(st.deck_b_status))
+                    .font(.caption2)
+                    .foregroundColor(.pink)
+                    .lineLimit(1)
+
+                Spacer()
+
+                HStack(spacing: 6) {
+                    Button(action: { store.post("deck_b_toggle_pause") }) {
+                        Image(systemName: st.deck_b_paused ? "play.fill" : "pause.fill")
+                            .frame(width: 20)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.pink)
+                    .controlSize(.small)
+                    .disabled(st.deck_b_title.isEmpty)
+
+                    Button(action: { store.post("deck_b_stop") }) {
+                        Image(systemName: "stop.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.red)
+                    .controlSize(.small)
+                    .disabled(st.deck_b_title.isEmpty)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.pink)
+                TextField(
+                    store.tr("Deck B track (e.g. MF DOOM Doomsday acapella) + Enter...", "Deck B şarkısı (örn: MF DOOM Doomsday acapella) + Enter..."),
+                    text: $store.deckBQuery
+                )
+                .textFieldStyle(.plain)
+                .onSubmit {
+                    let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
+                }
+
+                Button(store.tr("Load Deck B", "Deck B'ye Yükle")) {
+                    let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.pink)
+                .controlSize(.small)
+            }
+            .padding(8)
+            .background(Color.black.opacity(0.28))
+            .cornerRadius(10)
+
+            if !st.deck_b_title.isEmpty {
+                HStack(spacing: 10) {
+                    if let url = URL(string: st.deck_b_art), !st.deck_b_art.isEmpty {
+                        AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.white.opacity(0.08) }
+                            .frame(width: 36, height: 36)
+                            .cornerRadius(7)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(st.deck_b_title)
+                            .font(.system(size: 13, weight: .bold))
+                            .lineLimit(1)
+                        if !st.deck_b_artist.isEmpty {
+                            Text(st.deck_b_artist).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    if st.deck_b_duration > 0 {
+                        HStack(spacing: 6) {
+                            Text(formatTime(store.deckBSeekDraft)).font(.caption2.monospacedDigit()).foregroundColor(.secondary)
+                            Slider(value: $store.deckBSeekDraft, in: 0...max(1.0, st.deck_b_duration), onEditingChanged: { editing in
+                                store.setSeeking(editing)
+                                if !editing { store.post("deck_b_seek", payload: ["seconds": store.deckBSeekDraft]) }
+                            })
+                            .tint(.pink)
+                            .frame(width: 200)
+                            Text(formatTime(st.deck_b_duration)).font(.caption2.monospacedDigit()).foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                // Crossfader A <-> B
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Deck A").font(.caption2.bold()).foregroundColor(.green)
+                        Spacer()
+                        Button("50/50") {
+                            store.crossfader = 0.5
+                            store.post("settings", payload: ["crossfader": 0.5])
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.caption2.bold())
+                        .foregroundColor(.pink)
+                        Spacer()
+                        Text("Deck B").font(.caption2.bold()).foregroundColor(.pink)
+                    }
+                    Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
+                        store.setDragging(editing)
+                        store.post("settings", payload: ["crossfader": store.crossfader])
+                    }
+                    .tint(.pink)
+                    .onChange(of: store.crossfader) { _, v in
+                        store.post("settings", payload: ["crossfader": v])
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                // Deck B Mode (Full / Vocal / Beat)
+                HStack(spacing: 5) {
+                    ForEach(modes, id: \.id) { m in
+                        let sel = (st.deck_b_mode == m.id)
+                        Button(action: { store.post("settings", payload: ["deck_b_mode": m.id]) }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: m.icon).font(.caption2)
+                                Text(store.tr(m.en, m.tr)).font(.caption2.weight(.semibold))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(sel ? Color.pink : Color.white.opacity(0.08))
+                            .foregroundColor(sel ? .white : .primary)
+                            .cornerRadius(8)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // Deck B Pitch
+                fxSlider(
+                    title: store.tr("Deck B Pitch", "Deck B Pitch"),
+                    valueText: String(format: "%+.1f st", store.deckBPitchSemi),
+                    tint: .purple,
+                    value: $store.deckBPitchSemi,
+                    range: -12...12,
+                    step: 0.5,
+                    settingKey: "deck_b_pitch_semi"
+                )
+                .frame(width: 150)
+
+                // Deck B Volume
+                fxSlider(
+                    title: store.tr("Deck B Vol", "Deck B Ses"),
+                    valueText: "\(Int(store.deckBGain * 100))%",
+                    tint: .pink,
+                    value: $store.deckBGain,
+                    range: 0...1.5,
+                    step: 0.02,
+                    settingKey: "deck_b_gain"
+                )
+                .frame(width: 130)
+            }
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.pink.opacity(0.30), lineWidth: 1))
     }
 
     private func fxSlider(
@@ -2279,8 +2516,9 @@ struct SettingsSheetView: View {
                     }
 
                     Button(action: {
-                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md") {
-                            NSWorkspace.shared.open(url)
+                        dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            store.showPatchNotes = true
                         }
                     }) {
                         Label(store.tr("Patch Notes", "Yama Notları"), systemImage: "doc.text.fill")
@@ -2360,6 +2598,56 @@ struct SettingsSheetView: View {
         }
         .padding(18)
         .frame(width: 620)
+    }
+}
+
+struct PatchNotesSheetView: View {
+    @ObservedObject var store: StudioStore
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        let raw = store.state?.changelog_md ?? ""
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "doc.text.fill")
+                    .foregroundColor(.cyan)
+                    .font(.title2)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.tr("Patch Notes / Changelog", "Yama Notları / Sürüm Geçmişi"))
+                        .font(.title3.bold())
+                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.3.0")")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Button(action: {
+                    if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/releases") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }) {
+                    Label("GitHub Releases", systemImage: "arrow.up.right.square")
+                }
+                .buttonStyle(.bordered)
+                Button(store.tr("Done", "Kapat")) { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.cyan)
+            }
+
+            Divider()
+
+            ScrollView {
+                Text(raw.isEmpty ? store.tr("No changelog found.", "Yama notu bulunamadı.") : raw)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundColor(.primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            .background(Color.black.opacity(0.42))
+            .cornerRadius(10)
+        }
+        .padding(18)
+        .frame(width: 660, height: 540)
     }
 }
 

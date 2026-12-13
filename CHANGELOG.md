@@ -2,6 +2,18 @@
 
 ---
 
+## v1.3.0 (2026-12-13)
+
+### English
+- **DJ Mashup / Deck B Live Song Mixer:** Play two songs simultaneously (e.g. *Sade – Kiss of Life* on Deck A + *MF DOOM – Doomsday* on Deck B)! Includes an equal-center **Crossfader (Deck A ◄═══► Deck B)**, **Deck B Mode** (`Full Mix`, `Vocal Focus` EQ, `Beat / Bass` EQ), independent **Deck B Pitch (`-12..+12 st`)**, **Deck B Volume**, Seek Bar, and **"Mix in Deck B (Mashup)"** in every track's right-click / `⋯` menu.
+- **In-App Patch Notes Viewer:** Click the top-bar **`v1.3.0 • Notes`** badge (or Settings → Patch Notes) to read full bilingual EN/TR patch notes directly inside the app.
+
+### Türkçe
+- **DJ Mashup / Deck B Canlı Şarkı Mixleyici:** Aynı anda 2 şarkıyı üst üste çalıp canlı mixle (örn. Deck A'da *Sade – Kiss of Life*, Deck B'de *MF DOOM – Doomsday*)! **Crossfader (Deck A ◄═══► Deck B)**, **Deck B Modu** (`Tam Şarkı`, `Vokal Öne Çıkar`, `Beat / Bass`), bağımsız **Deck B Pitch (`-12..+12 st`)**, **Deck B Ses**, süre çubuğu ve şarkı menüsünde tek tık **"Deck B'de Mixle (Mashup)"** eklendi.
+- **Uygulama İçi Yama Notları Penceresi:** Üst bardaki **`v1.3.0 • Notlar`** rozetine (veya Ayarlar → Yama Notları) tıklayarak tüm Türkçe/İngilizce yama notlarını direkt uygulama içinde okuyabilirsin.
+
+---
+
 ## v1.2.1 (2026-12-13)
 
 ### English
