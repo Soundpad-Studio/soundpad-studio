@@ -359,6 +359,7 @@ final class StudioStore: ObservableObject {
     @Published var sheekbotBaseURLDraft: String = "https://sheekbot.com"
     @Published var deckAFlipped: Bool = false
     @Published var deckBFlipped: Bool = false
+    @Published var mainTab: String = "music"
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1360,14 +1361,21 @@ struct ContentView: View {
                 headerBar
 
                 if let st = store.state {
+                    // MAIN 3-TAB STUDIO NAVIGATION BAR
+                    mainStudioTabBar(st)
+
                     ScrollView {
                         VStack(spacing: 14) {
-                            musicPlayerDeck(st)
-                            musicFxSection(st)
-                            mixerGrid(st)
-                            micFxSection(st)
-                            routingPanel(st)
-                            soundpadSection(st)
+                            if store.mainTab == "music" {
+                                musicPlayerDeck(st)
+                                musicFxSection(st)
+                            } else if store.mainTab == "mic" {
+                                micStudioRack(st)
+                                mixerGrid(st)
+                                routingPanel(st)
+                            } else {
+                                soundboardLaunchpad(st)
+                            }
                         }
                         .padding(.bottom, 16)
                     }
@@ -1559,6 +1567,353 @@ struct ContentView: View {
         .background(Color.white.opacity(0.05))
         .cornerRadius(16)
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.09), lineWidth: 1))
+    }
+
+    private func mainStudioTabBar(_ st: StudioState) -> some View {
+        let tabs: [(id: String, en: String, tr: String, icon: String, tint: Color, badge: String)] = [
+            ("music", "Music & DJ", "Müzik & DJ", "music.note.list", .green, st.current_track.isEmpty ? "" : "●"),
+            ("mic", "Mic Voice FX & Mixer", "Mikrofon FX & Mikser", "mic.badge.plus", .cyan, st.mic_fx_preset == "clean" ? "" : st.mic_fx_preset.uppercased()),
+            ("soundboard", "Soundboard", "Soundboard", "square.grid.3x3.fill", .orange, "\(st.sounds.count)"),
+        ]
+        return HStack(spacing: 10) {
+            ForEach(tabs, id: \.id) { tab in
+                let active = (store.mainTab == tab.id)
+                Button(action: {
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                        store.mainTab = tab.id
+                    }
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: tab.icon)
+                            .font(.system(size: 14, weight: .bold))
+                        Text(store.tr(tab.en, tab.tr))
+                            .font(.system(size: 13, weight: .bold))
+                        if !tab.badge.isEmpty {
+                            Text(tab.badge)
+                                .font(.system(size: 10, weight: .black, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(active ? Color.black.opacity(0.28) : tab.tint.opacity(0.22))
+                                .foregroundColor(active ? .white : tab.tint)
+                                .cornerRadius(99)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(active ? tab.tint.opacity(0.24) : Color.white.opacity(0.04))
+                    .foregroundColor(active ? .white : .secondary)
+                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(active ? tab.tint : Color.white.opacity(0.08), lineWidth: active ? 1.6 : 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in
+                    if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+                }
+            }
+        }
+    }
+
+    private func micKnobRow() -> some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            RotaryKnob(
+                title: "REVERB",
+                valueText: "\(Int(store.micReverb * 100))%",
+                tint: .cyan,
+                value: $store.micReverb,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_reverb": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "PITCH",
+                valueText: String(format: "%+.1fst", store.micPitchSemi),
+                tint: .purple,
+                value: $store.micPitchSemi,
+                range: -12...12,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_pitch_semi": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "RADIO/DRV",
+                valueText: "\(Int(store.micDrive * 100))%",
+                tint: .orange,
+                value: $store.micDrive,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_drive": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "ECHO",
+                valueText: "\(Int(store.micEcho * 100))%",
+                tint: .blue,
+                value: $store.micEcho,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_echo": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "CHORUS",
+                valueText: "\(Int(store.micChorus * 100))%",
+                tint: .mint,
+                value: $store.micChorus,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_chorus": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "ROBOT",
+                valueText: "\(Int(store.micRobot * 100))%",
+                tint: .pink,
+                value: $store.micRobot,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_robot": $0]) },
+                onDragState: store.setDragging
+            )
+            RotaryKnob(
+                title: "CRUSH",
+                valueText: "\(Int(store.micBitcrush * 100))%",
+                tint: .red,
+                value: $store.micBitcrush,
+                range: 0...1,
+                defaultValue: 0.0,
+                onCommit: { store.post("settings", payload: ["mic_bitcrush": $0]) },
+                onDragState: store.setDragging
+            )
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 10)
+        .background(Color.black.opacity(0.36))
+        .cornerRadius(14)
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.cyan.opacity(0.28), lineWidth: 1))
+    }
+
+    private func micPresetPadButton(id: String, label: String, icon: String, isSelected: Bool) -> some View {
+        let fg: Color = isSelected ? .black : .primary
+        let iconFg: Color = isSelected ? .black : .cyan
+        let bg: Color = isSelected ? Color.cyan : Color.white.opacity(0.06)
+        let border: Color = isSelected ? Color.white.opacity(0.6) : Color.white.opacity(0.08)
+        return Button(action: { store.post("mic_preset", payload: ["preset": id]) }) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(iconFg)
+                Text(store.trPreset(id, label))
+                    .font(.system(size: 12, weight: .bold))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .background(bg)
+            .foregroundColor(fg)
+            .cornerRadius(10)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+        }
+    }
+
+    private func micStudioRack(_ st: StudioState) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "waveform.and.mic")
+                        .font(.title3)
+                        .foregroundColor(.cyan)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.tr("PRO VOICE CHANGER & DSP RACK", "PRO MİKROFON SES EFEKT RACK'İ"))
+                            .font(.system(size: 13, weight: .black, design: .rounded))
+                            .foregroundColor(.white)
+                        Text(store.tr("20 Studio Pedalboard Presets • Drag Knobs Up/Down • 2x Click to Reset", "20 Stüdyo Pedalboard Efekti • Knobları Yukarı/Aşağı Sürükle • 2x Tık Sıfırla"))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Spacer()
+                Toggle(store.tr("Hear Yourself (Monitor)", "Kendini Dinle (Monitor)"), isOn: Binding(
+                    get: { st.mic_monitor },
+                    set: { store.post("settings", payload: ["mic_monitor": $0]) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+
+                Button(action: { store.post("mic_preset", payload: ["preset": "clean"]) }) {
+                    Label(store.tr("Reset Clean", "Temizle"), systemImage: "arrow.counterclockwise")
+                        .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+                .tint(.cyan)
+                .controlSize(.small)
+            }
+
+            micKnobRow()
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                ForEach(micPresets, id: \.id) { preset in
+                    micPresetPadButton(id: preset.id, label: preset.label, icon: preset.icon, isSelected: st.mic_fx_preset == preset.id)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.30), lineWidth: 1))
+    }
+
+    private func soundboardTopDeck(_ st: StudioState) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.grid.3x3.fill")
+                        .font(.title3)
+                        .foregroundColor(.orange)
+                    Text("SOUNDBOARD LAUNCHPAD")
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                    Text("\(st.sounds.count)")
+                        .font(.caption2.bold().monospaced())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.24))
+                        .foregroundColor(.orange)
+                        .cornerRadius(99)
+                }
+                Text(store.tr("Click pad to play • Repeat within 3s to stop • Bind hotkeys with 1 click", "Çalmak için tıkla • 3 sn içinde tekrar basınca durur • Tek tıkla kısayol ata"))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 8) {
+                    Button(action: { store.openFilePicker() }) {
+                        Label(store.tr("Add Audio / MP4", "Ses / MP4 Ekle"), systemImage: "plus.circle.fill")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.regular)
+
+                    Button(action: { store.post("stop_all") }) {
+                        Label(store.tr("Stop All (Esc)", "Hepsini Durdur (Esc)"), systemImage: "stop.fill")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.red)
+                    .controlSize(.regular)
+
+                    Toggle(store.tr("Overlap", "Üst Üste"), isOn: Binding(
+                        get: { st.overlap },
+                        set: { store.post("settings", payload: ["overlap": $0]) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                }
+                .padding(.top, 4)
+            }
+
+            Spacer()
+
+            HStack(spacing: 10) {
+                RotaryKnob(
+                    title: store.tr("PAD VOL", "PAD SES"),
+                    valueText: "\(Int(store.padGain * 100))%",
+                    tint: .orange,
+                    value: $store.padGain,
+                    range: 0...1.5,
+                    defaultValue: 1.0,
+                    onCommit: { store.post("settings", payload: ["pad_gain": $0]) },
+                    onDragState: store.setDragging
+                )
+                RotaryKnob(
+                    title: store.tr("PAD PITCH", "PAD HIZ"),
+                    valueText: String(format: "%.2fx", store.padPitch),
+                    tint: .yellow,
+                    value: $store.padPitch,
+                    range: 0.7...1.4,
+                    defaultValue: 1.0,
+                    onCommit: { store.post("settings", payload: ["pad_pitch": $0]) },
+                    onDragState: store.setDragging
+                )
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.black.opacity(0.35))
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.orange.opacity(0.30), lineWidth: 1))
+        }
+        .padding(14)
+        .background(Color.orange.opacity(0.07))
+        .cornerRadius(14)
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.28), lineWidth: 1))
+    }
+
+    private func soundboardLaunchpad(_ st: StudioState) -> some View {
+        let q = store.soundSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filtered = st.sounds.filter { fn in
+            if q.isEmpty { return true }
+            let lbl = (st.labels[fn] ?? "").lowercased()
+            return fn.lowercased().contains(q) || lbl.contains(q)
+        }
+        return VStack(alignment: .leading, spacing: 14) {
+            soundboardTopDeck(st)
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundColor(.orange)
+                TextField(store.tr("Search sound clips by name or custom label...", "Efekt veya özel isim ara..."), text: $store.soundSearch)
+                    .textFieldStyle(.plain)
+                if !store.soundSearch.isEmpty {
+                    Button(action: { store.soundSearch = "" }) {
+                        Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(9)
+            .background(Color.black.opacity(0.28))
+            .cornerRadius(10)
+
+            if filtered.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "music.quarternote.3")
+                        .font(.largeTitle)
+                        .foregroundColor(.orange.opacity(0.6))
+                    Text(store.tr("No clips found. Click 'Add Audio / MP4' to drop clips into your Launchpad.", "Efekt bulunamadı. 'Ses / MP4 Ekle' ile ses veya video klibi ekleyebilirsin."))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 12)], spacing: 12) {
+                    ForEach(filtered, id: \.self) { fname in
+                        SoundCardView(
+                            fname: fname,
+                            customLabel: st.labels[fname] ?? "",
+                            duration: st.durations[fname] ?? 0.0,
+                            progress: st.playing_progress[fname] ?? 0.0,
+                            isPlaying: st.playing.contains(fname),
+                            isLoop: st.loops[fname] ?? false,
+                            savedHotkey: st.hotkeys[fname] ?? "",
+                            store: store
+                        )
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.26), lineWidth: 1))
     }
 
     private func musicPlayerDeck(_ st: StudioState) -> some View {
