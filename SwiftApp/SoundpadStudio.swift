@@ -159,6 +159,7 @@ struct StudioState: Codable {
     var limiter_enabled: Bool?
     var engine_logs: String?
     var spotify_configured: Bool
+    var virtual_cable_found: Bool
     var spotify_client_id_hint: String
     var spotify_redirect_uri: String
     var sheekbot_configured: Bool
@@ -256,6 +257,7 @@ struct StudioState: Codable {
         limiter_enabled = try? c.decodeIfPresent(Bool.self, forKey: .limiter_enabled)
         engine_logs = try? c.decodeIfPresent(String.self, forKey: .engine_logs)
         spotify_configured = (try? c.decodeIfPresent(Bool.self, forKey: .spotify_configured)) ?? false
+        virtual_cable_found = (try? c.decodeIfPresent(Bool.self, forKey: .virtual_cable_found)) ?? false
         spotify_client_id_hint = (try? c.decodeIfPresent(String.self, forKey: .spotify_client_id_hint)) ?? ""
         spotify_redirect_uri = (try? c.decodeIfPresent(String.self, forKey: .spotify_redirect_uri)) ?? "http://127.0.0.1:8888/callback"
         sheekbot_configured = (try? c.decodeIfPresent(Bool.self, forKey: .sheekbot_configured)) ?? false
@@ -460,6 +462,22 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Yeniden bağlanıyor:", with: "Reconnecting:")
             .replacingOccurrences(of: "Çıkış cihazı yeniden algılanıyor...", with: "Detecting audio output...")
             .replacingOccurrences(of: "Hazır", with: "Ready")
+            .replacingOccurrences(of: "Kaydedildi:", with: "Saved:")
+            .replacingOccurrences(of: "Kaydediliyor", with: "Recording")
+            .replacingOccurrences(of: "MP3 dönüştürülüyor...", with: "Encoding MP3...")
+            .replacingOccurrences(of: "Kayıt hatası:", with: "Recording error:")
+            .replacingOccurrences(of: "Akıllı Mix Tamamlandı!", with: "Smart Mix Complete!")
+            .replacingOccurrences(of: "Akıllı Mix:", with: "Smart Mix:")
+            .replacingOccurrences(of: "Akıllı Mix için hem Deck A hem Deck B'de şarkı olmalı!", with: "Load tracks on both Deck A and Deck B for Smart Mix!")
+            .replacingOccurrences(of: "Yumuşak Geçiş", with: "Smooth Fade")
+            .replacingOccurrences(of: "Hazırlanıyor:", with: "Preparing:")
+            .replacingOccurrences(of: "sonra Deck B giriyor...", with: "until Deck B drops...")
+            .replacingOccurrences(of: "Auto-Mix için listede en az 2 şarkı olmalı.", with: "Load at least 2 tracks for Auto-DJ.")
+            .replacingOccurrences(of: "Bağlı değil", with: "Not connected")
+            .replacingOccurrences(of: "Bağlandı (OK)", with: "Connected (OK)")
+            .replacingOccurrences(of: "Geçersiz veya iptal edilmiş app token", with: "Invalid or revoked app token")
+            .replacingOccurrences(of: "Endpoint henüz canlı değil", with: "Endpoint not live yet")
+            .replacingOccurrences(of: "Bağlantı hatası:", with: "Connection error:")
     }
     func trUpdateMsg(_ raw: String) -> String {
         if appLang != "tr" { return raw }
@@ -1154,6 +1172,7 @@ struct DeckWaveformBackView: View {
     let cuePoint: Double
     let tint: Color
     let hintText: String
+    let backLabel: String
     let onDragState: (Bool) -> Void
     let onSeek: (Double) -> Void
     let onFlipBack: () -> Void
@@ -1287,7 +1306,7 @@ struct DeckWaveformBackView: View {
                     .foregroundColor(.secondary)
                 Spacer()
                 Button(action: onFlipBack) {
-                    Label("Albüme Dön", systemImage: "arrow.uturn.backward")
+                    Label(backLabel, systemImage: "arrow.uturn.backward")
                         .font(.system(size: 10, weight: .bold))
                 }
                 .buttonStyle(.bordered)
@@ -2575,6 +2594,7 @@ struct ContentView: View {
                                 cuePoint: st.deck_a_cue,
                                 tint: .green,
                                 hintText: store.tr("Drag to scrub • 2x Click: Cover", "Sürükle: İleri/Geri • 2x Tık: Albüm"),
+                                backLabel: store.tr("Back to Cover", "Albüme Dön"),
                                 onDragState: store.setSeeking,
                                 onSeek: { sec in
                                     store.post("seek_music", payload: ["seconds": sec])
@@ -2829,6 +2849,7 @@ struct ContentView: View {
                                 cuePoint: st.deck_b_cue,
                                 tint: .pink,
                                 hintText: store.tr("Drag to scrub • 2x Click: Cover", "Sürükle: İleri/Geri • 2x Tık: Albüm"),
+                                backLabel: store.tr("Back to Cover", "Albüme Dön"),
                                 onDragState: store.setSeeking,
                                 onSeek: { sec in
                                     store.post("deck_b_seek", payload: ["seconds": sec])
@@ -3214,12 +3235,12 @@ struct ContentView: View {
                 Spacer(minLength: 4)
 
                 if !st.automix_status.isEmpty {
-                    Text(st.automix_status)
+                    Text(store.trStatus(st.automix_status))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(.purple)
                         .lineLimit(1)
                 } else if !st.recording_status.isEmpty {
-                    Text(st.recording_status)
+                    Text(store.trStatus(st.recording_status))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(st.recording_active ? .red : .green)
                         .lineLimit(1)
@@ -3557,58 +3578,37 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.22), lineWidth: 1))
     }
 
-    private func routingPanel(_ st: StudioState) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(store.tr("AUDIO ROUTING (AUTO SAMPLE RATE)", "SES YÖNLENDİRME (OTOMATİK SAMPLE RATE)"))
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.secondary)
-                Spacer()
-                Button(action: { store.post("auto_setup") }) {
-                    Label(store.tr("Auto-Setup", "Otomatik Diz"), systemImage: "wand.and.stars")
-                        .font(.caption2.weight(.semibold))
+    private func routingCard(
+        icon: String,
+        title: String,
+        subtitle: String,
+        tint: Color,
+        items: [AudioDeviceItem],
+        selection: Binding<Int>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(tint.opacity(0.18))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: icon)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(tint)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
-                .controlSize(.small)
-
-                Toggle(store.tr("Send to Discord / SEND line", "Discord / SEND hattına gönder"), isOn: Binding(
-                    get: { st.send_enabled },
-                    set: { store.post("devices", payload: ["send_enabled": $0]) }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.small)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.primary)
+                    Text(subtitle)
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
             }
 
-            HStack(spacing: 12) {
-                devicePicker(store.tr("Headphones (OUT)", "Kulaklık (OUT)"), items: st.devices.outputs, selection: Binding(
-                    get: { st.out_device },
-                    set: { store.post("devices", payload: ["out_device": $0]) }
-                ))
-                devicePicker("Discord (SEND)", items: st.devices.outputs, selection: Binding(
-                    get: { st.send_device },
-                    set: { store.post("devices", payload: ["send_device": $0]) }
-                ))
-                devicePicker(store.tr("Virtual Input (BH_IN)", "Sanal Giriş (BH_IN)"), items: st.devices.inputs, selection: Binding(
-                    get: { st.bh_device },
-                    set: { store.post("devices", payload: ["bh_device": $0]) }
-                ))
-                devicePicker(store.tr("Microphone (MIC)", "Mikrofon (MIC)"), items: st.devices.inputs, selection: Binding(
-                    get: { st.mic_device },
-                    set: { store.post("devices", payload: ["mic_device": $0]) }
-                ))
-            }
-        }
-        .padding(14)
-        .background(Color.white.opacity(0.05))
-        .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08), lineWidth: 1))
-    }
-
-    private func devicePicker(_ label: String, items: [AudioDeviceItem], selection: Binding<Int>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption2).foregroundColor(.secondary)
-            Picker(label, selection: selection) {
+            Picker(title, selection: selection) {
                 ForEach(items) { item in
                     Text("[\(item.index)] \(item.name)").tag(item.index)
                 }
@@ -3616,6 +3616,118 @@ struct ContentView: View {
             .labelsHidden()
             .frame(maxWidth: .infinity)
         }
+        .padding(12)
+        .background(Color.black.opacity(0.32))
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(tint.opacity(0.28), lineWidth: 1))
+    }
+
+    private func routingPanel(_ st: StudioState) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "cable.connector.horizontal")
+                    .font(.title3)
+                    .foregroundColor(.green)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(store.tr("AUDIO ROUTING PATCHBAY", "SES YÖNLENDİRME PATCHBAY"))
+                            .font(.system(size: 13, weight: .black, design: .rounded))
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(st.virtual_cable_found ? Color.green : Color.orange)
+                                .frame(width: 6, height: 6)
+                            Text(st.virtual_cable_found
+                                 ? store.tr("Virtual Cable Ready", "Sanal Kablo Hazır")
+                                 : store.tr("Virtual Cable Missing", "Sanal Kablo Yok"))
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(st.virtual_cable_found ? .green : .orange)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background((st.virtual_cable_found ? Color.green : Color.orange).opacity(0.14))
+                        .cornerRadius(99)
+                    }
+                    Text(store.tr("44.1 / 48 kHz Auto Sample-Rate Resampling • Independent Ear & Broadcast Buses", "44.1 / 48 kHz Otomatik Örnekleme • Bağımsız Kulaklık ve Yayın Hatları"))
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+
+                Spacer()
+
+                Button(action: { store.post("auto_setup") }) {
+                    Label(store.tr("Auto-Setup", "Otomatik Diz"), systemImage: "wand.and.stars")
+                        .font(.caption.weight(.bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+                .controlSize(.regular)
+
+                Button(action: { store.post("rescan_devices") }) {
+                    Label(store.tr("Reset Streams", "Akışı Sıfırla"), systemImage: "arrow.clockwise")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+
+                Toggle(store.tr("Broadcast (SEND)", "Yayın (SEND)"), isOn: Binding(
+                    get: { st.send_enabled },
+                    set: { store.post("devices", payload: ["send_enabled": $0]) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                routingCard(
+                    icon: "headphones",
+                    title: store.tr("Headphones Output (OUT)", "Kulaklık Çıkışı (OUT)"),
+                    subtitle: store.tr("Your local ears & private DJ CUE", "Sadece senin kulağın & gizli DJ CUE"),
+                    tint: .green,
+                    items: st.devices.outputs,
+                    selection: Binding(
+                        get: { st.out_device },
+                        set: { store.post("devices", payload: ["out_device": $0]) }
+                    )
+                )
+                routingCard(
+                    icon: "antenna.radiowaves.left.and.right",
+                    title: store.tr("Discord / Virtual Cable (SEND)", "Discord / Sanal Kablo (SEND)"),
+                    subtitle: store.tr("Select this as Mic in Discord / OBS / Games", "Discord / OBS / Oyunlarda Mikrofon seç"),
+                    tint: .purple,
+                    items: st.devices.outputs,
+                    selection: Binding(
+                        get: { st.send_device },
+                        set: { store.post("devices", payload: ["send_device": $0]) }
+                    )
+                )
+                routingCard(
+                    icon: "mic.fill",
+                    title: store.tr("Hardware Microphone (MIC)", "Fiziksel Mikrofon (MIC)"),
+                    subtitle: store.tr("Processed through 20 live Pedalboard FX", "20 canlı Pedalboard efektinden geçer"),
+                    tint: .cyan,
+                    items: st.devices.inputs,
+                    selection: Binding(
+                        get: { st.mic_device },
+                        set: { store.post("devices", payload: ["mic_device": $0]) }
+                    )
+                )
+                routingCard(
+                    icon: "arrow.triangle.2.circlepath",
+                    title: store.tr("Virtual Input Return (BH_IN)", "Sanal Giriş Hattı (BH_IN)"),
+                    subtitle: store.tr("Optional secondary virtual audio return", "İsteğe bağlı ikincil sanal ses girişi"),
+                    tint: .orange,
+                    items: st.devices.inputs,
+                    selection: Binding(
+                        get: { st.bh_device },
+                        set: { store.post("devices", payload: ["bh_device": $0]) }
+                    )
+                )
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.24), lineWidth: 1))
     }
 
     private func soundpadSection(_ st: StudioState) -> some View {
@@ -3865,7 +3977,7 @@ struct SettingsSheetView: View {
                             .frame(width: 7, height: 7)
                         Text(cur.sheekbot_status.isEmpty
                              ? (cur.sheekbot_configured ? store.tr("Saved", "Kayıtlı") : store.tr("Not connected", "Bağlı değil"))
-                             : cur.sheekbot_status)
+                             : store.trStatus(cur.sheekbot_status))
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(cur.sheekbot_configured ? .green : .orange)
                     }
