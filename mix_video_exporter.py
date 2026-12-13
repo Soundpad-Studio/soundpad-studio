@@ -614,7 +614,7 @@ def render_mix_video(
     active_markers = markers if keyframes else ([float(transition_sec)] if transition_sec else markers)
     resolved_hook = (hook_text or str(meta.get("hook_text") or "")).strip()
     if not resolved_hook:
-        resolved_hook = f"Wait for the {a_title} → {b_title} drop" if has_b else f"{a_title} — Live DJ Edit"
+        resolved_hook = "Wait for the result..." if has_b else f"{a_title} — Live DJ Edit"
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     tmp_out = output_path + ".tmp.mp4"
