@@ -3039,7 +3039,7 @@ def _sheekbot_sse_worker():
         if not tok or not enabled:
             return
         base_url = _normalize_sheekbot_base_url(config.get("sheekbot_base_url", "https://sheekbot.com"))
-        stream_url = f"{base_url}/api/app/v1/events"
+        stream_url = f"{base_url}/api/app/v1/stream"
         headers = {
             "Authorization": f"Bearer {tok}",
             "Accept": "text/event-stream",
