@@ -142,7 +142,7 @@ def _load_cover_image(art_url: str, fallback_accent: tuple[int, int, int], label
 
 
 def _prepare_cover_card(img: Image.Image, card_size: int, radius: int) -> Image.Image:
-    """Square-crop cover art, round corners, and add a crisp subtle border + shadow."""
+    """Square-crop cover art, round corners, and add soft 3D drop shadow + glass rim."""
     w, h = img.size
     side = min(w, h)
     left = (w - side) // 2
@@ -150,15 +150,24 @@ def _prepare_cover_card(img: Image.Image, card_size: int, radius: int) -> Image.
     sq = img.crop((left, top, left + side, top + side)).resize((card_size, card_size), Image.Resampling.LANCZOS)
 
     mask = Image.new("L", (card_size, card_size), 0)
-    mdraw = ImageDraw.Draw(mask)
-    mdraw.rounded_rectangle([0, 0, card_size - 1, card_size - 1], radius=radius, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, card_size - 1, card_size - 1], radius=radius, fill=255)
 
-    card = Image.new("RGBA", (card_size, card_size), (0, 0, 0, 0))
-    card.paste(sq.convert("RGBA"), (0, 0), mask)
+    pad = 24
+    full_sz = card_size + pad * 2
+    card = Image.new("RGBA", (full_sz, full_sz), (0, 0, 0, 0))
 
-    # Subtle glass rim
-    rim = ImageDraw.Draw(card)
-    rim.rounded_rectangle([1, 1, card_size - 2, card_size - 2], radius=radius, outline=(255, 255, 255, 58), width=3)
+    # Soft shadow layer
+    shadow = Image.new("RGBA", (full_sz, full_sz), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(shadow)
+    sdraw.rounded_rectangle([pad, pad + 8, pad + card_size - 1, pad + card_size + 7], radius=radius, fill=(0, 0, 0, 165))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=16))
+    card.alpha_composite(shadow)
+
+    # Art layer
+    art_rgba = Image.new("RGBA", (card_size, card_size), (0, 0, 0, 0))
+    art_rgba.paste(sq.convert("RGBA"), (0, 0), mask)
+    ImageDraw.Draw(art_rgba).rounded_rectangle([1, 1, card_size - 2, card_size - 2], radius=radius, outline=(255, 255, 255, 72), width=2)
+    card.alpha_composite(art_rgba, (pad, pad))
     return card
 
 
@@ -280,12 +289,19 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
     return duration, total_frames, bars, bass
 
 
-def _sample_timeline(keyframes: list[dict], t: float, fallback_a: dict, fallback_b: dict, duration: float) -> dict:
+def _sample_timeline(
+    keyframes: list[dict],
+    t: float,
+    fallback_a: dict,
+    fallback_b: dict,
+    duration: float,
+    transition_sec: Optional[float] = None,
+) -> dict:
     """Sample/interpolate mix metadata & crossfader at timestamp t."""
     if not keyframes:
         has_b = bool((fallback_b.get("title") or "").strip())
         if has_b and duration > 4.0:
-            mid = duration * 0.45
+            mid = float(transition_sec) if (transition_sec is not None and transition_sec > 0.0) else (duration * 0.45)
             half = min(3.0, duration * 0.2)
             if t <= mid - half:
                 cf = 0.0
@@ -387,6 +403,7 @@ def render_mix_video(
     ffmpeg_bin: str = "ffmpeg",
     progress_cb: Optional[Callable[[float, str], None]] = None,
     cancel_event: Optional[threading.Event] = None,
+    transition_sec: Optional[float] = None,
 ) -> str:
     """Render an animated DJ mix MP4 video from an audio recording and optional mix timeline."""
     if not os.path.exists(audio_path):
@@ -496,7 +513,7 @@ def render_mix_video(
                 raise RuntimeError("Video export cancelled")
 
             t = f_idx / float(fps)
-            snap = _sample_timeline(keyframes, t, fallback_a, fallback_b, duration)
+            snap = _sample_timeline(keyframes, t, fallback_a, fallback_b, duration, transition_sec=transition_sec)
             cf = float(snap.get("crossfader", 0.0)) if has_b else 0.0
             cf_eased = _smoothstep(cf)
             bass_val = float(bass_arr[f_idx])
@@ -515,26 +532,26 @@ def render_mix_video(
 
             # 2. Top Studio Pill + Mixing Status
             is_mixing = has_b and (0.06 < cf_eased < 0.94)
-            top_y = 32 if aspect_norm == "landscape" else 56
+            top_y = 28 if aspect_norm == "landscape" else 54
             pill_text = "MIXING  A  →  B" if is_mixing else "SOUNDPAD STUDIO  •  DJ MIX"
             pill_color = (245, 158, 11) if is_mixing else _lerp_color(accent_a, accent_b, cf_eased)
             pw = int(draw.textlength(pill_text, font=font_badge)) + 44
             px0 = int(center_x - pw / 2)
-            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 40], radius=20, fill=(14, 16, 26, 200), outline=(*pill_color, 210), width=2)
-            draw.ellipse([px0 + 14, top_y + 14, px0 + 26, top_y + 26], fill=(*pill_color, 255))
-            draw.text((px0 + 34, top_y + 9), pill_text, font=font_badge, fill=(248, 250, 255, 255))
+            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 38], radius=19, fill=(12, 14, 24, 195), outline=(*pill_color, 190), width=2)
+            draw.ellipse([px0 + 14, top_y + 13, px0 + 25, top_y + 24], fill=(*pill_color, 255))
+            draw.text((px0 + 34, top_y + 8), pill_text, font=font_badge, fill=(248, 250, 255, 255))
 
-            # 3. Animated Album Cover: 3D Coin-Flip (0° Deck A -> 90° Edge -> 180° Deck B)
-            pulse = 1.0 + bass_val * 0.045
+            # 3. Animated Album Cover: Smooth 3D Coin-Flip (0° Deck A -> 90° -> 180° Deck B)
+            pulse = 1.0 + bass_val * 0.04
             vinyl_deg = (t * 32.0) % 360.0
-            vinyl_offset = card_size * 0.30
+            vinyl_offset = card_size * 0.28
 
             theta = (cf_eased if has_b else 0.0) * math.pi
             cos_t = math.cos(theta)
             sin_t = math.sin(theta)
-            x_squeeze = max(0.025, abs(cos_t))
-            z_scale = pulse * (1.0 - 0.07 * sin_t)
-            shade = 1.0 - 0.28 * sin_t
+            x_squeeze = max(0.02, abs(cos_t))
+            z_scale = pulse * (1.0 - 0.06 * sin_t)
+            shade = 1.0 - 0.22 * sin_t
 
             if not has_b or cos_t >= 0.0:
                 _paste_cover_coin_flip(
@@ -553,18 +570,22 @@ def render_mix_video(
                     shade=shade,
                 )
 
-            # Glowing coin rim highlight near 90° edge-on handoff
-            if has_b and sin_t > 0.78:
-                rim_h = int(round(card_size * z_scale * 0.96))
-                rim_w = max(4, int(round(8 * sin_t)))
-                rx0 = int(round(center_x - rim_w / 2))
-                ry0 = int(round(cover_y - rim_h / 2))
-                rim_col = _lerp_color(accent_a, accent_b, cf_eased)
-                draw.rounded_rectangle([rx0, ry0, rx0 + rim_w, ry0 + rim_h], radius=rim_w // 2, fill=(*rim_col, int(230 * sin_t)))
+            # 4. Glassmorphism Metadata + Spectrum Panel
+            panel_w = int(width * (0.82 if aspect_norm == "landscape" else 0.88))
+            panel_x0 = int(center_x - panel_w / 2)
+            panel_x1 = panel_x0 + panel_w
+            meta_y = int(cover_y + card_size * 0.5 + (24 if aspect_norm == "landscape" else 42))
+            panel_top = meta_y - 18
+            panel_bot = height - (24 if aspect_norm == "landscape" else 44)
+            draw.rounded_rectangle(
+                [panel_x0, panel_top, panel_x1, panel_bot],
+                radius=24,
+                fill=(10, 12, 22, 145),
+                outline=(255, 255, 255, 32),
+                width=1,
+            )
 
-            # 4. Track Metadata (smooth swap at cf=0.5, dual preview while mixing)
-            meta_y = cover_y + card_size * 0.5 + (30 if aspect_norm == "landscape" else 48)
-            max_tw = int(width * 0.84)
+            max_tw = panel_w - 48
             cur_a_t = snap.get("a_title") or a_title
             cur_a_ar = snap.get("a_artist") or a_artist
             cur_b_t = snap.get("b_title") or b_title
@@ -579,62 +600,65 @@ def render_mix_video(
                 deck_lbl = "DECK B"
                 deck_col = accent_b
 
+            # Deck badge pill above title
+            dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 22
+            dlx0 = int(center_x - dlw / 2)
+            draw.rounded_rectangle([dlx0, meta_y - 4, dlx0 + dlw, meta_y + 22], radius=11, fill=(*deck_col, 42), outline=(*deck_col, 190), width=1)
+            draw.text((dlx0 + 11, meta_y - 1), deck_lbl, font=font_sub, fill=(*deck_col, 255))
+
+            title_y = meta_y + 30
             t_str = _truncate_text(draw, show_t, font_title, max_tw)
             ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
-
-            # Deck tag + Title
             tw = draw.textlength(t_str, font=font_title)
-            draw.text((center_x - tw / 2, meta_y), t_str, font=font_title, fill=(255, 255, 255, 255))
+            draw.text((center_x - tw / 2, title_y), t_str, font=font_title, fill=(255, 255, 255, 255))
             aw = draw.textlength(ar_str, font=font_artist)
-            draw.text((center_x - aw / 2, meta_y + (44 if aspect_norm == "landscape" else 52)), ar_str, font=font_artist, fill=(205, 215, 232, 230))
+            draw.text((center_x - aw / 2, title_y + (42 if aspect_norm == "landscape" else 48)), ar_str, font=font_artist, fill=(196, 206, 224, 230))
 
             if is_mixing:
-                next_txt = _truncate_text(draw, f"{deck_lbl}  •  {cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
+                next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font=font_sub, max_tw)
                 nw = draw.textlength(next_txt, font=font_sub)
-                draw.text((center_x - nw / 2, meta_y + (78 if aspect_norm == "landscape" else 92)), next_txt, font=font_sub, fill=(*deck_col, 240))
+                draw.text((center_x - nw / 2, title_y + (74 if aspect_norm == "landscape" else 86)), next_txt, font=font_sub, fill=(245, 180, 70, 240))
 
             # 5. 48-Band Audio-Reactive Spectrum Bars
-            spec_w = int(width * (0.78 if aspect_norm == "landscape" else 0.84))
+            spec_w = panel_w - 56
             spec_x0 = int(center_x - spec_w / 2)
-            spec_base_y = int(height - (92 if aspect_norm == "landscape" else 175))
-            max_bar_h = 84 if aspect_norm == "landscape" else 155
+            spec_base_y = int(panel_bot - (64 if aspect_norm == "landscape" else 96))
+            max_bar_h = 74 if aspect_norm == "landscape" else 148
             step = spec_w / float(num_bars)
-            bar_w = max(4, int(step * 0.64))
+            bar_w = max(4, int(step * 0.62))
             accent_now = _lerp_color(accent_a, accent_b, cf_eased)
 
             for i in range(num_bars):
                 amp = float(bar_vals[i])
-                bh = max(5, int(amp * max_bar_h))
+                bh = max(4, int(amp * max_bar_h))
                 bx0 = int(spec_x0 + i * step)
                 bx1 = bx0 + bar_w
-                # Color gradient across spectrum
                 pos_t = i / float(max(1, num_bars - 1))
-                col = _lerp_color(accent_now, (255, 255, 255), 0.18 + 0.30 * amp * pos_t)
+                col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
                 draw.rounded_rectangle([bx0, spec_base_y - bh, bx1, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 235))
-                # Subtle mirror reflection
-                ref_h = max(2, int(bh * 0.25))
-                draw.rounded_rectangle([bx0, spec_base_y + 4, bx1, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 58))
+                ref_h = max(2, int(bh * 0.22))
+                draw.rounded_rectangle([bx0, spec_base_y + 4, bx1, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 48))
 
             # 6. Bottom Progress Timeline + Transition Markers
-            bar_y = height - (42 if aspect_norm == "landscape" else 76)
+            bar_y = panel_bot - (34 if aspect_norm == "landscape" else 48)
             bar_x0 = spec_x0
             bar_x1 = spec_x0 + spec_w
             prog = max(0.0, min(1.0, t / max(0.1, duration)))
             fill_x = int(bar_x0 + (bar_x1 - bar_x0) * prog)
 
-            draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 6], radius=3, fill=(255, 255, 255, 48))
+            draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 5], radius=3, fill=(255, 255, 255, 44))
             if fill_x > bar_x0 + 2:
-                draw.rounded_rectangle([bar_x0, bar_y, fill_x, bar_y + 6], radius=3, fill=(*accent_now, 245))
-            for m_sec in markers:
+                draw.rounded_rectangle([bar_x0, bar_y, fill_x, bar_y + 5], radius=3, fill=(*accent_now, 245))
+            for m_sec in (markers if keyframes else ([float(transition_sec)] if transition_sec else markers)):
                 mx = int(bar_x0 + (bar_x1 - bar_x0) * max(0.0, min(1.0, m_sec / max(0.1, duration))))
-                draw.ellipse([mx - 5, bar_y - 2, mx + 5, bar_y + 8], fill=(245, 158, 11, 255))
-            draw.ellipse([fill_x - 7, bar_y - 4, fill_x + 7, bar_y + 10], fill=(255, 255, 255, 255))
+                draw.ellipse([mx - 4, bar_y - 2, mx + 4, bar_y + 7], fill=(245, 158, 11, 255))
+            draw.ellipse([fill_x - 6, bar_y - 3, fill_x + 6, bar_y + 9], fill=(255, 255, 255, 255))
 
             t_left = _fmt_time(t)
             t_right = _fmt_time(duration)
-            draw.text((bar_x0, bar_y + 14), t_left, font=font_mono, fill=(215, 222, 235, 220))
+            draw.text((bar_x0, bar_y + 12), t_left, font=font_mono, fill=(205, 214, 230, 215))
             rw = draw.textlength(t_right, font=font_mono)
-            draw.text((bar_x1 - rw, bar_y + 14), t_right, font=font_mono, fill=(215, 222, 235, 220))
+            draw.text((bar_x1 - rw, bar_y + 12), t_right, font=font_mono, fill=(205, 214, 230, 215))
 
             proc.stdin.write(canvas.convert("RGB").tobytes())
 
