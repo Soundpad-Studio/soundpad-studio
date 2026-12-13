@@ -353,6 +353,22 @@ class SoundpadEngineAuditTests(unittest.TestCase):
         self.assertEqual(eng._sanitize_media_url("https://example.com/a.mp3"), "https://example.com/a.mp3")
         self.assertEqual(eng._sanitize_media_url("http://example.com/b.wav"), "http://example.com/b.wav")
 
+    def test_16_all_mic_presets_and_aliases_change_sliders(self):
+        slider_keys = ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")
+        for name in sorted(eng.MIC_PRESETS):
+            eng.apply_mic_preset("clean")
+            resolved = eng.resolve_mic_preset_name(name)
+            self.assertEqual(resolved, name)
+            eng.apply_mic_preset(resolved)
+            vals = [abs(float(eng.config.get(k, 0.0))) for k in slider_keys]
+            if name == "clean":
+                self.assertEqual(sum(vals), 0.0)
+            else:
+                self.assertGreater(sum(vals), 0.0, f"Preset '{name}' did not change any mic slider!")
+        for alias, target in eng.MIC_PRESET_ALIASES.items():
+            self.assertEqual(eng.resolve_mic_preset_name(alias), target)
+        eng.apply_mic_preset("clean")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

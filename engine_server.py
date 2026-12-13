@@ -1996,9 +1996,14 @@ def load_audio(filename):
 
 MAX_OVERLAP_CLIPS = 6
 MIC_PRESETS = {
-    "clean", "studio", "hamam", "police", "megaphone", "toaster", "robot", "alien",
-    "deep", "demon", "chipmunk", "helium", "cave", "stadium", "vader", "ghost",
-    "telephone", "giant", "cyberpunk", "podcast",
+    "clean", "studio_reverb", "hamam", "radio", "toaster", "robot", "deep",
+    "chipmunk", "demon", "helium", "cave", "megaphone", "alien", "stadium",
+    "darth_vader", "ghost", "telephone", "giant", "cyberpunk", "podcast",
+}
+MIC_PRESET_ALIASES = {
+    "studio": "studio_reverb",
+    "police": "radio",
+    "vader": "darth_vader",
 }
 _MIC_SLIDER_KEYS = (
     "mic_fx_preset", "mic_reverb", "mic_pitch_semi", "mic_drive",
@@ -2009,10 +2014,18 @@ _temp_mic_fx_gen = 0
 _temp_mic_fx_prev_snapshot = None
 
 
+def resolve_mic_preset_name(raw_name: str) -> Optional[str]:
+    key = str(raw_name or "").strip().lower()
+    if key in MIC_PRESET_ALIASES:
+        key = MIC_PRESET_ALIASES[key]
+    return key if key in MIC_PRESETS else None
+
+
 def apply_temp_mic_preset(preset_name: str, duration_sec: float = 15.0):
     """Apply a Mic FX preset temporarily (e.g. from SheekBot chat/channel points) and restore exact previous sliders."""
     global _temp_mic_fx_gen, _temp_mic_fx_prev_snapshot
-    if preset_name not in MIC_PRESETS:
+    resolved = resolve_mic_preset_name(preset_name)
+    if not resolved:
         return False
     dur = max(0.05, min(300.0, float(duration_sec or 15.0)))
     with _temp_mic_fx_lock:
@@ -2021,7 +2034,7 @@ def apply_temp_mic_preset(preset_name: str, duration_sec: float = 15.0):
                 _temp_mic_fx_prev_snapshot = {k: config.get(k) for k in _MIC_SLIDER_KEYS}
         _temp_mic_fx_gen += 1
         my_gen = _temp_mic_fx_gen
-    apply_mic_preset(preset_name)
+    apply_mic_preset(resolved)
 
     def _revert():
         global _temp_mic_fx_prev_snapshot
@@ -2881,40 +2894,47 @@ sheekbot_status = "Bağlı değil"
 
 
 def _verify_sheekbot_token(token: str) -> str:
-    """Verify SheekBot personal token from Python backend (never webview) via /api/deck/v1/me."""
+    """Verify SheekBot token from Python backend via /api/app/v1/me (listen-only) with fallback to /api/deck/v1/me."""
     global sheekbot_status
     tok = str(token or "").strip()
     if not tok:
         sheekbot_status = "Bağlı değil"
         return sheekbot_status
-    try:
-        req = urllib.request.Request(
-            "https://sheekbot.com/api/deck/v1/me",
-            headers={
-                "Authorization": f"Bearer {tok}",
-                "User-Agent": f"SoundpadStudio/{APP_VERSION}",
-                "Accept": "application/json",
-            },
-            method="GET",
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            raw = resp.read().decode("utf-8", errors="ignore")
-            try:
-                info = json.loads(raw)
-                uname = info.get("username") or info.get("name") or info.get("user") or "OK"
-            except Exception:
-                uname = "OK"
-            sheekbot_status = f"Bağlandı ({uname})"
-            log_engine(f"SheekBot doğrulandı: {uname}")
-    except urllib.error.HTTPError as he:
-        if he.code in (401, 403):
-            sheekbot_status = "Geçersiz veya iptal edilmiş token (401)"
-        elif he.code == 429:
-            sheekbot_status = "Rate limit (429) — biraz sonra tekrar dene"
-        else:
-            sheekbot_status = f"SheekBot HTTP {he.code}"
-    except Exception as e:
-        sheekbot_status = f"Bağlantı hatası: {e}"
+    last_err = ""
+    for endpoint in ("https://sheekbot.com/api/app/v1/me", "https://sheekbot.com/api/deck/v1/me"):
+        try:
+            req = urllib.request.Request(
+                endpoint,
+                headers={
+                    "Authorization": f"Bearer {tok}",
+                    "User-Agent": f"SoundpadStudio/{APP_VERSION}",
+                    "Accept": "application/json",
+                },
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                raw = resp.read().decode("utf-8", errors="ignore")
+                try:
+                    info = json.loads(raw)
+                    uname = info.get("username") or info.get("name") or info.get("user") or ("OK" if info.get("ok") else "OK")
+                except Exception:
+                    uname = "OK"
+                sheekbot_status = f"Bağlandı ({uname})"
+                log_engine(f"SheekBot doğrulandı ({endpoint}): {uname}")
+                return sheekbot_status
+        except urllib.error.HTTPError as he:
+            if he.code in (401, 403, 404):
+                last_err = f"Geçersiz veya iptal edilmiş token ({he.code})"
+                continue
+            elif he.code == 429:
+                sheekbot_status = "Rate limit (429) — biraz sonra tekrar dene"
+                return sheekbot_status
+            else:
+                last_err = f"SheekBot HTTP {he.code}"
+        except Exception as e:
+            last_err = f"Bağlantı hatası: {e}"
+            break
+    sheekbot_status = last_err or "Bağlantı başarısız"
     return sheekbot_status
 
 
