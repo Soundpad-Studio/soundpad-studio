@@ -3173,18 +3173,44 @@ def _parse_iso_utc(ts_str: str) -> Optional[float]:
 
 
 def _match_local_sound_allowlist(raw_arg: str) -> Optional[str]:
-    """Match raw viewer text strictly against local soundboard filenames or custom labels (allowlist only)."""
+    """Match raw viewer text strictly against local soundboard filenames or custom labels (allowlist only).
+
+    User-owned clips take priority over imported ``sheekbot_*`` clips, and punctuation/whitespace/dashes
+    are normalized on both sides so ``airhorn``, ``air-horn``, and ``Air Horn`` all resolve cleanly.
+    """
     q = str(raw_arg or "").strip().lower().lstrip("!")
     if not q or "/" in q or "\\" in q or ".." in q:
         return None
+
+    def _norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+    q_norm = _norm(q)
+    if not q_norm:
+        return None
+
     sounds = list_sound_files()
     labels = config.get("labels", {})
-    # 1. Exact custom label or filename stem match
-    for fn in sounds:
-        stem = os.path.splitext(fn)[0].lower()
+    # User's own clips first, imported sheekbot_* clips second
+    ordered = sorted(sounds, key=lambda fn: (1 if fn.lower().startswith("sheekbot_") else 0, fn.lower()))
+
+    # Pass 1: exact match against filename, stem, stripped sheekbot id, or label
+    for fn in ordered:
+        fn_low = fn.lower()
+        stem = os.path.splitext(fn_low)[0]
+        sb_id = stem[len("sheekbot_"):] if stem.startswith("sheekbot_") else ""
         lbl = str(labels.get(fn, "")).strip().lower()
-        if q == fn.lower() or q == stem or (lbl and q == lbl):
+        if q == fn_low or q == stem or (sb_id and q == sb_id) or (lbl and q == lbl):
             return fn
+
+    # Pass 2: normalized alphanumeric match (ignoring spaces, -, _, punctuation)
+    for fn in ordered:
+        stem = os.path.splitext(fn.lower())[0]
+        sb_id = stem[len("sheekbot_"):] if stem.startswith("sheekbot_") else ""
+        lbl = str(labels.get(fn, "")).strip()
+        if q_norm == _norm(stem) or (sb_id and q_norm == _norm(sb_id)) or (lbl and q_norm == _norm(lbl)):
+            return fn
+
     return None
 
 

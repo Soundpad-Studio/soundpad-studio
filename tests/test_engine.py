@@ -447,6 +447,22 @@ class SoundpadEngineAuditTests(unittest.TestCase):
             self.assertTrue(eng.config["sheekbot_enabled"])
             self.assertIn("replaced", eng.sheekbot_status)
 
+    def test_19_sheekbot_allowlist_normalization_and_user_priority(self):
+        with mock.patch.object(eng, "list_sound_files", return_value=["sheekbot_air_horn.mp3", "sheekbot_coin.mp3"]):
+            eng.config.setdefault("labels", {})["sheekbot_air_horn.mp3"] = "Air Horn!"
+            self.assertEqual(eng._match_local_sound_allowlist("airhorn"), "sheekbot_air_horn.mp3")
+            self.assertEqual(eng._match_local_sound_allowlist("air-horn"), "sheekbot_air_horn.mp3")
+            self.assertEqual(eng._match_local_sound_allowlist("Air Horn"), "sheekbot_air_horn.mp3")
+            self.assertEqual(eng._match_local_sound_allowlist("coin"), "sheekbot_coin.mp3")
+
+        # User's own clip must win over imported sheekbot_* clip
+        with mock.patch.object(eng, "list_sound_files", return_value=["sheekbot_air_horn.mp3", "airhorn.mp3"]):
+            self.assertEqual(eng._match_local_sound_allowlist("airhorn"), "airhorn.mp3")
+            self.assertEqual(eng._match_local_sound_allowlist("Air Horn"), "airhorn.mp3")
+
+        # Path traversal still rejected
+        self.assertIsNone(eng._match_local_sound_allowlist("../../etc/passwd"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
