@@ -339,42 +339,40 @@ def _find_transition_markers(keyframes: list[dict], duration: float, has_b: bool
     return markers[:8]
 
 
-def _paste_cover_transformed(
+def _paste_cover_coin_flip(
     canvas: Image.Image,
     cover_card: Image.Image,
     vinyl_disc: Image.Image,
     cx: float,
     cy: float,
-    scale: float,
-    tilt_deg: float,
+    scale_y: float,
+    x_squeeze: float,
     vinyl_angle: float,
-    opacity: float,
     vinyl_offset_x: float,
+    shade: float = 1.0,
 ):
-    """Composite a spinning vinyl + tilted/scaled cover card with opacity onto canvas."""
-    if opacity <= 0.02 or scale <= 0.05:
-        return
+    """Composite a spinning vinyl + 3D Y-axis coin-flipped cover card onto canvas."""
+    x_squeeze = max(0.025, min(1.0, float(x_squeeze)))
+    scale_y = max(0.05, float(scale_y))
 
-    # 1. Vinyl peeking out from behind the sleeve
-    if abs(vinyl_offset_x) > 1.0:
-        v_sz = max(16, int(round(vinyl_disc.width * scale)))
-        v_scaled = vinyl_disc.resize((v_sz, v_sz), Image.Resampling.BILINEAR)
-        v_rot = v_scaled.rotate(-vinyl_angle, resample=Image.Resampling.BICUBIC, expand=False)
-        if opacity < 0.99:
-            a = v_rot.getchannel("A").point(lambda p: int(p * opacity))
-            v_rot.putalpha(a)
-        vx = int(round(cx + vinyl_offset_x * scale - v_rot.width / 2))
-        vy = int(round(cy - v_rot.height / 2))
-        canvas.alpha_composite(v_rot, (vx, vy))
+    # 1. Vinyl peeking out from behind the sleeve (squeezes horizontally with the coin)
+    if abs(vinyl_offset_x) > 1.0 and x_squeeze > 0.12:
+        v_h = max(16, int(round(vinyl_disc.height * scale_y)))
+        v_w = max(6, int(round(vinyl_disc.width * scale_y * x_squeeze)))
+        v_rot = vinyl_disc.rotate(-vinyl_angle, resample=Image.Resampling.BICUBIC, expand=False)
+        v_scaled = v_rot.resize((v_w, v_h), Image.Resampling.BILINEAR)
+        if shade < 0.99:
+            v_scaled = ImageEnhance.Brightness(v_scaled).enhance(shade)
+        vx = int(round(cx + vinyl_offset_x * scale_y * x_squeeze - v_scaled.width / 2))
+        vy = int(round(cy - v_scaled.height / 2))
+        canvas.alpha_composite(v_scaled, (vx, vy))
 
-    # 2. Cover sleeve card
-    c_sz = max(16, int(round(cover_card.width * scale)))
-    c_scaled = cover_card.resize((c_sz, c_sz), Image.Resampling.BICUBIC)
-    if abs(tilt_deg) > 0.2:
-        c_scaled = c_scaled.rotate(tilt_deg, resample=Image.Resampling.BICUBIC, expand=True)
-    if opacity < 0.99:
-        a = c_scaled.getchannel("A").point(lambda p: int(p * opacity))
-        c_scaled.putalpha(a)
+    # 2. Cover sleeve card (3D coin flip squeeze on X-axis)
+    c_h = max(16, int(round(cover_card.height * scale_y)))
+    c_w = max(6, int(round(cover_card.width * scale_y * x_squeeze)))
+    c_scaled = cover_card.resize((c_w, c_h), Image.Resampling.BICUBIC)
+    if shade < 0.99:
+        c_scaled = ImageEnhance.Brightness(c_scaled).enhance(shade)
 
     px = int(round(cx - c_scaled.width / 2))
     py = int(round(cy - c_scaled.height / 2))
@@ -526,30 +524,43 @@ def render_mix_video(
             draw.ellipse([px0 + 14, top_y + 14, px0 + 26, top_y + 26], fill=(*pill_color, 255))
             draw.text((px0 + 34, top_y + 9), pill_text, font=font_badge, fill=(248, 250, 255, 255))
 
-            # 3. Animated Album Cover Choreography (A <-> B)
+            # 3. Animated Album Cover: 3D Coin-Flip (0° Deck A -> 90° Edge -> 180° Deck B)
             pulse = 1.0 + bass_val * 0.045
             vinyl_deg = (t * 32.0) % 360.0
             vinyl_offset = card_size * 0.30
 
-            # Compute A & B transforms
-            a_scale = pulse * (1.0 - 0.34 * cf_eased)
-            a_x = center_x - shift_x * cf_eased
-            a_tilt = -10.0 * cf_eased
-            a_op = 1.0 - _smoothstep(max(0.0, (cf_eased - 0.10) / 0.82))
+            theta = (cf_eased if has_b else 0.0) * math.pi
+            cos_t = math.cos(theta)
+            sin_t = math.sin(theta)
+            x_squeeze = max(0.025, abs(cos_t))
+            z_scale = pulse * (1.0 - 0.07 * sin_t)
+            shade = 1.0 - 0.28 * sin_t
 
-            b_scale = pulse * (0.66 + 0.34 * cf_eased)
-            b_x = center_x + shift_x * (1.0 - cf_eased)
-            b_tilt = 10.0 * (1.0 - cf_eased)
-            b_op = _smoothstep(max(0.0, (cf_eased - 0.08) / 0.82)) if has_b else 0.0
-
-            # Draw recessed cover first, dominant cover on top
-            if not has_b or cf_eased < 0.5:
-                if has_b:
-                    _paste_cover_transformed(canvas, card_b, vinyl_b, b_x, cover_y, b_scale, b_tilt, vinyl_deg + 45.0, b_op, vinyl_offset)
-                _paste_cover_transformed(canvas, card_a, vinyl_a, a_x, cover_y, a_scale, a_tilt, vinyl_deg, a_op, vinyl_offset)
+            if not has_b or cos_t >= 0.0:
+                _paste_cover_coin_flip(
+                    canvas, card_a, vinyl_a,
+                    center_x, cover_y,
+                    z_scale, x_squeeze,
+                    vinyl_deg, vinyl_offset,
+                    shade=shade,
+                )
             else:
-                _paste_cover_transformed(canvas, card_a, vinyl_a, a_x, cover_y, a_scale, a_tilt, vinyl_deg, a_op, vinyl_offset)
-                _paste_cover_transformed(canvas, card_b, vinyl_b, b_x, cover_y, b_scale, b_tilt, vinyl_deg + 45.0, b_op, vinyl_offset)
+                _paste_cover_coin_flip(
+                    canvas, card_b, vinyl_b,
+                    center_x, cover_y,
+                    z_scale, x_squeeze,
+                    vinyl_deg + 45.0, vinyl_offset,
+                    shade=shade,
+                )
+
+            # Glowing coin rim highlight near 90° edge-on handoff
+            if has_b and sin_t > 0.78:
+                rim_h = int(round(card_size * z_scale * 0.96))
+                rim_w = max(4, int(round(8 * sin_t)))
+                rx0 = int(round(center_x - rim_w / 2))
+                ry0 = int(round(cover_y - rim_h / 2))
+                rim_col = _lerp_color(accent_a, accent_b, cf_eased)
+                draw.rounded_rectangle([rx0, ry0, rx0 + rim_w, ry0 + rim_h], radius=rim_w // 2, fill=(*rim_col, int(230 * sin_t)))
 
             # 4. Track Metadata (smooth swap at cf=0.5, dual preview while mixing)
             meta_y = cover_y + card_size * 0.5 + (30 if aspect_norm == "landscape" else 48)
