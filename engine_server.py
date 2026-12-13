@@ -2509,8 +2509,7 @@ def _play_track_on_deck(deck: str, tr: dict):
             art=art,
             duration=dur,
             direct_url=direct_url,
-            track_id=tr.get("id") or "",
-            track_uri=tr.get("uri") or "",
+            track_key=tr.get("id") or tr.get("uri") or "",
         )
     else:
         start_deck_b_stream(
@@ -2627,7 +2626,7 @@ def _automix_worker():
                 if automix_stop_event.is_set():
                     break
                 if automix_lead == "A":
-                    stop_music_stream(clear_info=False)
+                    stop_music_stream(clear_track_id=False)
                     with state_lock:
                         config["music_pitch_semi"] = 0.0
                 else:
@@ -2735,8 +2734,7 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                         art=current_music_art,
                         duration=current_music_duration,
                         direct_url=current_music_query if is_dir_a else "",
-                        track_id=current_music_id,
-                        track_uri=current_music_uri,
+                        track_key=current_music_track_id,
                     )
                     time.sleep(2.8)
                 elif a_at > current_music_pos:
