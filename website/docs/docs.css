@@ -1,55 +1,97 @@
-.docs-header {
-  position: sticky; top: 0; z-index: 50;
-  background: rgba(7, 8, 11, 0.9); backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-  padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
+body.docs-body {
+  background-color: #07080b;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+  cursor: auto;
 }
-.docs-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; color: #f5f7fb; text-decoration: none; }
-.docs-brand img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16); }
+.docs-header {
+  position: sticky; top: 0; z-index: 60;
+  background: rgba(7, 8, 11, 0.88); backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.docs-brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-size: 14px; color: #f5f7fb; text-decoration: none; letter-spacing: -0.02em; }
+.docs-brand img { width: 30px; height: 30px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); }
+.docs-badge {
+  font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
+  color: #1fe38a; background: rgba(31,227,138,0.1); border: 1px solid rgba(31,227,138,0.3);
+  padding: 2px 7px; border-radius: 4px;
+}
 .docs-layout {
-  max-width: 1260px; margin: 0 auto; padding: 34px 28px 80px;
-  display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 36px; align-items: start;
+  max-width: 1260px; margin: 0 auto; padding: 36px 28px 80px;
+  display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 34px; align-items: start;
 }
 .docs-sidebar {
-  position: sticky; top: 84px;
-  background: rgba(18, 20, 27, 0.82); border: 1px solid rgba(255,255,255,0.09);
-  border-radius: 14px; padding: 18px;
+  position: sticky; top: 82px;
+  background: rgba(15, 17, 23, 0.88); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 18px;
 }
+.doc-search {
+  width: 100%; background: #07080b; border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 8px; padding: 8px 11px; color: #f5f7fb;
+  font-family: "JetBrains Mono", monospace; font-size: 12px; margin-bottom: 16px; outline: none;
+}
+.doc-search:focus { border-color: #ff5e1a; }
 .doc-group { margin-bottom: 18px; }
 .doc-group:last-child { margin-bottom: 0; }
 .doc-group-title {
   font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
-  color: #ff5e1a; letter-spacing: 0.1em; margin-bottom: 8px;
+  color: #ff5e1a; letter-spacing: 0.12em; margin-bottom: 8px;
 }
 .doc-nav-link {
-  display: block; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #98a2b3;
-  text-decoration: none; transition: all 0.15s ease; margin-bottom: 2px;
+  display: block; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #8b95a7;
+  text-decoration: none; transition: all 0.15s ease; margin-bottom: 3px; border: 1px solid transparent;
 }
 .doc-nav-link:hover { color: #f5f7fb; background: rgba(255,255,255,0.05); }
-.doc-nav-link.active { color: #050608; background: #22d3ee; font-weight: 700; }
-.doc-article {
-  background: rgba(18, 20, 27, 0.72); border: 1px solid rgba(255,255,255,0.09);
-  border-radius: 16px; padding: 34px 38px; color: #d7dfec; line-height: 1.7;
+.doc-nav-link.active {
+  color: #050608; background: #22d3ee; font-weight: 700; box-shadow: 0 0 18px rgba(34,211,238,0.22);
 }
-.doc-article h1 { font-family: "Syne", sans-serif; font-size: clamp(28px, 3.6vw, 42px); color: #fff; margin: 0 0 18px; line-height: 1.1; }
-.doc-article h2 { font-family: "Syne", sans-serif; font-size: 23px; color: #fff; margin: 30px 0 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-.doc-article h3 { font-size: 17px; color: #22d3ee; margin: 22px 0 8px; }
+.doc-main { display: flex; flex-direction: column; gap: 20px; }
+.doc-crumb {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  font-family: "JetBrains Mono", monospace; font-size: 11px; color: #8b95a7;
+}
+.doc-article {
+  background: rgba(15, 17, 23, 0.82); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 18px;
+  padding: 36px 42px; color: #d7dfec; line-height: 1.72;
+}
+.doc-article h1 { font-family: "Syne", sans-serif; font-size: clamp(28px, 3.6vw, 44px); color: #fff; margin: 0 0 18px; line-height: 1.06; letter-spacing: -0.03em; }
+.doc-article h2 { font-family: "Syne", sans-serif; font-size: 24px; color: #fff; margin: 34px 0 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); letter-spacing: -0.02em; }
+.doc-article h3 { font-size: 17px; color: #22d3ee; margin: 24px 0 10px; font-weight: 700; }
 .doc-article p { margin: 0 0 14px; font-size: 15px; }
 .doc-article ul, .doc-article ol { margin: 0 0 16px; padding-left: 22px; }
-.doc-article li { margin-bottom: 6px; font-size: 15px; }
+.doc-article li { margin-bottom: 7px; font-size: 15px; }
 .doc-article a { color: #ff5e1a; text-decoration: underline; text-underline-offset: 3px; }
-.doc-article code { font-family: "JetBrains Mono", monospace; font-size: 13px; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 5px; color: #f5f7fb; }
-.doc-article pre { background: #050608; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 16px 18px; overflow-x: auto; margin: 0 0 18px; }
+.doc-article code { font-family: "JetBrains Mono", monospace; font-size: 12.5px; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 5px; color: #f5f7fb; }
+.code-wrap { position: relative; margin: 0 0 18px; }
+.code-copy {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
+  padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(18,20,27,0.9); color: #22d3ee; cursor: pointer;
+}
+.code-copy:hover { border-color: #22d3ee; }
+.doc-article pre { background: #050608; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 16px 18px; overflow-x: auto; margin: 0; }
 .doc-article pre code { background: transparent; padding: 0; font-size: 12.5px; color: #dbe5f5; }
 .doc-article pre.plain-doc { white-space: pre-wrap; font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.65; }
 .doc-article blockquote { margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid #ff5e1a; background: rgba(255,94,26,0.08); border-radius: 0 8px 8px 0; color: #f3f5f9; }
-.doc-article hr { border: 0; border-top: 1px solid rgba(255,255,255,0.09); margin: 26px 0; }
-.table-wrap { overflow-x: auto; margin-bottom: 18px; }
+.doc-article hr { border: 0; border-top: 1px solid rgba(255,255,255,0.09); margin: 28px 0; }
+.table-wrap { overflow-x: auto; margin-bottom: 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); }
 .doc-article table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.doc-article th, .doc-article td { border: 1px solid rgba(255,255,255,0.1); padding: 9px 12px; text-align: left; }
-.doc-article th { background: rgba(255,255,255,0.05); color: #fff; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+.doc-article th, .doc-article td { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 10px 14px; text-align: left; }
+.doc-article th { background: rgba(255,255,255,0.05); color: #fff; font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.06em; }
+.doc-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pager-card {
+  background: rgba(15,17,23,0.82); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px;
+  padding: 16px 20px; text-decoration: none; display: flex; flex-direction: column; gap: 4px; transition: border-color 0.15s ease;
+}
+.pager-card:hover { border-color: #ff5e1a; }
+.pager-card span { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #8b95a7; }
+.pager-card strong { font-family: "Syne", sans-serif; font-size: 16px; color: #fff; }
 @media (max-width: 900px) {
   .docs-layout { grid-template-columns: 1fr; padding: 20px 16px 60px; }
   .docs-sidebar { position: static; }
   .doc-article { padding: 22px 18px; }
+  .doc-pager { grid-template-columns: 1fr; }
 }

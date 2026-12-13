@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kullanım Kılavuzu (TR) — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/user-guide-tr.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">GUIDES</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,16 +46,21 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / GUIDES / KULLANIM KILAVUZU (TR)</span>
+        <span>SOURCE: docs/USER_GUIDE.tr.md</span>
+      </div>
+      <article class="doc-article"><h1>Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)</h1>
 <blockquote><strong>Dil:</strong> <a href="user-guide.html">English Guide (USER_GUIDE.md)</a> | <strong>Türkçe</strong></blockquote>
 <p><strong>Soundpad Studio v1.6.0</strong> için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!</p>
 <hr />
 <h2>1. Tek Tıkla Tak-Çalıştır Kurulum</h2>
 <h3>macOS 14+ (Native SwiftUI Uygulaması)</h3>
-<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_macos.sh
-./install_macos.sh</code></pre>
+./install_macos.sh</code></pre></div>
 <p><code>install_macos.sh</code> Homebrew, Python 3, FFmpeg ve BlackHole 2ch&#x27;yi otomatik kurar, <code>.venv</code> oluşturur, <code>byk1lla Soundpad Studio.app</code> uygulamasını derleyip otomatik açar.</p>
 <h3>Windows 10/11</h3>
 <ol>
@@ -59,15 +68,15 @@ chmod +x install_macos.sh
 <li>Discord / Roblox / OBS&#x27;e ses göndermek için <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a> kurup uygulama içinden <strong>Otomatik Kur (Auto-Setup)</strong> butonuna basın.</li>
 </ol>
 <h3>Linux (PipeWire / PulseAudio)</h3>
-<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_linux.sh
-./install_linux.sh</code></pre>
+./install_linux.sh</code></pre></div>
 <hr />
 <h2>2. Ana Stüdyo Arayüzü</h2>
 <p>!<a href="screenshots/tr/main-studio.png">Soundpad Studio Türkçe Ana Arayüz</a></p>
 <h3>Ses Akış Mimarisi</h3>
-<pre><code>flowchart LR
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>flowchart LR
     A[&quot;Deck A (Şarkı + 14 Müzik FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-DJ BPM Sync&quot;]
     B[&quot;Deck B (Mashup + Vokal/Beat EQ)&quot;] --&gt; CF
     MIC[&quot;Mikrofon + 20 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Çift Hatlı Mikser&quot;]
@@ -75,7 +84,7 @@ chmod +x install_linux.sh
     CF --&gt; MIX
     MIX --&gt;|&quot;Kulaklık (OUT / CUE)&quot;| EAR[&quot;Sadece Senin Kulağın (Ön Dinleme)&quot;]
     MIX --&gt;|&quot;Sanal Kablo (SEND / ON AIR)&quot;| DC[&quot;Discord / OBS / Roblox / Oyunlar&quot;]
-    MIX --&gt;|&quot;Arka Plan Thread&quot;| REC[&quot;Mix Kaydedici (MP3 320k / WAV)&quot;]</code></pre>
+    MIX --&gt;|&quot;Arka Plan Thread&quot;| REC[&quot;Mix Kaydedici (MP3 320k / WAV)&quot;]</code></pre></div>
 <hr />
 <h2>3. Normal Çalma vs. DJ Mix Modu</h2>
 <p>Müzik panelinin <strong>en üst solunda</strong> iki mod arasında tek tıkla geçebilirsin:</p>
@@ -141,6 +150,22 @@ chmod +x install_linux.sh
 <blockquote>1. <em>60 Saniyede Tak-Çalıştır Kurulum &amp; Discord/Roblox Ses Yönlendirme</em></blockquote>
 <blockquote>2. <em>DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-DJ BPM Mix</em></blockquote>
 <blockquote>3. <em>20 Mikrofon Efekti &amp; 14 Şarkı Efekti Canlı Demo</em></blockquote></article>
+      <div class="doc-pager"><a class="pager-card" href="user-guide.html"><span>← PREVIOUS</span><strong>User Guide (EN)</strong></a><a class="pager-card" style="text-align:right;" href="changelog.html"><span>NEXT →</span><strong>Changelog</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>

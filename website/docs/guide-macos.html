@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>macOS 14+ Setup Guide — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/guide-macos.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">GUIDES</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link active" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,7 +46,12 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>macOS Setup Guide — byk1lla Soundpad Studio</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / GUIDES / MACOS 14+ SETUP GUIDE</span>
+        <span>SOURCE: docs/GUIDE_MACOS.md</span>
+      </div>
+      <article class="doc-article"><h1>macOS Setup Guide — byk1lla Soundpad Studio</h1>
 <blockquote>Full native experience: SwiftUI Desktop App + Real-Time Python DSP Audio Engine (<code>127.0.0.1:18492</code>) + Apple Media Keys &amp; Now Playing.</blockquote>
 <hr />
 <h2>1. Prerequisites</h2>
@@ -55,18 +64,18 @@
 <li><strong>BlackHole 2ch</strong> (virtual audio loopback device for Discord / OBS / Zoom)</li>
 </ul>
 <p>Install everything via Homebrew:</p>
-<pre><code>xcode-select --install
-brew install python ffmpeg blackhole-2ch</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>xcode-select --install
+brew install python ffmpeg blackhole-2ch</code></pre></div>
 <blockquote>After installing <code>blackhole-2ch</code>, restart CoreAudio so macOS detects the virtual device:</blockquote>
 <blockquote>```bash</blockquote>
 <blockquote>sudo killall coreaudiod</blockquote>
 <blockquote><code>`</code></blockquote>
 <hr />
 <h2>2. Clone &amp; Build</h2>
-<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x build.sh
-./build.sh</code></pre>
+./build.sh</code></pre></div>
 <p><code>build.sh</code> automatically:</p>
 <ol>
 <li>Creates <code>.venv</code> and installs <code>requirements.txt</code> (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>).</li>
@@ -75,7 +84,7 @@ chmod +x build.sh
 <li>Creates <code>config.json</code> from <code>config.example.json</code> if missing.</li>
 </ol>
 <p>Launch the app:</p>
-<pre><code>open ~/Applications/&quot;byk1lla Soundpad Studio.app&quot;</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>open ~/Applications/&quot;byk1lla Soundpad Studio.app&quot;</code></pre></div>
 <p>The SwiftUI app automatically starts <code>engine_server.py</code> on <code>http://127.0.0.1:18492</code> if it is not already running.</p>
 <hr />
 <h2>3. Audio Routing &amp; Discord Setup</h2>
@@ -105,11 +114,11 @@ chmod +x build.sh
 <li>Add Redirect URI: <code>http://127.0.0.1:8888/callback</code></li>
 <li>Copy your <strong>Client ID</strong> and <strong>Client Secret</strong> into <code>~/soundpad/config.json</code>:</li>
 </ol>
-<pre><code>   {
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>   {
      &quot;spotify_client_id&quot;: &quot;YOUR_CLIENT_ID&quot;,
      &quot;spotify_client_secret&quot;: &quot;YOUR_CLIENT_SECRET&quot;,
      &quot;spotify_redirect_uri&quot;: &quot;http://127.0.0.1:8888/callback&quot;
-   }</code></pre>
+   }</code></pre></div>
 <p>*(Alternatively, export <code>SPOTIFY_CLIENT_ID</code> and <code>SPOTIFY_CLIENT_SECRET</code> environment variables.)*</p>
 <ol>
 <li>Restart the engine from the **Settings (<code>⚙</code>)** modal inside the app.</li>
@@ -129,6 +138,22 @@ chmod +x build.sh
 <li><strong>Check live logs:</strong> Click the <code>⚙</code> icon in the top bar or run <code>tail -f /tmp/byk1lla_engine.log</code>.</li>
 <li><strong>Test engine API:</strong> <code>curl -s http://127.0.0.1:18492/state</code></li>
 </ul></article>
+      <div class="doc-pager"><div></div><a class="pager-card" style="text-align:right;" href="guide-windows.html"><span>NEXT →</span><strong>Windows 10/11 Setup Guide</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>

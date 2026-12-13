@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Windows 10/11 Setup Guide — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/guide-windows.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">GUIDES</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link active" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,7 +46,12 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>Windows 10 / 11 Detailed Setup Guide — byk1lla Soundpad Studio</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / GUIDES / WINDOWS 10/11 SETUP GUIDE</span>
+        <span>SOURCE: docs/GUIDE_WINDOWS.md</span>
+      </div>
+      <article class="doc-article"><h1>Windows 10 / 11 Detailed Setup Guide — byk1lla Soundpad Studio</h1>
 <blockquote><strong>Automatic Setup + Full Desktop UI:</strong> <code>start_windows.bat</code> automatically sets up Python, checks <code>ffmpeg</code> &amp; <code>VB-Cable</code>, auto-detects your best WASAPI/DirectSound <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>Virtual Cable</strong>, and opens the full <strong>byk1lla Soundpad Studio</strong> desktop window (<code>http://127.0.0.1:18492</code>) in borderless Chrome/Edge app mode.</blockquote>
 <hr />
 <h2>1. Prerequisites (2 Minutes)</h2>
@@ -59,7 +68,7 @@
 <ul>
 <li>Open PowerShell and run:</li>
 </ul>
-<pre><code>     winget install -e --id Gyan.FFmpeg</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>     winget install -e --id Gyan.FFmpeg</code></pre></div>
 <ul>
 <li>Close &amp; reopen PowerShell (or <code>start_windows.bat</code> will attempt to install it automatically).</li>
 </ul>
@@ -73,8 +82,8 @@
 <hr />
 <h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
 <p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> (or clone the repo):</p>
-<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
-cd $HOME\soundpad</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+cd $HOME\soundpad</code></pre></div>
 <p>Double-click **<code>start_windows.bat</code>** (or run <code>.\start_windows.bat</code> in PowerShell).</p>
 <p>What happens automatically:</p>
 <ul>
@@ -120,6 +129,22 @@ cd $HOME\soundpad</code></pre>
 <tr><td><strong>Music won&#x27;t play / &quot;Audio stream not found&quot;</strong></td><td>Make sure <code>ffmpeg</code> is in PATH (<code>ffmpeg -version</code> in PowerShell) and <code>.venv\Scripts\yt-dlp.exe</code> is up to date (<code>.venv\Scripts\pip install -U yt-dlp</code>).</td></tr>
 <tr><td><strong>Crackling or sample-rate mismatch</strong></td><td>The engine automatically resamples 48 kHz ↔ 44.1 kHz, but for lowest latency set Headphones, Mic, and <code>CABLE Input</code>/<code>CABLE Output</code> all to <strong>48000 Hz</strong> (or <strong>44100 Hz</strong>) in <em>Windows Sound Control Panel → Properties → Advanced</em>.</td></tr>
 </table></div></article>
+      <div class="doc-pager"><a class="pager-card" href="guide-macos.html"><span>← PREVIOUS</span><strong>macOS 14+ Setup Guide</strong></a><a class="pager-card" style="text-align:right;" href="guide-linux.html"><span>NEXT →</span><strong>Linux PipeWire Setup Guide</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>

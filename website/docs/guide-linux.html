@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Linux PipeWire Setup Guide — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/guide-linux.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">GUIDES</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link active" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,24 +46,29 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>Linux Detailed Setup Guide — byk1lla Soundpad Studio</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / GUIDES / LINUX PIPEWIRE SETUP GUIDE</span>
+        <span>SOURCE: docs/GUIDE_LINUX.md</span>
+      </div>
+      <article class="doc-article"><h1>Linux Detailed Setup Guide — byk1lla Soundpad Studio</h1>
 <blockquote><strong>Automatic Setup + Full Desktop UI:</strong> <code>./start_linux.sh</code> automatically creates the PipeWire/PulseAudio virtual microphone (<code>Soundpad_SEND</code>), installs Python dependencies, auto-detects your best <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>Virtual Sink</strong> (44.1 kHz or 48 kHz automatically!), and opens the full <strong>byk1lla Soundpad Studio</strong> desktop window (<code>http://127.0.0.1:18492</code>).</blockquote>
 <hr />
 <h2>1. Install System Packages (1 Minute)</h2>
 <h3>Ubuntu / Debian / Pop!_OS / Mint</h3>
-<pre><code>sudo apt update
-sudo apt install -y python3 python3-venv python3-pip ffmpeg libportaudio2 libsndfile1 pulseaudio-utils pavucontrol</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>sudo apt update
+sudo apt install -y python3 python3-venv python3-pip ffmpeg libportaudio2 libsndfile1 pulseaudio-utils pavucontrol</code></pre></div>
 <h3>Arch / Manjaro / EndeavourOS</h3>
-<pre><code>sudo pacman -S --needed python ffmpeg portaudio libsndfile libpulse pavucontrol</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>sudo pacman -S --needed python ffmpeg portaudio libsndfile libpulse pavucontrol</code></pre></div>
 <h3>Fedora</h3>
-<pre><code>sudo dnf install -y python3 ffmpeg portaudio libsndfile pulseaudio-utils pavucontrol</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>sudo dnf install -y python3 ffmpeg portaudio libsndfile pulseaudio-utils pavucontrol</code></pre></div>
 <hr />
 <h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
 <p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> or clone:</p>
-<pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x start_linux.sh
-./start_linux.sh</code></pre>
+./start_linux.sh</code></pre></div>
 <p>What <code>start_linux.sh</code> does automatically:</p>
 <ol>
 <li>Creates the **<code>Soundpad_SEND</code>** virtual microphone sink on PipeWire (<code>pipewire-pulse</code>) or PulseAudio via <code>pactl</code>.</li>
@@ -97,6 +106,22 @@ chmod +x start_linux.sh
 <tr><td><strong>Mic FX not audible to yourself</strong></td><td>Enable <strong>Hear Yourself (Monitor)</strong> in the Live Mic FX card and make sure <code>Microphone</code> slider &gt; <code>0%</code> and <code>Noise Gate</code> = <code>0%</code>.</td></tr>
 <tr><td><strong>Check live logs</strong></td><td>Click the <code>⚙</code> icon in the top bar or run <code>tail -f /tmp/byk1lla_engine.log</code>.</td></tr>
 </table></div></article>
+      <div class="doc-pager"><a class="pager-card" href="guide-windows.html"><span>← PREVIOUS</span><strong>Windows 10/11 Setup Guide</strong></a><a class="pager-card" style="text-align:right;" href="user-guide.html"><span>NEXT →</span><strong>User Guide (EN)</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>

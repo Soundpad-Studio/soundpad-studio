@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Contributing Guidelines — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/contributing.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">LEGAL</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,7 +46,12 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>Contributing to Soundpad Studio</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / LEGAL / CONTRIBUTING GUIDELINES</span>
+        <span>SOURCE: CONTRIBUTING.md</span>
+      </div>
+      <article class="doc-article"><h1>Contributing to Soundpad Studio</h1>
 <p>Thank you for your interest in contributing to <strong>Soundpad Studio</strong>! Every bug report, documentation improvement, translation fix, and pull request helps make open-source desktop audio routing better for everyone.</p>
 <hr />
 <h2>Code of Conduct</h2>
@@ -66,20 +75,20 @@
 <li><strong>Virtual Audio Cable (for full audio routing tests):</strong> BlackHole 2ch (macOS), VB-Audio Virtual Cable (Windows), or PipeWire/PulseAudio (<code>pactl</code> on Linux)</li>
 </ul>
 <h3>1. Fork &amp; Clone</h3>
-<pre><code>git clone https://github.com/&lt;your-username&gt;/soundpad-studio.git
-cd soundpad-studio</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/&lt;your-username&gt;/soundpad-studio.git
+cd soundpad-studio</code></pre></div>
 <h3>2. Create a Virtual Environment</h3>
-<pre><code>python3 -m venv .venv
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>python3 -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt</code></pre>
+pip install -r requirements.txt</code></pre></div>
 <h3>3. Run the Test Suite</h3>
-<pre><code>python3 -m unittest discover -s tests -v</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>python3 -m unittest discover -s tests -v</code></pre></div>
 <h3>4. Syntax &amp; Build Verification</h3>
-<pre><code># Verify Python engine &amp; launcher
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code># Verify Python engine &amp; launcher
 python3 -m py_compile engine_server.py launcher.py
 
 # macOS only: verify SwiftUI app compilation
-swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o /tmp/SoundpadStudioCheck</code></pre>
+swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o /tmp/SoundpadStudioCheck</code></pre></div>
 <hr />
 <h2>Architecture Overview</h2>
 <div class='table-wrap'><table>
@@ -104,7 +113,7 @@ swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o /tmp/SoundpadS
 <ol>
 <li>Create a descriptive feature or fix branch from <code>main</code>:</li>
 </ol>
-<pre><code>   git checkout -b fix/short-description</code></pre>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>   git checkout -b fix/short-description</code></pre></div>
 <ol>
 <li>Keep pull requests focused on a single bug, feature, or documentation improvement.</li>
 <li>Add or update unit tests in <code>tests/test_engine.py</code> when changing engine behavior or security rules.</li>
@@ -115,6 +124,22 @@ swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o /tmp/SoundpadS
 <hr />
 <h2>Licensing</h2>
 <p>Soundpad Studio is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>. By submitting a contribution, you agree that your contribution will be licensed under the GPL-3.0 license as documented in <a href="license.html">LICENSE</a>.</p></article>
+      <div class="doc-pager"><a class="pager-card" href="third-party-notices.html"><span>← PREVIOUS</span><strong>Third-Party Notices</strong></a><a class="pager-card" style="text-align:right;" href="code-of-conduct.html"><span>NEXT →</span><strong>Code of Conduct</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>

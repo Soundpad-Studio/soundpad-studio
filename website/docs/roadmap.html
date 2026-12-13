@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Roadmap — Soundpad Studio</title>
+  <link rel="canonical" href="https://soundpad-studio.github.io/docs/roadmap.html" />
   <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,11 +12,13 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body style="cursor:auto;">
+<body class="docs-body">
+  <div class="noise"></div>
   <header class="docs-header">
     <a class="docs-brand" href="../index.html">
       <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
       <span>SOUNDPAD STUDIO // DOCS</span>
+      <span class="docs-badge">PROJECT</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../index.html">← HOME</a>
@@ -23,7 +26,8 @@
     </div>
   </header>
   <main class="docs-layout">
-    <aside class="docs-sidebar"><div class="doc-group"><div class="doc-group-title">GUIDES</div>
+    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+<div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos.html">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows.html">Windows 10/11 Setup Guide</a>
 <a class="doc-nav-link" href="guide-linux.html">Linux PipeWire Setup Guide</a>
@@ -42,7 +46,12 @@
 <a class="doc-nav-link" href="code-of-conduct.html">Code of Conduct</a>
 <a class="doc-nav-link" href="support.html">Support Policy</a>
 </div></aside>
-    <article class="doc-article"><h1>Soundpad Studio — Public Roadmap</h1>
+    <div class="doc-main">
+      <div class="doc-crumb">
+        <span>DOCS / PROJECT / ROADMAP</span>
+        <span>SOURCE: ROADMAP.md</span>
+      </div>
+      <article class="doc-article"><h1>Soundpad Studio — Public Roadmap</h1>
 <p>This roadmap tracks what has been built, what is actively being refined, and what is planned next. We avoid guessing release dates; items move forward as they are implemented and verified.</p>
 <p>Want to help shape or build something below? Check <a href="contributing.html">CONTRIBUTING.md</a> or open a <a href="https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md" target="_blank" rel="noopener">Feature Request</a>.</p>
 <hr />
@@ -84,6 +93,22 @@
 <li>[ ] <strong>Audio Engine Modularization:</strong> Split <code>engine_server.py</code> into cleanly separated <code>engine/</code> submodules (<code>dsp.py</code>, <code>mixer.py</code>, <code>api.py</code>, <code>updater.py</code>, <code>media.py</code>) while keeping single-command startup.</li>
 <li>[ ] <strong>Custom User FX Preset Saving:</strong> Save, export, and share custom Mic FX and Music FX slider presets as JSON.</li>
 </ul></article>
+      <div class="doc-pager"><a class="pager-card" href="changelog.html"><span>← PREVIOUS</span><strong>Changelog</strong></a><a class="pager-card" style="text-align:right;" href="license.html"><span>NEXT →</span><strong>GNU GPL-3.0 License</strong></a></div>
+    </div>
   </main>
+  <script>
+    function filterDocs(q) {
+      const term = (q || '').toLowerCase();
+      document.querySelectorAll('.doc-nav-link').forEach((a) => {
+        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
+      });
+    }
+    function copyCodeBlock(btn) {
+      const code = btn.parentElement.querySelector('code')?.textContent || '';
+      navigator.clipboard.writeText(code);
+      btn.textContent = 'COPIED ✓';
+      setTimeout(() => btn.textContent = 'COPY', 1500);
+    }
+  </script>
 </body>
 </html>
