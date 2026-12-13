@@ -1,4 +1,24 @@
-# Changelog / Yama Notları — byk1lla Soundpad Studio
+# Changelog / Yama Notları — Soundpad Studio
+
+---
+
+## v1.6.0 (2026-12-13)
+
+### English
+- **Normal Mode vs. DJ Mix Mode Toggle:** Clean single-deck player by default with a one-click top switcher that morphs into the side-by-side **Deck A | Deck B** dual DJ console.
+- **Auto-DJ Playlist Mixer with BPM Beatmatching & Pitch Glide (`POST /playlist_automix`):** Automatically mixes playlists between Deck A and Deck B, estimates BPM via NumPy autocorrelation, pitch-matches incoming tracks (`-3.5..+3.5 st`), and smoothly glides pitch back to `0.0 st` during a 6-second crossfade — plus a **Mix Next** instant transition button.
+- **One-Click Smooth Crossfade (`◄ A (3s)` / `50/50` / `B ► (3s)`):** Trigger smooth 3-second transitions without dragging, and hear the crossfader live in headphones even while Deck B is in CUE-only mode.
+- **Live Mix Recorder (WAV Lossless & MP3 320k):** Record your live Deck A + Deck B + FX mix (with optional `+ Mic`) on a non-blocking background thread to `~/Music/SoundpadStudio_Mixes/`.
+- **UI Smoothness & Performance Overhaul:** Added 4s audio device caching, mtime-based changelog caching, `0.5s` non-overlapping polling, slider drag throttling, and modular SwiftUI deck views.
+- **One-Click Auto-Installers & Open-Source Community Kit:** Added `install_macos.sh`, `install_windows.bat`, `install_linux.sh`, cross-platform GitHub Actions CI, `CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and static website prep under `website/`.
+
+### Türkçe
+- **Normal Çalma ve DJ Mix Modu Geçişi:** Varsayılan olarak sade tek oynatıcı, üstteki tek tıkla yan yana **Deck A | Deck B** çift DJ masasına dönüşür.
+- **BPM / Pitch Uyumlu Auto-DJ Playlist Mikseri (`Playlisti Mixle`):** Listedeki şarkıları Deck A ↔ Deck B arasında otomatik mixler; gelen ve giden şarkının BPM'ini tahmin edip pitch'i eşitleyerek 6 saniyelik yumuşak crossfade yapar ve pitch'i doğal tonuna (`0.0 st`) kaydırır.
+- **Tek Tıkla Yumuşak Crossfade (`◄ A (3s)` / `50/50` / `B ► (3s)`):** Sürüklemekle uğraşmadan 3 saniyede pürüzsüz geçiş yapar; artık CUE modundayken bile kulaklıkta crossfader anında duyulur.
+- **Canlı Mix Kaydedici (MP3 320k & WAV Lossless):** Deck A + Deck B + FX mixini (isteğe bağlı `+ Mik` ile) sesi bozmadan `~/Music/SoundpadStudio_Mixes/` klasörüne kaydeder.
+- **Arayüz Akıcılık & Performans Güncellemesi:** 4 saniyelik cihaz cache'i, mtime changelog cache'i, çakışmasız `0.5s` polling ve slider throttle ile kasma/ısınma giderildi.
+- **Tek Tıkla Kurulum Scriptleri & Açık Kaynak Topluluk Altyapısı:** `install_macos.sh`, `install_windows.bat`, `install_linux.sh`, GitHub Actions CI, topluluk dokümanları ve statik web sitesi (`website/`) eklendi.
 
 ---
 

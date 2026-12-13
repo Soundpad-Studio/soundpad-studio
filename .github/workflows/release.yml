@@ -16,18 +16,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Verify Python engine syntax
-        run: python3 -m py_compile engine_server.py
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify Python syntax & run tests
+        run: |
+          python3 -m py_compile engine_server.py launcher.py
+          python3 -m unittest discover -s tests -v
 
       - name: Build macOS .app bundle
         run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION:-dev}"
           mkdir -p "dist/byk1lla Soundpad Studio.app/Contents/MacOS" "dist/byk1lla Soundpad Studio.app/Contents/Resources"
-          cat > "dist/byk1lla Soundpad Studio.app/Contents/Info.plist" << 'EOF'
+          cat > "dist/byk1lla Soundpad Studio.app/Contents/Info.plist" << EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -41,11 +50,11 @@ jobs:
               <key>CFBundlePackageType</key>
               <string>APPL</string>
               <key>CFBundleShortVersionString</key>
-              <string>${GITHUB_REF_NAME#v}</string>
+              <string>${VERSION}</string>
               <key>LSMinimumSystemVersion</key>
               <string>14.0</string>
               <key>NSMicrophoneUsageDescription</key>
-              <string>Soundpad Studio needs microphone access for live Mic FX and Discord routing.</string>
+              <string>Soundpad Studio needs microphone access for live Mic FX and virtual cable routing.</string>
               <key>NSHighResolutionCapable</key>
               <true/>
           </dict>
@@ -55,11 +64,12 @@ jobs:
 
       - name: Package release archive
         run: |
-          mkdir -p dist/package
+          mkdir -p dist/package/SwiftApp dist/package/web dist/package/docs
           cp -R "dist/byk1lla Soundpad Studio.app" dist/package/
-          cp engine_server.py requirements.txt config.example.json build.sh README.md LICENSE dist/package/
-          mkdir -p dist/package/SwiftApp
+          cp engine_server.py launcher.py requirements.txt config.example.json build.sh install_macos.sh install_windows.bat install_linux.sh start_linux.sh start_windows.bat README.md README.tr.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md dist/package/
           cp SwiftApp/SoundpadStudio.swift dist/package/SwiftApp/
+          cp web/index.html dist/package/web/
+          cp docs/GUIDE_MACOS.md docs/GUIDE_WINDOWS.md docs/GUIDE_LINUX.md dist/package/docs/
           cd dist/package
           zip -r "../SoundpadStudio-macOS-${GITHUB_REF_NAME:-dev}.zip" .
 

@@ -10,7 +10,7 @@ A clear and concise description of what went wrong.
 
 ### Environment
 - **OS:** (e.g., macOS 15.2 / Windows 11 / Ubuntu 24.04)
-- **App Version / Release:** (e.g., v1.2.0)
+- **App Version / Release:** (e.g., v1.5.0)
 - **Virtual Audio Cable:** (BlackHole 2ch / VB-Cable / PipeWire Soundpad_SEND / None)
 
 ### Steps to reproduce

@@ -1,0 +1,102 @@
+# Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)
+
+> **Dil:** [English Guide (USER_GUIDE.md)](USER_GUIDE.md) | **Türkçe**
+
+**Soundpad Studio v1.6.0** için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
+
+---
+
+## 1. Tek Tıkla Tak-Çalıştır Kurulum
+
+### macOS 14+ (Native SwiftUI Uygulaması)
+```bash
+git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_macos.sh
+./install_macos.sh
+```
+`install_macos.sh` Homebrew, Python 3, FFmpeg ve BlackHole 2ch'yi otomatik kurar, `.venv` oluşturur, `byk1lla Soundpad Studio.app` uygulamasını derleyip otomatik açar.
+
+### Windows 10/11
+1. Repoyu indirin ve **`install_windows.bat`** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).
+2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Kur (Auto-Setup)** butonuna basın.
+
+### Linux (PipeWire / PulseAudio)
+```bash
+git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+cd ~/soundpad
+chmod +x install_linux.sh
+./install_linux.sh
+```
+
+---
+
+## 2. Ana Stüdyo Arayüzü
+
+![Soundpad Studio Türkçe Ana Arayüz](screenshots/tr/main-studio.png)
+
+### Ses Akış Mimarisi
+```mermaid
+flowchart LR
+    A["Deck A (Şarkı + 14 Müzik FX)"] --> CF["Crossfader / Auto-DJ BPM Sync"]
+    B["Deck B (Mashup + Vokal/Beat EQ)"] --> CF
+    MIC["Mikrofon + 20 Pedalboard FX"] --> MIX["44.1 kHz Çift Hatlı Mikser"]
+    PAD["Soundpad Klipleri + Kısayollar"] --> MIX
+    CF --> MIX
+    MIX -->|"Kulaklık (OUT / CUE)"| EAR["Sadece Senin Kulağın (Ön Dinleme)"]
+    MIX -->|"Sanal Kablo (SEND / ON AIR)"| DC["Discord / OBS / Roblox / Oyunlar"]
+    MIX -->|"Arka Plan Thread"| REC["Mix Kaydedici (MP3 320k / WAV)"]
+```
+
+---
+
+## 3. Normal Çalma vs. DJ Mix Modu
+
+Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
+- **♪ Normal Çalma:** Sade, temiz tek oynatıcı.
+- **🎛 DJ Mix Modu:** Yan yana **Deck A | Deck B** çift DJ masasına dönüşür:
+  - **Sürükle-Bırak:** Arama, Beğenilenler veya Playlistlerden herhangi bir şarkıyı tutup **Deck A** veya **Deck B** dikdörtgenine bırak.
+  - **Sadece Bana (CUE) vs. ON AIR (Mic):** Deck A Discord'da canlı çalarken, Deck B'yi **Sadece Bana (CUE)** modunda kulaklığında dinleyip hazırla; tam zamanı gelince **ON AIR** açıp yayına ver!
+  - **Tek Tıkla Yumuşak Geçiş:** Sürüklemekle uğraşmadan **`◄ A (3s)`**, **`50/50`** veya **`B ► (3s)`** butonlarıyla 3 saniyede pürüzsüz geçiş yap.
+  - **CUE Noktası & Dakika Atlama:** `-10s / -5s / +5s / +10s`, `mm:ss` tam saniye girişi ve **`CUE` / `▶ CUE`** ile anında drop noktasına dön.
+
+---
+
+## 4. BPM & Pitch Uyumlu Auto-DJ (Playlist Mixleme)
+
+1. **Beğenilenler** veya herhangi bir **Spotify Playlist**'ini aç.
+2. *Baştan Çal* yanındaki **`🎛 Playlisti Mixle`** butonuna bas.
+3. Auto-DJ otomatik olarak:
+   - **DJ Mix Modu**'nu açar ve ilk şarkıyı **Deck A**'da başlatır.
+   - Şarkının bitimine 10 saniye kala (veya sen **`⏭ Şimdi Geç`** dediğinde) sıradaki şarkıyı **Deck B**'ye yükler.
+   - İki şarkının **BPM'ini tahmin edip** gelen şarkının pitch'ini uyumlu hale getirir (`-3.5..+3.5 st`) ve 6 saniyelik yumuşak crossfade sırasında pitch'i doğal tonuna (`0.0 st`) kaydırır!
+
+---
+
+## 5. Canlı Mix Kaydetme (MP3 320k & WAV)
+
+**DJ Mix Modu**'nda crossfader'ın hemen altında:
+1. **`MP3 (320k)`** veya **`WAV (Lossless)`** seç.
+2. İstersen **`+ Mik`** işaretleyip mikrofon efektlerini de kayda dahil et.
+3. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir.
+4. **`📁 Klasör`** butonuyla `~/Music/SoundpadStudio_Mixes/` klasörünü tek tıkla aç.
+
+---
+
+## 6. Ayarlar, Spotify API & Canlı Motor Logları
+
+![Soundpad Studio Türkçe Ayarlar](screenshots/tr/settings-modal.png)
+
+- Spotify Beğenilenler ve Playlistlerin için **Client ID / Client Secret** bilgilerini buradan güvenle girebilirsin (yalnızca yerel `config.json` dosyasında `0600` izinle saklanır).
+- Ses cihazı değiştirdiğinde **Ses Akışlarını Sıfırla** veya **Otomatik Kur** butonlarını kullanabilirsin.
+
+---
+
+## 7. Video Rehberler (Yakında)
+
+> *Video tanıtım ve eğitim klipleri çekildikten sonra doğrudan buraya ve GitHub Releases'a eklenecektir.*
+>
+> **Planlanan Video Serisi:**
+> 1. *60 Saniyede Tak-Çalıştır Kurulum & Discord/Roblox Ses Yönlendirme*
+> 2. *DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-DJ BPM Mix*
+> 3. *20 Mikrofon Efekti & 14 Şarkı Efekti Canlı Demo*

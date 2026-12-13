@@ -66,7 +66,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 GITHUB_REPO = "byk1lla/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
@@ -1306,12 +1306,19 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
     return True
 
 
+_changelog_cache = {"mtime": -1.0, "text": ""}
+
+
 def _read_changelog():
     try:
         p = os.path.join(BASE_DIR, "CHANGELOG.md")
         if os.path.exists(p):
-            with open(p, encoding="utf-8", errors="ignore") as f:
-                return f.read()
+            mt = os.path.getmtime(p)
+            if mt != _changelog_cache["mtime"]:
+                with open(p, encoding="utf-8", errors="ignore") as f:
+                    _changelog_cache["text"] = f.read()
+                _changelog_cache["mtime"] = mt
+            return _changelog_cache["text"]
     except Exception:
         pass
     return ""
@@ -1734,7 +1741,13 @@ def ensure_linux_virtual_sink():
         return False
 
 
-def enumerate_devices():
+_devices_cache = {"ts": 0.0, "data": None}
+
+
+def enumerate_devices(force: bool = False):
+    now = time.time()
+    if not force and _devices_cache["data"] is not None and (now - _devices_cache["ts"]) < 4.0:
+        return _devices_cache["data"]
     inputs = []
     outputs = []
     try:
@@ -1756,7 +1769,10 @@ def enumerate_devices():
                 outputs.append({"index": idx, "name": display_name, "channels": max_out, "hostapi": ha_name})
     except Exception as e:
         print("Cihazlar okunamadı:", e, flush=True)
-    return {"inputs": inputs, "outputs": outputs}
+    res = {"inputs": inputs, "outputs": outputs}
+    _devices_cache["ts"] = time.time()
+    _devices_cache["data"] = res
+    return res
 
 
 def _find_virtual_cable(outputs):
@@ -2193,11 +2209,12 @@ def mixer_worker():
                 deck_b_send = bool(config.get("deck_b_send", False))
 
                 deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty())
-                # Deck B CUE-only (deck_b_send=False) ise crossfader'dan bağımsız kulaklığa tam gelsin, Discord'a 0 gitsin!
-                a_ear_mult = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_ear else 0.0
-                b_ear_mult = (b_cf if deck_b_send else 1.0) if deck_b_ear else 0.0
+                # Kulaklıkta (EAR) Deck B aktifken crossfader her zaman çalışsın (CUE modunda bile geçişi duy!).
+                # Discord/Mic (SEND) tarafında Deck B CUE-only (deck_b_send=False) ise Discord'a 0 gitsin, Deck A kesilmesin!
+                a_ear_mult = (a_cf if deck_b_active else 1.0) if deck_a_ear else 0.0
+                b_ear_mult = (b_cf if deck_b_active else 0.0) if deck_b_ear else 0.0
                 a_send_mult = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_send else 0.0
-                b_send_mult = b_cf if deck_b_send else 0.0
+                b_send_mult = b_cf if (deck_b_active and deck_b_send) else 0.0
 
                 ear_music = (raw_music * a_ear_mult + raw_deck_b * b_ear_mult) * music_gain
                 dc_music = (raw_music * a_send_mult + raw_deck_b * b_send_mult) * dc_music_gain
@@ -2277,6 +2294,15 @@ def mixer_worker():
                 if send_stream is not None:
                     send_block = _resample_stereo(send_mix, send_frames) if send_sr != SAMPLE_RATE else send_mix
                     send_stream.write(_format_for_out(send_block, send_ch, limiter=limiter_enabled))
+
+                if recording_active:
+                    rec_block = ear_music + pad_stereo + (mic_stereo if recording_include_mic else 0.0)
+                    if limiter_enabled:
+                        rec_block = np.tanh(rec_block)
+                    try:
+                        recording_queue.put_nowait(np.clip(rec_block, -1.0, 1.0).astype("float32", copy=True))
+                    except queue.Full:
+                        pass
         except Exception as e:
             last_mixer_status = f"Akış yenileniyor: {e}"
             print("Mixer hatası:", e, flush=True)
@@ -2286,6 +2312,322 @@ def mixer_worker():
             _close_stream_safe(bh_stream)
             _close_stream_safe(send_stream)
             _close_stream_safe(out_stream)
+
+
+RECORDINGS_DIR = os.path.join(os.path.expanduser("~"), "Music", "SoundpadStudio_Mixes")
+recording_lock = threading.Lock()
+recording_active = False
+recording_format = "wav"
+recording_include_mic = False
+recording_start_ts = 0.0
+recording_status = ""
+last_recording_path = ""
+recording_queue: "queue.Queue[Optional[np.ndarray]]" = queue.Queue(maxsize=400)
+recording_thread: Optional[threading.Thread] = None
+
+
+def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
+    global recording_status, last_recording_path
+    try:
+        os.makedirs(RECORDINGS_DIR, exist_ok=True)
+        with sf.SoundFile(temp_wav, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="PCM_16") as wf:
+            while True:
+                blk = recording_queue.get()
+                if blk is None:
+                    break
+                wf.write(blk)
+        if fmt == "mp3":
+            recording_status = "MP3 dönüştürülüyor..."
+            ffmpeg_bin = resolve_bin("ffmpeg")
+            res = subprocess.run(
+                [ffmpeg_bin, "-y", "-i", temp_wav, "-codec:a", "libmp3lame", "-b:a", "320k", final_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                timeout=120,
+            )
+            if res.returncode == 0 and os.path.exists(final_path):
+                try:
+                    os.remove(temp_wav)
+                except OSError:
+                    pass
+                last_recording_path = final_path
+                recording_status = f"Kaydedildi: {os.path.basename(final_path)}"
+            else:
+                fallback_wav = os.path.splitext(final_path)[0] + ".wav"
+                os.replace(temp_wav, fallback_wav)
+                last_recording_path = fallback_wav
+                recording_status = f"FFmpeg MP3 hatası — WAV kaydedildi: {os.path.basename(fallback_wav)}"
+        else:
+            os.replace(temp_wav, final_path)
+            last_recording_path = final_path
+            recording_status = f"Kaydedildi: {os.path.basename(final_path)}"
+        log_engine(f"Mix kaydedildi: {last_recording_path}")
+    except Exception as e:
+        recording_status = f"Kayıt hatası: {e}"
+        log_engine(f"Mix kayıt hatası: {e}")
+        try:
+            if os.path.exists(temp_wav):
+                os.remove(temp_wav)
+        except OSError:
+            pass
+
+
+def start_mix_recording(fmt: str = "wav", include_mic: bool = False):
+    global recording_active, recording_format, recording_include_mic, recording_start_ts, recording_status, recording_thread
+    fmt = str(fmt or "wav").strip().lower()
+    if fmt not in ("wav", "mp3"):
+        fmt = "wav"
+    with recording_lock:
+        if recording_active:
+            return
+        os.makedirs(RECORDINGS_DIR, exist_ok=True)
+        while not recording_queue.empty():
+            try:
+                recording_queue.get_nowait()
+            except queue.Empty:
+                break
+        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+        temp_wav = os.path.join(RECORDINGS_DIR, f".tmp_mix_{stamp}.wav")
+        final_path = os.path.join(RECORDINGS_DIR, f"mix_{stamp}.{fmt}")
+        recording_format = fmt
+        recording_include_mic = bool(include_mic)
+        recording_start_ts = time.time()
+        recording_status = f"Kaydediliyor ({fmt.upper()})..."
+        recording_active = True
+        recording_thread = threading.Thread(
+            target=_recording_writer_worker,
+            args=(fmt, temp_wav, final_path),
+            daemon=True,
+        )
+        recording_thread.start()
+        log_engine(f"Mix kaydı başladı ({fmt.upper()}, mic={recording_include_mic})")
+
+
+def stop_mix_recording():
+    global recording_active, recording_thread
+    with recording_lock:
+        if not recording_active:
+            return
+        recording_active = False
+        try:
+            recording_queue.put(None, timeout=1.0)
+        except queue.Full:
+            pass
+        t = recording_thread
+        recording_thread = None
+    if t is not None and t.is_alive():
+        t.join(timeout=8.0)
+
+
+def open_recordings_folder():
+    os.makedirs(RECORDINGS_DIR, exist_ok=True)
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", RECORDINGS_DIR])
+        elif os.name == "nt":
+            subprocess.Popen(["explorer", RECORDINGS_DIR])
+        else:
+            subprocess.Popen(["xdg-open", RECORDINGS_DIR])
+    except Exception as e:
+        log_engine(f"Klasör açılamadı: {e}")
+
+
+automix_lock = threading.Lock()
+automix_active = False
+automix_tracks = []
+automix_index = 0
+automix_lead = "A"
+automix_status = ""
+automix_force_next = threading.Event()
+automix_stop_event = threading.Event()
+
+
+def _play_track_on_deck(deck: str, tr: dict):
+    title = tr.get("title") or "Bilinmeyen Şarkı"
+    artist = tr.get("artist") or ""
+    art = tr.get("art") or ""
+    dur = float(tr.get("duration") or 0.0)
+    direct_url = tr.get("url") or ""
+    q = f"{artist} - {title}".strip(" -")
+    if deck == "A":
+        start_music_stream(
+            "" if direct_url else q,
+            title=title,
+            artist=artist,
+            art=art,
+            duration=dur,
+            direct_url=direct_url,
+            track_id=tr.get("id") or "",
+            track_uri=tr.get("uri") or "",
+        )
+    else:
+        start_deck_b_stream(
+            "" if direct_url else q,
+            title=title,
+            artist=artist,
+            art=art,
+            duration=dur,
+            direct_url=direct_url,
+        )
+
+
+def _estimate_bpm_from_queue(q: "queue.Queue") -> float:
+    """Fast lightweight NumPy autocorrelation BPM estimator (70..170 BPM)."""
+    try:
+        with q.mutex:
+            blocks = list(q.queue)[:140]
+        if len(blocks) < 24:
+            return 120.0
+        env = np.array([float(np.sqrt(np.mean(b * b))) for b in blocks], dtype="float32")
+        env = np.maximum(0.0, np.diff(env))
+        env = env - float(np.mean(env))
+        if float(np.max(np.abs(env))) < 1e-5:
+            return 120.0
+        env_sr = float(SAMPLE_RATE) / float(FRAMES)  # ~43.066 Hz
+        min_lag = max(1, int(round(env_sr * 60.0 / 170.0)))
+        max_lag = min(len(env) - 2, int(round(env_sr * 60.0 / 70.0)))
+        if max_lag <= min_lag:
+            return 120.0
+        corr = np.correlate(env, env, mode="full")[len(env) - 1:]
+        best_lag = int(min_lag + np.argmax(corr[min_lag:max_lag + 1]))
+        bpm = float(env_sr * 60.0 / float(best_lag))
+        return round(max(70.0, min(170.0, bpm)), 1)
+    except Exception:
+        return 120.0
+
+
+def _compute_beatmatch_semitones(bpm_out: float, bpm_in: float) -> float:
+    if bpm_out <= 0 or bpm_in <= 0:
+        return 0.0
+    ratio = bpm_out / bpm_in
+    if ratio > 1.45:
+        ratio *= 0.5
+    elif ratio < 0.68:
+        ratio *= 2.0
+    semi = 12.0 * math.log2(max(0.5, min(2.0, ratio)))
+    return round(max(-3.5, min(3.5, semi)), 2)
+
+
+def _smooth_crossfade(
+    start_val: float,
+    end_val: float,
+    duration_sec: float = 6.0,
+    respect_automix_stop: bool = True,
+    pitch_key: Optional[str] = None,
+    pitch_start: float = 0.0,
+    pitch_end: float = 0.0,
+):
+    steps = max(10, int(duration_sec / 0.2))
+    for i in range(1, steps + 1):
+        if respect_automix_stop and automix_stop_event.is_set():
+            return
+        t = i / float(steps)
+        val = round(start_val + (end_val - start_val) * t, 3)
+        with state_lock:
+            config["crossfader"] = max(0.0, min(1.0, val))
+            if pitch_key:
+                p_val = round(pitch_start + (pitch_end - pitch_start) * t, 2)
+                config[pitch_key] = max(-12.0, min(12.0, p_val))
+        time.sleep(duration_sec / float(steps))
+
+
+def _automix_worker():
+    global automix_active, automix_index, automix_lead, automix_status
+    try:
+        while not automix_stop_event.is_set() and not stop_event.is_set():
+            if not automix_tracks:
+                break
+            cur_dur = current_music_duration if automix_lead == "A" else deck_b_duration
+            cur_pos = current_music_pos if automix_lead == "A" else deck_b_pos
+            cur_paused = music_paused if automix_lead == "A" else deck_b_paused
+            remaining = (cur_dur - cur_pos) if cur_dur > 15.0 else 999.0
+
+            should_transition = automix_force_next.is_set() or (not cur_paused and cur_dur > 15.0 and remaining <= 10.0)
+            if should_transition:
+                automix_force_next.clear()
+                next_idx = (automix_index + 1) % len(automix_tracks)
+                next_tr = automix_tracks[next_idx]
+                next_deck = "B" if automix_lead == "A" else "A"
+                bpm_out = _estimate_bpm_from_queue(music_pcm_queue if automix_lead == "A" else deck_b_pcm_queue)
+                automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
+                _play_track_on_deck(next_deck, next_tr)
+                time.sleep(1.8)
+                if automix_stop_event.is_set():
+                    break
+                bpm_in = _estimate_bpm_from_queue(deck_b_pcm_queue if next_deck == "B" else music_pcm_queue)
+                semi_match = _compute_beatmatch_semitones(bpm_out, bpm_in)
+                pitch_key = "deck_b_pitch_semi" if next_deck == "B" else "music_pitch_semi"
+                with state_lock:
+                    config[pitch_key] = semi_match
+                automix_status = f"Auto-DJ Mix: {int(bpm_out)}→{int(bpm_in)} BPM (Pitch {semi_match:+.1f}→0.0 st)"
+                log_engine(automix_status)
+                start_cf = 0.0 if automix_lead == "A" else 1.0
+                end_cf = 1.0 if automix_lead == "A" else 0.0
+                _smooth_crossfade(
+                    start_cf,
+                    end_cf,
+                    duration_sec=6.0,
+                    respect_automix_stop=True,
+                    pitch_key=pitch_key,
+                    pitch_start=semi_match,
+                    pitch_end=0.0,
+                )
+                if automix_stop_event.is_set():
+                    break
+                if automix_lead == "A":
+                    stop_music_stream(clear_info=False)
+                    with state_lock:
+                        config["music_pitch_semi"] = 0.0
+                else:
+                    stop_deck_b_stream(clear_info=False)
+                    with state_lock:
+                        config["deck_b_pitch_semi"] = 0.0
+                automix_lead = next_deck
+                automix_index = next_idx
+                automix_status = f"Auto-DJ (Deck {automix_lead} • {int(bpm_in)} BPM): {next_tr.get('title', '')[:28]}"
+            time.sleep(0.5)
+    finally:
+        with automix_lock:
+            automix_active = False
+
+
+def start_playlist_automix():
+    global automix_active, automix_tracks, automix_index, automix_lead, automix_status
+    items = list(track_list)
+    if len(items) < 2:
+        automix_status = "Auto-Mix için listede en az 2 şarkı olmalı."
+        return False
+    stop_playlist_automix()
+    if config.get("shuffle_mode", False):
+        random.shuffle(items)
+    with automix_lock:
+        automix_tracks = items
+        automix_index = 0
+        automix_lead = "A"
+        automix_stop_event.clear()
+        automix_force_next.clear()
+        automix_active = True
+        automix_status = f"Auto-Mix (Deck A): {items[0].get('title', '')[:32]}"
+    with state_lock:
+        config["deck_a_ear"] = True
+        config["deck_a_send"] = True
+        config["deck_b_ear"] = True
+        config["deck_b_send"] = True
+        config["crossfader"] = 0.0
+    save_config()
+    _play_track_on_deck("A", items[0])
+    threading.Thread(target=_automix_worker, daemon=True).start()
+    log_engine(f"Playlist Auto-Mix başladı ({len(items)} şarkı)")
+    return True
+
+
+def stop_playlist_automix():
+    global automix_active, automix_status
+    automix_stop_event.set()
+    automix_force_next.clear()
+    with automix_lock:
+        automix_active = False
+        automix_status = ""
 
 
 def spotify_watcher_worker():
@@ -2412,6 +2754,13 @@ def build_state():
         "deck_b_pos": float(deck_b_pos),
         "deck_b_paused": bool(deck_b_paused),
         "deck_b_status": deck_b_status,
+        "recording_active": bool(recording_active),
+        "recording_seconds": round(max(0.0, time.time() - recording_start_ts), 1) if recording_active else 0.0,
+        "recording_format": recording_format,
+        "recording_status": recording_status,
+        "last_recording_path": last_recording_path,
+        "automix_active": bool(automix_active),
+        "automix_status": automix_status,
         "changelog_md": _read_changelog(),
         "has_pedalboard": bool(HAS_PEDALBOARD),
         "sounds": sounds,
@@ -2773,6 +3122,36 @@ class APIHandler(BaseHTTPRequestHandler):
                     deck_b_paused = not deck_b_paused
         elif path == "/deck_b_stop":
             stop_deck_b_stream(clear_info=True)
+        elif path == "/record_start":
+            fmt = str(body.get("format", "wav")).strip().lower()
+            if fmt not in ("wav", "mp3"):
+                self._send_error_json(400, "Invalid recording format (use wav or mp3)")
+                return
+            start_mix_recording(fmt=fmt, include_mic=bool(body.get("include_mic", False)))
+        elif path == "/record_stop":
+            stop_mix_recording()
+        elif path == "/open_recordings":
+            open_recordings_folder()
+        elif path == "/playlist_automix":
+            if body.get("enabled") is False or (body.get("enabled") is None and automix_active):
+                stop_playlist_automix()
+            else:
+                start_playlist_automix()
+        elif path == "/playlist_automix_next":
+            if automix_active:
+                automix_force_next.set()
+        elif path == "/crossfade_to":
+            try:
+                tgt = max(0.0, min(1.0, float(body.get("target", 0.5))))
+                secs = max(0.2, min(15.0, float(body.get("seconds", 3.0))))
+            except (TypeError, ValueError):
+                self._send_error_json(400, "Invalid crossfade parameters")
+                return
+            start_v = float(config.get("crossfader", 0.5))
+            threading.Thread(
+                target=lambda: _smooth_crossfade(start_v, tgt, duration_sec=secs, respect_automix_stop=False),
+                daemon=True,
+            ).start()
         elif path == "/deck_b_seek":
             try:
                 if "delta" in body:

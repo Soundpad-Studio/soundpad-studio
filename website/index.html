@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soundpad Studio — Open-Source Desktop Audio &amp; Soundboard Studio</title>
+  <meta name="description" content="Free and open-source desktop audio control, dual-deck DJ mixer, live voice changer, and soundboard studio licensed under GPL-3.0." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#home">
+        <span class="brand-dot"></span>
+        <span>Soundpad Studio</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#download">Download</a>
+        <a href="#docs">Docs</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#community">Community</a>
+        <a class="btn btn-sm" href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="container">
+        <div class="pill">Free &amp; Open Source • GNU GPL-3.0 • Zero Telemetry</div>
+        <h1>Open-source audio control &amp; soundboard studio for desktop.</h1>
+        <p class="subtitle">
+          A real-time 44.1 kHz dual-bus audio mixer, side-by-side Deck A / Deck B DJ mashup mixer with headphone CUE vs. ON AIR routing, 20 live mic FX, 14 live music FX, and a customizable soundboard — built for macOS, Windows, and Linux.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">Download on GitHub Releases</a>
+          <a class="btn btn-ghost" href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener">View Source Code</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <h2>Core Capabilities</h2>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Dual-Deck DJ Mashup Mixer</h3>
+            <p>Load tracks into Deck A and Deck B via drag-and-drop, blend with the Crossfader, preview Deck B privately in headphones (CUE), and send it ON AIR to Discord or OBS when ready.</p>
+          </article>
+          <article class="card">
+            <h3>20 Live Mic FX &amp; 14 Music FX</h3>
+            <p>Powered by Spotify Pedalboard and NumPy. Shape your voice (Podcast Pro, Radio, Robot, Demon, Reverb) and music (Slowed+Reverb, Nightcore, 8D, Mega Bass) in real time.</p>
+          </article>
+          <article class="card">
+            <h3>Customizable Soundboard</h3>
+            <p>Import audio or video clips, rename cards inline, bind one-click hotkeys, loop or overlap clips, and trigger instant stop with 3-second repeat-to-stop or Esc.</p>
+          </article>
+          <article class="card">
+            <h3>Auto-Setup Audio Routing</h3>
+            <p>Automatically negotiates 48 kHz / 44.1 kHz sample rates and detects BlackHole 2ch (macOS), VB-Cable (Windows), or PipeWire/PulseAudio virtual sinks (Linux).</p>
+          </article>
+          <article class="card">
+            <h3>Local-First &amp; Hardened</h3>
+            <p>Runs locally on 127.0.0.1:18492 with per-installation API token authentication, strict Origin/Host checks, magic-byte upload validation, and zero cloud tracking.</p>
+          </article>
+          <article class="card">
+            <h3>Bilingual (EN | TR)</h3>
+            <p>Switch between English and Turkish instantly from the top bar, including bilingual release notes and platform setup guides.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section alt">
+      <div class="container">
+        <h2>Interface Preview</h2>
+        <p class="muted">Captured from the native macOS SwiftUI interface. Windows and Linux ship with a matching local desktop Web UI.</p>
+        <div class="grid-2">
+          <figure class="shot">
+            <img src="../docs/screenshots/main-studio.png" alt="Soundpad Studio Main Interface" loading="lazy" />
+            <figcaption>Main Studio: Music Deck, Live FX, 5-Channel Mixer, and Soundpad</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="../docs/screenshots/settings-modal.png" alt="Soundpad Studio Settings" loading="lazy" />
+            <figcaption>Studio Settings: DSP controls, Spotify API credentials, and Live Engine Logs</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <h2>Download &amp; Install</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3>macOS 14+</h3>
+            <p>Native SwiftUI app with Apple Media Keys &amp; BlackHole 2ch support.</p>
+            <a class="link" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_MACOS.md" target="_blank" rel="noopener">macOS Setup Guide →</a>
+          </div>
+          <div class="card">
+            <h3>Windows 10/11</h3>
+            <p>Desktop Web UI launcher (<code>start_windows.bat</code>) with VB-Cable &amp; WASAPI/DirectSound.</p>
+            <a class="link" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_WINDOWS.md" target="_blank" rel="noopener">Windows Setup Guide →</a>
+          </div>
+          <div class="card">
+            <h3>Linux</h3>
+            <p>Desktop Web UI launcher (<code>start_linux.sh</code>) with automatic PipeWire/PulseAudio sink setup.</p>
+            <a class="link" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">Linux Setup Guide →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="docs" class="section alt">
+      <div class="container">
+        <h2>Documentation, Changelog &amp; Roadmap</h2>
+        <div class="link-grid" id="roadmap">
+          <a class="card link-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/README.md" target="_blank" rel="noopener">
+            <strong>Documentation (README)</strong>
+            <span>Installation, architecture, configuration, and API overview</span>
+          </a>
+          <a class="card link-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
+            <strong>Changelog (EN / TR)</strong>
+            <span>Detailed bilingual release notes for every version</span>
+          </a>
+          <a class="card link-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/ROADMAP.md" target="_blank" rel="noopener">
+            <strong>Public Roadmap</strong>
+            <span>Completed, In Progress, Planned, and Under Consideration</span>
+          </a>
+          <a class="card link-card" href="https://github.com/byk1lla/soundpad-studio/blob/main/SECURITY.md" target="_blank" rel="noopener">
+            <strong>Security Policy</strong>
+            <span>Localhost hardening architecture and vulnerability reporting</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="community" class="section">
+      <div class="container">
+        <h2>Community &amp; Contributing</h2>
+        <p class="muted">Soundpad Studio is community-driven and free forever under GNU GPL-3.0. Contributions, platform testing, bug reports, and ideas are always welcome.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/byk1lla/soundpad-studio/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Read Contributing Guide</a>
+          <a class="btn btn-ghost" href="https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md" target="_blank" rel="noopener">Report a Bug</a>
+          <a class="btn btn-ghost" href="https://github.com/byk1lla/soundpad-studio/blob/main/SUPPORT.md" target="_blank" rel="noopener">Get Support</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Soundpad Studio — Licensed under <a href="https://github.com/byk1lla/soundpad-studio/blob/main/LICENSE" target="_blank" rel="noopener">GNU GPL-3.0</a></span>
+      <span><a href="https://github.com/byk1lla/soundpad-studio/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a> • <a href="https://github.com/byk1lla/soundpad-studio/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener">Code of Conduct</a></span>
+    </div>
+  </footer>
+</body>
+</html>

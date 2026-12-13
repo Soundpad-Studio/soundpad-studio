@@ -155,7 +155,7 @@
       <div>
         <div class="row" style="gap:6px;">
           <div class="title">byk1lla Soundpad Studio</div>
-          <span id="verBadge" class="badge" style="background:rgba(34,211,238,0.16);color:var(--cyan);cursor:pointer;" onclick="openPatchNotes()" title="Patch Notes">v1.5.0 • Notes</span>
+          <span id="verBadge" class="badge" style="background:rgba(34,211,238,0.16);color:var(--cyan);cursor:pointer;" onclick="openPatchNotes()" title="Patch Notes">v1.6.0 • Notes</span>
           <span id="updBadge" class="badge" style="display:none;cursor:pointer;" onclick="openSettings()"></span>
         </div>
         <div class="sub"><span id="connDot" class="dot"></span><span id="statusText">Connecting to audio engine...</span></div>
@@ -176,16 +176,23 @@
     </div>
   </div>
 
-  <!-- DUAL DJ DECKS (DECK A | DECK B) + SHARED LIBRARY -->
+  <!-- MODE SWITCHER + SINGLE / DUAL DJ DECKS (DECK A | DECK B) + SHARED LIBRARY -->
   <div class="card" style="display:flex;flex-direction:column;gap:12px;">
-    <div class="grid-2-decks">
+    <div class="row between" style="gap:10px;">
+      <div class="row" style="gap:4px;background:rgba(0,0,0,0.32);padding:3px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+        <button id="modeNormalBtn" class="small primary-green" onclick="setMixMode(false)">♪ <span id="modeNormalLbl">Normal Mode</span></button>
+        <button id="modeMixBtn" class="small" onclick="setMixMode(true)">🎛 <span id="modeMixLbl">DJ Mix Mode</span></button>
+      </div>
+      <span id="mixModeHint" style="font-size:11px;color:var(--muted);">Clean Player • Switch to DJ Mix Mode for 2-track mashups</span>
+    </div>
+    <div id="decksGrid" class="grid-2-decks" style="grid-template-columns:1fr;">
       <!-- DECK A RECTANGLE -->
       <div id="deckACard" class="card green-border" style="background:rgba(0,0,0,0.24);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckACard')" ondragleave="onDeckDragLeave('deckACard')" ondrop="onDeckDrop(event,'play_track','deckACard')">
         <div class="row between">
           <div class="row" style="gap:6px;">
-            <span class="badge">DECK A</span>
-            <button id="deckAEarBtn" class="small" onclick="if(state)setSetting('deck_a_ear',!state.deck_a_ear)">🎧</button>
-            <button id="deckASendBtn" class="small" onclick="if(state)setSetting('deck_a_send',!state.deck_a_send)">📡 ON AIR</button>
+            <span id="deckABadge" class="badge">NOW PLAYING</span>
+            <button id="deckAEarBtn" class="small mix-only" style="display:none;" onclick="if(state)setSetting('deck_a_ear',!state.deck_a_ear)">🎧</button>
+            <button id="deckASendBtn" class="small mix-only" style="display:none;" onclick="if(state)setSetting('deck_a_send',!state.deck_a_send)">📡 ON AIR</button>
           </div>
           <span id="queueBadge" class="badge" style="display:none;background:rgba(251,146,60,0.2);color:var(--orange);cursor:pointer;" onclick="api('queue_clear')" title="Click to clear queue"></span>
         </div>
@@ -209,7 +216,7 @@
             <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
             <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
           </div>
-          <div class="row" style="gap:4px;">
+          <div class="row mix-only" style="gap:4px;display:none;">
             <button class="small" onclick="api('seek_music',{delta:-10})">-10s</button>
             <button class="small" onclick="api('seek_music',{delta:-5})">-5s</button>
             <button class="small" onclick="api('seek_music',{delta:5})">+5s</button>
@@ -225,8 +232,8 @@
         </div>
       </div>
 
-      <!-- DECK B RECTANGLE -->
-      <div id="deckBCard" class="card" style="background:rgba(0,0,0,0.24);border-color:rgba(244,114,182,0.35);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckBCard')" ondragleave="onDeckDragLeave('deckBCard')" ondrop="onDeckDrop(event,'deck_b_play','deckBCard')">
+      <!-- DECK B RECTANGLE (DJ MIX MODE ONLY) -->
+      <div id="deckBCard" class="card mix-only" style="background:rgba(0,0,0,0.24);border-color:rgba(244,114,182,0.35);display:none;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckBCard')" ondragleave="onDeckDragLeave('deckBCard')" ondrop="onDeckDrop(event,'deck_b_play','deckBCard')">
         <div class="row between">
           <div class="row" style="gap:6px;">
             <span class="badge" style="background:rgba(244,114,182,0.22);color:var(--pink);">DECK B</span>
@@ -275,12 +282,25 @@
       </div>
     </div>
 
-    <!-- SHARED CROSSFADER -->
-    <div class="row" style="background:rgba(0,0,0,0.24);padding:6px 12px;border-radius:10px;">
-      <span style="font-size:11px;color:var(--green);font-weight:800;">DECK A</span>
-      <input type="range" id="crossfaderSlider" class="range-pink" min="0" max="1" step="0.02" value="0.5" style="flex:1;" />
-      <button class="small" onclick="setSetting('crossfader',0.5)">50/50</button>
-      <span style="font-size:11px;color:var(--pink);font-weight:800;">DECK B</span>
+    <!-- SHARED CROSSFADER + MIX RECORDER (DJ MIX MODE ONLY) -->
+    <div id="crossfaderBar" class="mix-only" style="display:none;flex-direction:column;gap:8px;background:rgba(0,0,0,0.24);padding:8px 12px;border-radius:10px;">
+      <div class="row">
+        <button class="small primary-green" onclick="api('crossfade_to',{target:0.0,seconds:3.0})">◄ A (3s)</button>
+        <input type="range" id="crossfaderSlider" class="range-pink" min="0" max="1" step="0.02" value="0.5" style="flex:1;" />
+        <button class="small" onclick="setSetting('crossfader',0.5)">50/50</button>
+        <button class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="api('crossfade_to',{target:1.0,seconds:3.0})">B ► (3s)</button>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;">
+        <span style="font-size:11px;font-weight:700;color:var(--pink);">● Mix Recorder</span>
+        <select id="recFormatSel" style="padding:3px 6px;font-size:11px;">
+          <option value="mp3">MP3 (320k)</option>
+          <option value="wav">WAV (Lossless)</option>
+        </select>
+        <label class="toggle" style="font-size:11px;"><input type="checkbox" id="chkRecMic" /> + Mic</label>
+        <button id="recMixBtn" class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="toggleMixRecording()">● REC MIX</button>
+        <button class="small" onclick="api('open_recordings')">📁</button>
+        <span id="recStatusLbl" style="font-size:11px;color:var(--green);"></span>
+      </div>
     </div>
 
     <div class="row" style="background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;">
@@ -296,6 +316,8 @@
           <button id="backPlaylistsBtn" class="small" style="display:none;" onclick="api('show_playlists')">◀ <span data-i18n="playlistsShort">Playlists</span></button>
           <span id="listTitle" style="font-size:11px;font-weight:700;color:var(--green);"></span>
           <button id="playAllBtn" class="small primary-green" style="display:none;" onclick="playFirstTrack()">▶ <span data-i18n="playAll">Play All</span></button>
+          <button id="autoMixBtn" class="small" style="display:none;background:#db2777;border-color:#f472b6;color:#fff;" onclick="toggleAutoMix()">🎛 <span id="autoMixLbl">Auto-Mix Playlist</span></button>
+          <button id="autoMixNextBtn" class="small" style="display:none;" onclick="api('playlist_automix_next')">⏭ <span id="autoMixNextLbl">Mix Next</span></button>
           <button id="shuffleBtn" class="small" onclick="toggleShuffle()">⇄ <span data-i18n="shuffle">Shuffle</span></button>
         </div>
         <input type="text" id="listFilterInput" style="width:180px;padding:4px 8px;" placeholder="Filter in list..." />
@@ -441,7 +463,7 @@
     <div class="mini-card">
       <div class="row between" style="margin-bottom:6px;">
         <span class="section-title" data-i18n="versionTitle">VERSION & GITHUB UPDATES</span>
-        <span id="setVerTxt" style="font-size:11px;font-weight:700;color:var(--green);">v1.5.0</span>
+        <span id="setVerTxt" style="font-size:11px;font-weight:700;color:var(--green);">v1.6.0</span>
       </div>
       <div id="updMsgTxt" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
       <div class="row">
@@ -672,6 +694,7 @@ function setLang(l) {
   lang = l;
   localStorage.setItem('app_lang', l);
   applyStaticI18n();
+  if (typeof setMixMode === 'function') setMixMode(isMixMode);
   if (state) renderAll(state);
 }
 
@@ -844,7 +867,7 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   document.getElementById('statusText').textContent = trStatus(st.status || (lang === 'tr' ? 'Aktif' : 'Active'));
-  const ver = st.version || '1.5.0';
+  const ver = st.version || '1.6.0';
   document.getElementById('verBadge').textContent = 'v' + ver + (lang === 'tr' ? ' • Notlar' : ' • Notes');
   document.getElementById('setVerTxt').textContent = 'v' + ver;
   if (document.getElementById('patchNotesModal').classList.contains('open')) renderPatchNotes(st.changelog_md || '');
@@ -896,6 +919,25 @@ function renderAll(st) {
     document.getElementById('deckBPitchVal').textContent = ((st.deck_b_pitch_semi||0)>=0?'+':'') + Number(st.deck_b_pitch_semi||0).toFixed(1) + ' st';
     document.getElementById('deckBVolSlider').value = st.deck_b_gain ?? 0.85;
     document.getElementById('deckBVolVal').textContent = Math.round((st.deck_b_gain ?? 0.85)*100) + '%';
+  }
+  const recBtn = document.getElementById('recMixBtn');
+  const recLbl = document.getElementById('recStatusLbl');
+  const recFmt = document.getElementById('recFormatSel');
+  if (recBtn) {
+    if (st.recording_active) {
+      recBtn.textContent = (lang === 'tr' ? '■ DURDUR ' : '■ STOP ') + fmtTime(st.recording_seconds || 0);
+      recBtn.style.background = '#dc2626';
+      recBtn.style.borderColor = '#ef4444';
+    } else {
+      recBtn.textContent = lang === 'tr' ? '● MİXİ KAYDET' : '● REC MIX';
+      recBtn.style.background = '#db2777';
+      recBtn.style.borderColor = '#f472b6';
+    }
+  }
+  if (recFmt) recFmt.disabled = !!st.recording_active;
+  if (recLbl) {
+    recLbl.textContent = st.recording_status || '';
+    recLbl.style.color = st.recording_active ? 'var(--red)' : 'var(--green)';
   }
   const upd = st.update_info || {};
   const updBadge = document.getElementById('updBadge');
@@ -1033,6 +1075,8 @@ function renderAll(st) {
     listWrap.style.display = 'block';
     document.getElementById('backPlaylistsBtn').style.display = 'none';
     document.getElementById('playAllBtn').style.display = 'none';
+    document.getElementById('autoMixBtn').style.display = 'none';
+    document.getElementById('autoMixNextBtn').style.display = 'none';
     document.getElementById('listTitle').textContent = `${t('playlists').toUpperCase()} (${st.playlists.length})`;
     const sig = 'pl|' + st.playlists.length + '|' + filterQ;
     if (sig !== lastListSig) {
@@ -1052,6 +1096,20 @@ function renderAll(st) {
     listWrap.style.display = 'block';
     document.getElementById('backPlaylistsBtn').style.display = st.view_mode === 'playlist_detail' ? 'inline-flex' : 'none';
     document.getElementById('playAllBtn').style.display = 'inline-flex';
+    const amBtn = document.getElementById('autoMixBtn');
+    const amNext = document.getElementById('autoMixNextBtn');
+    if (amBtn) {
+      amBtn.style.display = 'inline-flex';
+      amBtn.style.background = st.automix_active ? '#dc2626' : '#db2777';
+      amBtn.style.borderColor = st.automix_active ? '#ef4444' : '#f472b6';
+      document.getElementById('autoMixLbl').textContent = st.automix_active
+        ? (lang === 'tr' ? 'Auto-Mix Durdur' : 'Stop Auto-Mix')
+        : (lang === 'tr' ? 'Playlisti Mixle' : 'Auto-Mix Playlist');
+    }
+    if (amNext) {
+      amNext.style.display = st.automix_active ? 'inline-flex' : 'none';
+      document.getElementById('autoMixNextLbl').textContent = lang === 'tr' ? 'Şimdi Geç' : 'Mix Next';
+    }
     document.getElementById('shuffleBtn').className = st.shuffle_mode ? 'small primary-orange' : 'small';
     const filtered = st.search_results.filter(tr => !filterQ || tr.title.toLowerCase().includes(filterQ) || tr.artist.toLowerCase().includes(filterQ));
     document.getElementById('listTitle').textContent = `${trStatus(st.active_list_title || '').toUpperCase()} (${filtered.length}/${st.search_results.length})`;
@@ -1261,12 +1319,61 @@ function ctxAction(act) {
   if (act === 'play') api('play_track', ctxTrack);
   else if (act === 'next') api('queue_add', {...ctxTrack, front: true});
   else if (act === 'queue') api('queue_add', {...ctxTrack, front: false});
-  else if (act === 'deck_b') api('deck_b_play', ctxTrack);
+  else if (act === 'deck_b') { setMixMode(true); api('deck_b_play', ctxTrack); }
   else if (act === 'copy') navigator.clipboard?.writeText(`${ctxTrack.artist} - ${ctxTrack.title}`);
 }
 window.addEventListener('click', () => document.getElementById('trackCtxMenu').classList.remove('open'));
 
+function toggleMixRecording() {
+  if (state && state.recording_active) {
+    api('record_stop');
+  } else {
+    const fmt = document.getElementById('recFormatSel')?.value || 'mp3';
+    const incMic = !!document.getElementById('chkRecMic')?.checked;
+    api('record_start', { format: fmt, include_mic: incMic });
+  }
+}
+
+function toggleAutoMix() {
+  if (state && !state.automix_active) setMixMode(true);
+  api('playlist_automix');
+}
+
+let isMixMode = localStorage.getItem('sp_mix_mode') === '1';
+function setMixMode(enabled) {
+  isMixMode = !!enabled;
+  localStorage.setItem('sp_mix_mode', isMixMode ? '1' : '0');
+  const grid = document.getElementById('decksGrid');
+  if (grid) grid.style.gridTemplateColumns = isMixMode ? '' : '1fr';
+  document.querySelectorAll('.mix-only').forEach(el => {
+    el.style.display = isMixMode ? ((el.id === 'deckBCard' || el.id === 'crossfaderBar') ? 'flex' : (el.classList.contains('row') ? 'flex' : 'inline-flex')) : 'none';
+  });
+  const nBtn = document.getElementById('modeNormalBtn');
+  const mBtn = document.getElementById('modeMixBtn');
+  if (nBtn && mBtn) {
+    nBtn.className = isMixMode ? 'small' : 'small primary-green';
+    mBtn.className = isMixMode ? 'small' : 'small';
+    mBtn.style.background = isMixMode ? 'linear-gradient(90deg,#ec4899,#9333ea)' : '';
+    mBtn.style.color = isMixMode ? '#fff' : '';
+    mBtn.style.borderColor = isMixMode ? '#f472b6' : '';
+  }
+  const badge = document.getElementById('deckABadge');
+  const nLbl = document.getElementById('modeNormalLbl');
+  const mLbl = document.getElementById('modeMixLbl');
+  const hint = document.getElementById('mixModeHint');
+  if (nLbl) nLbl.textContent = lang === 'tr' ? 'Normal Çalma' : 'Normal Mode';
+  if (mLbl) mLbl.textContent = lang === 'tr' ? 'DJ Mix Modu' : 'DJ Mix Mode';
+  if (badge) badge.textContent = isMixMode ? 'DECK A' : (lang === 'tr' ? 'ŞU AN ÇALIYOR' : 'NOW PLAYING');
+  if (hint) {
+    hint.textContent = isMixMode
+      ? (lang === 'tr' ? "Çift DJ Masası • Şarkıları Deck A veya Deck B'ye sürükle" : 'Dual DJ Console • Drag tracks to Deck A or Deck B')
+      : (lang === 'tr' ? "Sade Oynatıcı • 2 şarkı mixlemek için DJ Mix Modu'na geç" : 'Clean Player • Switch to DJ Mix Mode for 2-track mashups');
+    hint.style.color = isMixMode ? 'var(--pink)' : 'var(--muted)';
+  }
+}
+
 applyStaticI18n();
+setMixMode(isMixMode);
 fetchState();
 setInterval(fetchState, 300);
 </script>

@@ -97,7 +97,7 @@ struct UpdateInfo: Codable {
     let updating: Bool
     let message: String
 
-    init(current: String = "1.5.0", latest: String = "1.5.0", update_available: Bool = false, release_url: String = "https://github.com/byk1lla/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
+    init(current: String = "1.6.0", latest: String = "1.6.0", update_available: Bool = false, release_url: String = "https://github.com/byk1lla/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
         self.current = current
         self.latest = latest
         self.update_available = update_available
@@ -109,7 +109,7 @@ struct UpdateInfo: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.5.0"
+        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.6.0"
         latest = (try? c.decodeIfPresent(String.self, forKey: .latest)) ?? current
         update_available = (try? c.decodeIfPresent(Bool.self, forKey: .update_available)) ?? false
         release_url = (try? c.decodeIfPresent(String.self, forKey: .release_url)) ?? "https://github.com/byk1lla/soundpad-studio/releases/latest"
@@ -200,6 +200,13 @@ struct StudioState: Codable {
     var deck_b_pos: Double
     var deck_b_paused: Bool
     var deck_b_status: String
+    var recording_active: Bool
+    var recording_seconds: Double
+    var recording_format: String
+    var recording_status: String
+    var last_recording_path: String
+    var automix_active: Bool
+    var automix_status: String
     var changelog_md: String
     var has_pedalboard: Bool
     var sounds: [String]
@@ -223,7 +230,7 @@ struct StudioState: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         devices = (try? c.decodeIfPresent(DeviceList.self, forKey: .devices)) ?? DeviceList()
-        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.5.0"
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.6.0"
         update_info = (try? c.decodeIfPresent(UpdateInfo.self, forKey: .update_info)) ?? UpdateInfo()
         mic_device = (try? c.decodeIfPresent(Int.self, forKey: .mic_device)) ?? 7
         bh_device = (try? c.decodeIfPresent(Int.self, forKey: .bh_device)) ?? 6
@@ -284,6 +291,13 @@ struct StudioState: Codable {
         deck_b_pos = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_pos)) ?? 0.0
         deck_b_paused = (try? c.decodeIfPresent(Bool.self, forKey: .deck_b_paused)) ?? false
         deck_b_status = (try? c.decodeIfPresent(String.self, forKey: .deck_b_status)) ?? "Ready"
+        recording_active = (try? c.decodeIfPresent(Bool.self, forKey: .recording_active)) ?? false
+        recording_seconds = (try? c.decodeIfPresent(Double.self, forKey: .recording_seconds)) ?? 0.0
+        recording_format = (try? c.decodeIfPresent(String.self, forKey: .recording_format)) ?? "wav"
+        recording_status = (try? c.decodeIfPresent(String.self, forKey: .recording_status)) ?? ""
+        last_recording_path = (try? c.decodeIfPresent(String.self, forKey: .last_recording_path)) ?? ""
+        automix_active = (try? c.decodeIfPresent(Bool.self, forKey: .automix_active)) ?? false
+        automix_status = (try? c.decodeIfPresent(String.self, forKey: .automix_status)) ?? ""
         changelog_md = (try? c.decodeIfPresent(String.self, forKey: .changelog_md)) ?? ""
         has_pedalboard = (try? c.decodeIfPresent(Bool.self, forKey: .has_pedalboard)) ?? false
         sounds = (try? c.decodeIfPresent([String].self, forKey: .sounds)) ?? []
@@ -322,6 +336,9 @@ final class StudioStore: ObservableObject {
     @Published var deckBTimeJump: String = ""
     @Published var isDeckADropTargeted: Bool = false
     @Published var isDeckBDropTargeted: Bool = false
+    @Published var isMixMode: Bool = false
+    @Published var recordFormat: String = "mp3"
+    @Published var recordIncludeMic: Bool = false
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -607,23 +624,31 @@ final class StudioStore: ObservableObject {
         }.resume()
     }
 
+    private var isFetchingState: Bool = false
+    private var cachedAPIToken: String = ""
+    private var lastSettingsPostTS: TimeInterval = 0
+
     func startPolling() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.fetchState()
         }
     }
 
     func fetchState() {
+        if isFetchingState { return }
+        isFetchingState = true
         URLSession.shared.dataTask(with: baseURL.appendingPathComponent("state")) { [weak self] data, _, _ in
             guard let self = self else { return }
+            defer { DispatchQueue.main.async { self.isFetchingState = false } }
             guard let data = data, let decoded = try? JSONDecoder().decode(StudioState.self, from: data) else {
                 DispatchQueue.main.async { self.engineConnected = false }
                 return
             }
             DispatchQueue.main.async {
-                self.state = decoded
                 self.engineConnected = true
+                if self.isDraggingSlider || self.isSeeking { return }
+                self.state = decoded
                 self.updateNowPlaying(decoded)
                 if !self.isSeeking {
                     self.seekDraft = decoded.current_pos
@@ -657,12 +682,19 @@ final class StudioStore: ObservableObject {
     }
 
     private func loadAPIToken() -> String {
+        if !cachedAPIToken.isEmpty { return cachedAPIToken }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let path = "\(home)/.byk1lla_api_token"
-        return (try? String(contentsOfFile: path, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        cachedAPIToken = (try? String(contentsOfFile: path, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return cachedAPIToken
     }
 
     func post(_ endpoint: String, payload: [String: Any] = [:], completion: (() -> Void)? = nil) {
+        if endpoint == "settings" && isDraggingSlider {
+            let now = Date().timeIntervalSinceReferenceDate
+            if now - lastSettingsPostTS < 0.075 { return }
+            lastSettingsPostTS = now
+        }
         var req = URLRequest(url: baseURL.appendingPathComponent(endpoint))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -676,8 +708,9 @@ final class StudioStore: ObservableObject {
             guard let self = self, let data = data,
                   let decoded = try? JSONDecoder().decode(StudioState.self, from: data) else { return }
             DispatchQueue.main.async {
-                self.state = decoded
                 self.engineConnected = true
+                if self.isDraggingSlider && endpoint == "settings" { return }
+                self.state = decoded
                 self.updateNowPlaying(decoded)
             }
         }.resume()
@@ -1154,7 +1187,7 @@ struct ContentView: View {
                     Text("byk1lla Soundpad Studio")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                     Button(action: { store.showPatchNotes = true }) {
-                        Text("v\(store.state?.version ?? "1.5.0") • \(store.tr("Notes", "Notlar"))")
+                        Text("v\(store.state?.version ?? "1.6.0") • \(store.tr("Notes", "Notlar"))")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -1248,18 +1281,517 @@ struct ContentView: View {
     }
 
     private func musicPlayerDeck(_ st: StudioState) -> some View {
-        let deckBModes: [(id: String, en: String, tr: String, icon: String)] = [
-            ("full", "Full", "Tam", "waveform"),
-            ("vocal", "Vocal", "Vokal", "mic.fill"),
-            ("beat", "Beat", "Beat", "hifispeaker.fill"),
-        ]
         return VStack(spacing: 12) {
-            // SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
+            // MODE SWITCHER: NORMAL PLAYBACK vs DJ MIX MODE
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    Button(action: {
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                            store.isMixMode = false
+                        }
+                    }) {
+                        Label(store.tr("Normal Mode", "Normal Çalma"), systemImage: "music.note")
+                            .font(.system(size: 11, weight: .bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(!store.isMixMode ? Color.green.opacity(0.88) : Color.clear)
+                            .foregroundColor(!store.isMixMode ? .black : .secondary)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: {
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                            store.isMixMode = true
+                        }
+                    }) {
+                        Label(store.tr("DJ Mix Mode", "DJ Mix Modu"), systemImage: "dial.medium.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(store.isMixMode ? Color.pink : Color.clear)
+                            .foregroundColor(store.isMixMode ? .white : .secondary)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(3)
+                .background(Color.black.opacity(0.32))
+                .cornerRadius(10)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(store.isMixMode ? Color.pink.opacity(0.45) : Color.white.opacity(0.08), lineWidth: 1))
+
+                Spacer()
+
+                Text(
+                    store.isMixMode
+                        ? store.tr("Dual DJ Console • Drag tracks to Deck A or Deck B", "Çift DJ Masası • Şarkıları Deck A veya Deck B'ye sürükle")
+                        : store.tr("Clean Player • Switch to DJ Mix Mode for 2-track mashups", "Sade Oynatıcı • 2 şarkı mixlemek için DJ Mix Modu'na geç")
+                )
+                .font(.caption2)
+                .foregroundColor(store.isMixMode ? .pink : .secondary)
+                .lineLimit(1)
+            }
+
+            // SINGLE DECK (NORMAL) OR SIDE-BY-SIDE DUAL DJ DECKS (DECK A | DECK B)
             HStack(alignment: .top, spacing: 12) {
                 // ===== DECK A RECTANGLE =====
+                deckACard(st)
+                // ===== DECK B RECTANGLE (DJ MIX MODE ONLY) =====
+                if store.isMixMode {
+                    deckBCard(st)
+                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.36, dampingFraction: 0.82), value: store.isMixMode)
+
+            // SHARED DJ CROSSFADER + MIX RECORDER BAR (DJ MIX MODE ONLY)
+            if store.isMixMode {
+                crossfaderAndRecorderBar(st)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.secondary)
+                TextField(store.tr("Search song, album or artist (Enter)...", "Şarkı, albüm veya sanatçı ara (Enter)..."), text: $store.musicQuery)
+                    .textFieldStyle(.plain)
+                    .onSubmit {
+                        store.searchMusicNow()
+                    }
+
+                if store.isSearchingMusic {
+                    ProgressView().controlSize(.small)
+                }
+
+                Button(store.tr("Search", "Ara")) {
+                    store.searchMusicNow()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.green)
+
+                Button(action: { store.loadLikedTracks() }) {
+                    Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
+                }
+                .buttonStyle(.bordered)
+
+                Button(action: { store.loadPlaylists() }) {
+                    Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(10)
+            .background(Color.black.opacity(0.28))
+            .cornerRadius(10)
+
+            if st.view_mode == "playlists" && !st.playlists.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(store.tr("YOUR PLAYLISTS (\(st.playlists.count)) — CLICK TO OPEN", "PLAYLISTLERİN (\(st.playlists.count)) — AÇMAK İÇİN TIKLA"))
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
+                            ForEach(st.playlists) { pl in
+                                Button(action: {
+                                    store.listFilterQuery = ""
+                                    store.post("spotify_playlist_tracks", payload: [
+                                        "id": pl.id,
+                                        "name": pl.name,
+                                        "art": pl.art,
+                                    ])
+                                }) {
+                                    HStack(spacing: 10) {
+                                        Group {
+                                            if let url = URL(string: pl.art), !pl.art.isEmpty {
+                                                AsyncImage(url: url) { img in
+                                                    img.resizable().scaledToFill()
+                                                } placeholder: {
+                                                    Color.white.opacity(0.1)
+                                                }
+                                            } else {
+                                                ZStack {
+                                                    Color.green.opacity(0.2)
+                                                    Image(systemName: "music.note.list").foregroundColor(.green)
+                                                }
+                                            }
+                                        }
+                                        .frame(width: 48, height: 48)
+                                        .cornerRadius(8)
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(pl.name)
+                                                .font(.system(size: 13, weight: .bold))
+                                                .foregroundColor(.primary)
+                                                .lineLimit(1)
+                                            Text(pl.count > 0 ? store.tr("\(pl.count) tracks", "\(pl.count) parça") : (pl.owner ?? "Playlist"))
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(1)
+                                        }
+
+                                        Spacer(minLength: 4)
+
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundColor(.green)
+                                    }
+                                    .padding(8)
+                                    .background(Color.white.opacity(0.06))
+                                    .cornerRadius(12)
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.09), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 220)
+                }
+            } else if !st.search_results.isEmpty {
+                let filteredTracks = st.search_results.filter {
+                    store.listFilterQuery.isEmpty
+                    || $0.title.localizedCaseInsensitiveContains(store.listFilterQuery)
+                    || $0.artist.localizedCaseInsensitiveContains(store.listFilterQuery)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        if st.view_mode == "playlist_detail" {
+                            Button(action: {
+                                store.listFilterQuery = ""
+                                store.post("show_playlists")
+                            }) {
+                                Label(store.tr("Playlists", "Playlistler"), systemImage: "chevron.left")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+
+                            if let artStr = st.active_playlist?.art, let url = URL(string: artStr), !artStr.isEmpty {
+                                AsyncImage(url: url) { img in
+                                    img.resizable().scaledToFill()
+                                } placeholder: {
+                                    Color.white.opacity(0.1)
+                                }
+                                .frame(width: 28, height: 28)
+                                .cornerRadius(6)
+                            }
+                        }
+
+                        Text("\(store.trStatus(st.active_list_title).uppercased()) (\(filteredTracks.count)/\(st.search_results.count))")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.green)
+                            .lineLimit(1)
+
+                        if let first = filteredTracks.first {
+                            Button(action: {
+                                store.post("play_track", payload: [
+                                    "id": first.id,
+                                    "uri": first.uri ?? "",
+                                    "title": first.title,
+                                    "artist": first.artist,
+                                    "art": first.art,
+                                    "duration": first.duration,
+                                    "url": first.url,
+                                ])
+                            }) {
+                                Label(store.tr("Play All", "Baştan Çal"), systemImage: "play.fill")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.green)
+                            .controlSize(.small)
+
+                            Button(action: {
+                                if !st.automix_active {
+                                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                        store.isMixMode = true
+                                    }
+                                }
+                                store.post("playlist_automix")
+                            }) {
+                                Label(
+                                    st.automix_active
+                                        ? store.tr("Stop Auto-Mix", "Auto-Mix Durdur")
+                                        : store.tr("Auto-Mix Playlist", "Playlisti Mixle"),
+                                    systemImage: st.automix_active ? "stop.fill" : "dial.medium.fill"
+                                )
+                                .font(.caption2.weight(.bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(st.automix_active ? .red : .pink)
+                            .controlSize(.small)
+
+                            if st.automix_active {
+                                Button(action: { store.post("playlist_automix_next") }) {
+                                    Label(store.tr("Mix Next", "Şimdi Geç"), systemImage: "forward.end.fill")
+                                        .font(.caption2.weight(.bold))
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.purple)
+                                .controlSize(.small)
+                            }
+                        }
+
+                        Toggle(isOn: Binding(
+                            get: { st.shuffle_mode },
+                            set: { store.post("settings", payload: ["shuffle_mode": $0]) }
+                        )) {
+                            Label(store.tr("Shuffle", "Karışık"), systemImage: "shuffle")
+                                .font(.caption2)
+                        }
+                        .toggleStyle(.button)
+                        .tint(.orange)
+                        .controlSize(.small)
+
+                        Spacer()
+
+                        HStack(spacing: 5) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                                .font(.caption)
+                                .foregroundColor(.green)
+                            TextField(store.tr("Filter in list...", "Liste içinde ara..."), text: $store.listFilterQuery)
+                                .textFieldStyle(.plain)
+                                .font(.caption)
+                                .frame(width: 165)
+                            if !store.listFilterQuery.isEmpty {
+                                Button(action: { store.listFilterQuery = "" }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.3))
+                        .cornerRadius(8)
+                    }
+
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 8)], spacing: 8) {
+                            ForEach(Array(filteredTracks.enumerated()), id: \.element.id) { idx, item in
+                                let isCurrent = (item.title == st.current_track && !st.current_track.isEmpty)
+                                HStack(spacing: 6) {
+                                Button(action: {
+                                    store.post("play_track", payload: [
+                                        "id": item.id,
+                                        "uri": item.uri ?? "",
+                                        "title": item.title,
+                                        "artist": item.artist,
+                                        "art": item.art,
+                                        "duration": item.duration,
+                                        "url": item.url,
+                                    ])
+                                }) {
+                                    HStack(spacing: 10) {
+                                        Text("\(idx + 1)")
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundColor(isCurrent ? .green : .secondary)
+                                            .frame(width: 22, alignment: .trailing)
+
+                                        AsyncImage(url: URL(string: item.art)) { img in
+                                            img.resizable().scaledToFill()
+                                        } placeholder: {
+                                            Color.white.opacity(0.1)
+                                        }
+                                        .frame(width: 40, height: 40)
+                                        .cornerRadius(7)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.title)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundColor(isCurrent ? .green : .primary)
+                                                .lineLimit(1)
+                                            Text("\(item.artist) • \(formatTime(item.duration))")
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(1)
+                                        }
+
+                                        Spacer(minLength: 4)
+
+                                        Image(systemName: isCurrent ? "waveform" : "play.circle.fill")
+                                            .font(.title3)
+                                            .foregroundColor(.green)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                Menu {
+                                    Button {
+                                        store.post("play_track", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": true,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": false,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
+                                    }
+
+                                    Button {
+                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                            store.isMixMode = true
+                                        }
+                                        store.post("deck_b_play", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
+                                    }
+
+                                    Divider()
+
+                                    Button {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
+                                    } label: {
+                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .font(.system(size: 16))
+                                        .foregroundColor(.secondary)
+                                }
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+                                }
+                                .padding(8)
+                                .background(isCurrent ? Color.green.opacity(0.16) : Color.white.opacity(0.06))
+                                .cornerRadius(12)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
+                                )
+                                .onDrag {
+                                    let dict: [String: Any] = [
+                                        "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                        "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                    ]
+                                    let jsonStr = (try? JSONSerialization.data(withJSONObject: dict)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                                    return NSItemProvider(object: jsonStr as NSString)
+                                }
+                                .contextMenu {
+                                    Button {
+                                        store.post("play_track", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": true,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
+                                    }
+
+                                    Button {
+                                        store.post("queue_add", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                            "front": false,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
+                                    }
+
+                                    Button {
+                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                                            store.isMixMode = true
+                                        }
+                                        store.post("deck_b_play", payload: [
+                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                        ])
+                                    } label: {
+                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
+                                    }
+
+                                    Divider()
+
+                                    Button {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
+                                    } label: {
+                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 225)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.10), lineWidth: 1))
+    }
+
+    private func mixerGrid(_ st: StudioState) -> some View {
+        VStack(spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
+                GainCard(icon: "headphones", title: store.tr("Headphone Music", "Kulaklık Müziği"), subtitle: store.tr("Local only", "Sadece sana"), accent: .green, value: $store.earMusicGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["music_gain": $0])
+                }
+                GainCard(icon: "bubble.left.and.waveform.fill", title: store.tr("Discord Music", "Discord Müziği"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .indigo, value: $store.dcMusicGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["dc_music_gain": $0])
+                }
+                GainCard(icon: "mic.fill", title: store.tr("Microphone", "Mikrofon"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .cyan, value: $store.micGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["mic_gain": $0])
+                }
+                GainCard(icon: "sparkles", title: "Soundpad", subtitle: store.tr("Sound clips", "Efekt sesleri"), accent: .orange, value: $store.padGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["pad_gain": $0])
+                }
+                GainCard(icon: "cable.connector", title: store.tr("Virtual Input", "Sanal Giriş"), subtitle: "BH_IN", accent: .purple, value: $store.bhGain, onEditing: store.setDragging) {
+                    store.post("settings", payload: ["bh_gain": $0])
+                }
+            }
+
+            HStack(spacing: 16) {
+                LevelMeterBar(title: store.tr("Music Stream", "Müzik Akışı"), value: st.levels.music, tint: .green)
+                LevelMeterBar(title: store.tr("Headphone Out (OUT)", "Kulaklık Çıkışı (OUT)"), value: st.levels.ear, tint: .mint)
+                LevelMeterBar(title: store.tr("Discord Line (SEND)", "Discord Hattı (SEND)"), value: st.levels.send, tint: .indigo)
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+        }
+    }
+
+    private func deckACard(_ st: StudioState) -> some View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
-                        Text("DECK A")
+                        Text(store.isMixMode ? "DECK A" : store.tr("NOW PLAYING", "ŞU AN ÇALIYOR"))
                             .font(.system(size: 11, weight: .black, design: .rounded))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3)
@@ -1267,27 +1799,29 @@ struct ContentView: View {
                             .foregroundColor(.green)
                             .cornerRadius(99)
 
-                        Button(action: { store.post("settings", payload: ["deck_a_ear": !st.deck_a_ear]) }) {
-                            Label(store.tr("Ear", "Kulak"), systemImage: "headphones")
-                                .font(.system(size: 10, weight: .bold))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(st.deck_a_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
-                                .foregroundColor(st.deck_a_ear ? .cyan : .secondary)
-                                .cornerRadius(99)
-                        }
-                        .buttonStyle(.plain)
+                        if store.isMixMode {
+                            Button(action: { store.post("settings", payload: ["deck_a_ear": !st.deck_a_ear]) }) {
+                                Label(store.tr("Ear", "Kulak"), systemImage: "headphones")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(st.deck_a_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
+                                    .foregroundColor(st.deck_a_ear ? .cyan : .secondary)
+                                    .cornerRadius(99)
+                            }
+                            .buttonStyle(.plain)
 
-                        Button(action: { store.post("settings", payload: ["deck_a_send": !st.deck_a_send]) }) {
-                            Label(st.deck_a_send ? "ON AIR" : "CUE", systemImage: st.deck_a_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(st.deck_a_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.24))
-                                .foregroundColor(st.deck_a_send ? .white : .orange)
-                                .cornerRadius(99)
+                            Button(action: { store.post("settings", payload: ["deck_a_send": !st.deck_a_send]) }) {
+                                Label(st.deck_a_send ? "ON AIR" : "CUE", systemImage: st.deck_a_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(st.deck_a_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.24))
+                                    .foregroundColor(st.deck_a_send ? .white : .orange)
+                                    .cornerRadius(99)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
 
                         Spacer()
 
@@ -1391,40 +1925,43 @@ struct ContentView: View {
                             .foregroundColor(.secondary)
                     }
 
-                    HStack(spacing: 4) {
-                        ForEach([-10, -5, 5, 10], id: \.self) { delta in
-                            Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
-                                store.post("seek_music", payload: ["delta": delta])
+                    if store.isMixMode {
+                        HStack(spacing: 4) {
+                            ForEach([-10, -5, 5, 10], id: \.self) { delta in
+                                Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
+                                    store.post("seek_music", payload: ["delta": delta])
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                            }
+                            Button(store.tr("SET CUE", "CUE")) {
+                                store.post("settings", payload: ["deck_a_cue": st.current_pos])
                             }
                             .buttonStyle(.bordered)
+                            .tint(.orange)
                             .controlSize(.mini)
-                        }
-                        Button(store.tr("SET CUE", "CUE")) {
-                            store.post("settings", payload: ["deck_a_cue": st.current_pos])
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.orange)
-                        .controlSize(.mini)
 
-                        Button("▶ \(formatTime(st.deck_a_cue))") {
-                            store.post("seek_music", payload: ["seconds": st.deck_a_cue])
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.orange)
-                        .controlSize(.mini)
-
-                        Spacer(minLength: 2)
-
-                        TextField("mm:ss", text: $store.deckATimeJump)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.caption2.monospaced())
-                            .frame(width: 54)
-                            .onSubmit {
-                                if let sec = store.parseTimestamp(store.deckATimeJump) {
-                                    store.post("seek_music", payload: ["seconds": sec])
-                                    store.deckATimeJump = ""
-                                }
+                            Button("▶ \(formatTime(st.deck_a_cue))") {
+                                store.post("seek_music", payload: ["seconds": st.deck_a_cue])
                             }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.orange)
+                            .controlSize(.mini)
+
+                            Spacer(minLength: 2)
+
+                            TextField("mm:ss", text: $store.deckATimeJump)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.caption2.monospaced())
+                                .frame(width: 54)
+                                .onSubmit {
+                                    if let sec = store.parseTimestamp(store.deckATimeJump) {
+                                        store.post("seek_music", payload: ["seconds": sec])
+                                        store.deckATimeJump = ""
+                                    }
+                                }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
                     HStack(spacing: 10) {
@@ -1453,7 +1990,15 @@ struct ContentView: View {
                     store.handleTrackDrop(providers, endpoint: "play_track")
                 }
 
-                // ===== DECK B RECTANGLE =====
+    }
+
+    private func deckBCard(_ st: StudioState) -> some View {
+        let deckBModes: [(id: String, en: String, tr: String, icon: String)] = [
+            ("full", "Full", "Tam", "waveform"),
+            ("vocal", "Vocal", "Vokal", "mic.fill"),
+            ("beat", "Beat", "Beat", "hifispeaker.fill"),
+        ]
+        return
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         Text("DECK B")
@@ -1654,13 +2199,18 @@ struct ContentView: View {
                 .onDrop(of: [.plainText], isTargeted: $store.isDeckBDropTargeted) { providers in
                     store.handleTrackDrop(providers, endpoint: "deck_b_play")
                 }
-            }
+    }
 
-            // SHARED DJ CROSSFADER BAR
-            HStack(spacing: 12) {
-                Text("DECK A")
-                    .font(.caption2.bold())
-                    .foregroundColor(.green)
+    private func crossfaderAndRecorderBar(_ st: StudioState) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button("◄ A (3s)") {
+                    store.post("crossfade_to", payload: ["target": 0.0, "seconds": 3.0])
+                }
+                .buttonStyle(.bordered)
+                .tint(.green)
+                .controlSize(.mini)
+
                 Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
                     store.setDragging(editing)
                     store.post("settings", payload: ["crossfader": store.crossfader])
@@ -1669,421 +2219,84 @@ struct ContentView: View {
                 .onChange(of: store.crossfader) { _, v in
                     store.post("settings", payload: ["crossfader": v])
                 }
+
                 Button("50/50") {
                     store.crossfader = 0.5
                     store.post("settings", payload: ["crossfader": 0.5])
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                Text("DECK B")
-                    .font(.caption2.bold())
-                    .foregroundColor(.pink)
+
+                Button("B ► (3s)") {
+                    store.post("crossfade_to", payload: ["target": 1.0, "seconds": 3.0])
+                }
+                .buttonStyle(.bordered)
+                .tint(.pink)
+                .controlSize(.mini)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color.black.opacity(0.24))
-            .cornerRadius(10)
 
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
+                Image(systemName: st.recording_active ? "record.circle.fill" : "waveform.badge.mic")
+                    .foregroundColor(st.recording_active ? .red : .pink)
+                Text(store.tr("Mix Recorder", "Mix Kaydedici"))
+                    .font(.caption2.bold())
                     .foregroundColor(.secondary)
-                TextField(store.tr("Search song, album or artist (Enter)...", "Şarkı, albüm veya sanatçı ara (Enter)..."), text: $store.musicQuery)
-                    .textFieldStyle(.plain)
-                    .onSubmit {
-                        store.searchMusicNow()
-                    }
 
-                if store.isSearchingMusic {
-                    ProgressView().controlSize(.small)
+                Picker("", selection: $store.recordFormat) {
+                    Text("MP3 (320k)").tag("mp3")
+                    Text("WAV (Lossless)").tag("wav")
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 170)
+                .disabled(st.recording_active)
 
-                Button(store.tr("Search", "Ara")) {
-                    store.searchMusicNow()
+                Toggle(store.tr("+ Mic", "+ Mik"), isOn: $store.recordIncludeMic)
+                    .toggleStyle(.checkbox)
+                    .font(.caption2)
+                    .disabled(st.recording_active)
+
+                Button(action: {
+                    if st.recording_active {
+                        store.post("record_stop")
+                    } else {
+                        store.post("record_start", payload: [
+                            "format": store.recordFormat,
+                            "include_mic": store.recordIncludeMic,
+                        ])
+                    }
+                }) {
+                    Label(
+                        st.recording_active
+                            ? store.tr("STOP \(formatTime(st.recording_seconds))", "DURDUR \(formatTime(st.recording_seconds))")
+                            : store.tr("REC MIX", "MİXİ KAYDET"),
+                        systemImage: st.recording_active ? "stop.fill" : "record.circle"
+                    )
+                    .font(.caption2.bold())
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.green)
+                .tint(st.recording_active ? .red : .pink)
+                .controlSize(.small)
 
-                Button(action: { store.loadLikedTracks() }) {
-                    Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
+                Button(action: { store.post("open_recordings") }) {
+                    Label(store.tr("Folder", "Klasör"), systemImage: "folder.fill")
+                        .font(.caption2)
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.small)
 
-                Button(action: { store.loadPlaylists() }) {
-                    Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
+                if !st.recording_status.isEmpty {
+                    Text(st.recording_status)
+                        .font(.caption2)
+                        .foregroundColor(st.recording_active ? .red : .green)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.bordered)
-            }
-            .padding(10)
-            .background(Color.black.opacity(0.28))
-            .cornerRadius(10)
-
-            if st.view_mode == "playlists" && !st.playlists.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(store.tr("YOUR PLAYLISTS (\(st.playlists.count)) — CLICK TO OPEN", "PLAYLISTLERİN (\(st.playlists.count)) — AÇMAK İÇİN TIKLA"))
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.secondary)
-
-                    ScrollView(.vertical, showsIndicators: true) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
-                            ForEach(st.playlists) { pl in
-                                Button(action: {
-                                    store.listFilterQuery = ""
-                                    store.post("spotify_playlist_tracks", payload: [
-                                        "id": pl.id,
-                                        "name": pl.name,
-                                        "art": pl.art,
-                                    ])
-                                }) {
-                                    HStack(spacing: 10) {
-                                        Group {
-                                            if let url = URL(string: pl.art), !pl.art.isEmpty {
-                                                AsyncImage(url: url) { img in
-                                                    img.resizable().scaledToFill()
-                                                } placeholder: {
-                                                    Color.white.opacity(0.1)
-                                                }
-                                            } else {
-                                                ZStack {
-                                                    Color.green.opacity(0.2)
-                                                    Image(systemName: "music.note.list").foregroundColor(.green)
-                                                }
-                                            }
-                                        }
-                                        .frame(width: 48, height: 48)
-                                        .cornerRadius(8)
-
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(pl.name)
-                                                .font(.system(size: 13, weight: .bold))
-                                                .foregroundColor(.primary)
-                                                .lineLimit(1)
-                                            Text(pl.count > 0 ? store.tr("\(pl.count) tracks", "\(pl.count) parça") : (pl.owner ?? "Playlist"))
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                                .lineLimit(1)
-                                        }
-
-                                        Spacer(minLength: 4)
-
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption.weight(.bold))
-                                            .foregroundColor(.green)
-                                    }
-                                    .padding(8)
-                                    .background(Color.white.opacity(0.06))
-                                    .cornerRadius(12)
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.09), lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 220)
-                }
-            } else if !st.search_results.isEmpty {
-                let filteredTracks = st.search_results.filter {
-                    store.listFilterQuery.isEmpty
-                    || $0.title.localizedCaseInsensitiveContains(store.listFilterQuery)
-                    || $0.artist.localizedCaseInsensitiveContains(store.listFilterQuery)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        if st.view_mode == "playlist_detail" {
-                            Button(action: {
-                                store.listFilterQuery = ""
-                                store.post("show_playlists")
-                            }) {
-                                Label(store.tr("Playlists", "Playlistler"), systemImage: "chevron.left")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-
-                            if let artStr = st.active_playlist?.art, let url = URL(string: artStr), !artStr.isEmpty {
-                                AsyncImage(url: url) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: {
-                                    Color.white.opacity(0.1)
-                                }
-                                .frame(width: 28, height: 28)
-                                .cornerRadius(6)
-                            }
-                        }
-
-                        Text("\(store.trStatus(st.active_list_title).uppercased()) (\(filteredTracks.count)/\(st.search_results.count))")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.green)
-                            .lineLimit(1)
-
-                        if let first = filteredTracks.first {
-                            Button(action: {
-                                store.post("play_track", payload: [
-                                    "id": first.id,
-                                    "uri": first.uri ?? "",
-                                    "title": first.title,
-                                    "artist": first.artist,
-                                    "art": first.art,
-                                    "duration": first.duration,
-                                    "url": first.url,
-                                ])
-                            }) {
-                                Label(store.tr("Play All", "Baştan Çal"), systemImage: "play.fill")
-                                    .font(.caption2.weight(.bold))
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.green)
-                            .controlSize(.small)
-                        }
-
-                        Toggle(isOn: Binding(
-                            get: { st.shuffle_mode },
-                            set: { store.post("settings", payload: ["shuffle_mode": $0]) }
-                        )) {
-                            Label(store.tr("Shuffle", "Karışık"), systemImage: "shuffle")
-                                .font(.caption2)
-                        }
-                        .toggleStyle(.button)
-                        .tint(.orange)
-                        .controlSize(.small)
-
-                        Spacer()
-
-                        HStack(spacing: 5) {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                                .font(.caption)
-                                .foregroundColor(.green)
-                            TextField(store.tr("Filter in list...", "Liste içinde ara..."), text: $store.listFilterQuery)
-                                .textFieldStyle(.plain)
-                                .font(.caption)
-                                .frame(width: 165)
-                            if !store.listFilterQuery.isEmpty {
-                                Button(action: { store.listFilterQuery = "" }) {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.caption2)
-                                        .foregroundColor(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.black.opacity(0.3))
-                        .cornerRadius(8)
-                    }
-
-                    ScrollView(.vertical, showsIndicators: true) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 8)], spacing: 8) {
-                            ForEach(Array(filteredTracks.enumerated()), id: \.element.id) { idx, item in
-                                let isCurrent = (item.title == st.current_track && !st.current_track.isEmpty)
-                                HStack(spacing: 6) {
-                                Button(action: {
-                                    store.post("play_track", payload: [
-                                        "id": item.id,
-                                        "uri": item.uri ?? "",
-                                        "title": item.title,
-                                        "artist": item.artist,
-                                        "art": item.art,
-                                        "duration": item.duration,
-                                        "url": item.url,
-                                    ])
-                                }) {
-                                    HStack(spacing: 10) {
-                                        Text("\(idx + 1)")
-                                            .font(.caption2.monospacedDigit())
-                                            .foregroundColor(isCurrent ? .green : .secondary)
-                                            .frame(width: 22, alignment: .trailing)
-
-                                        AsyncImage(url: URL(string: item.art)) { img in
-                                            img.resizable().scaledToFill()
-                                        } placeholder: {
-                                            Color.white.opacity(0.1)
-                                        }
-                                        .frame(width: 40, height: 40)
-                                        .cornerRadius(7)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.title)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundColor(isCurrent ? .green : .primary)
-                                                .lineLimit(1)
-                                            Text("\(item.artist) • \(formatTime(item.duration))")
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                                .lineLimit(1)
-                                        }
-
-                                        Spacer(minLength: 4)
-
-                                        Image(systemName: isCurrent ? "waveform" : "play.circle.fill")
-                                            .font(.title3)
-                                            .foregroundColor(.green)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-
-                                Menu {
-                                    Button {
-                                        store.post("play_track", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
-                                    }
-
-                                    Button {
-                                        store.post("queue_add", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                            "front": true,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
-                                    }
-
-                                    Button {
-                                        store.post("queue_add", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                            "front": false,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
-                                    }
-
-                                    Button {
-                                        store.post("deck_b_play", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
-                                    }
-
-                                    Divider()
-
-                                    Button {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
-                                    } label: {
-                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
-                                    }
-                                } label: {
-                                    Image(systemName: "ellipsis.circle")
-                                        .font(.system(size: 16))
-                                        .foregroundColor(.secondary)
-                                }
-                                .menuStyle(.borderlessButton)
-                                .menuIndicator(.hidden)
-                                .fixedSize()
-                                }
-                                .padding(8)
-                                .background(isCurrent ? Color.green.opacity(0.16) : Color.white.opacity(0.06))
-                                .cornerRadius(12)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
-                                )
-                                .onDrag {
-                                    let dict: [String: Any] = [
-                                        "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                        "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                    ]
-                                    let jsonStr = (try? JSONSerialization.data(withJSONObject: dict)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                                    return NSItemProvider(object: jsonStr as NSString)
-                                }
-                                .contextMenu {
-                                    Button {
-                                        store.post("play_track", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Play Now", "Şimdi Çal"), systemImage: "play.fill")
-                                    }
-
-                                    Button {
-                                        store.post("queue_add", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                            "front": true,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Play Next", "Hemen Sonra Çal"), systemImage: "text.insert")
-                                    }
-
-                                    Button {
-                                        store.post("queue_add", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                            "front": false,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Add to Queue", "Sıraya Ekle"), systemImage: "text.append")
-                                    }
-
-                                    Button {
-                                        store.post("deck_b_play", payload: [
-                                            "id": item.id, "uri": item.uri ?? "", "title": item.title,
-                                            "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
-                                        ])
-                                    } label: {
-                                        Label(store.tr("Mix in Deck B (Mashup)", "Deck B'de Mixle (Mashup)"), systemImage: "dial.medium.fill")
-                                    }
-
-                                    Divider()
-
-                                    Button {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString("\(item.artist) - \(item.title)", forType: .string)
-                                    } label: {
-                                        Label(store.tr("Copy Title & Artist", "Şarkı Adını Kopyala"), systemImage: "doc.on.doc")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 225)
-                }
+                Spacer()
             }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.05))
-        .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.10), lineWidth: 1))
-    }
-
-    private func mixerGrid(_ st: StudioState) -> some View {
-        VStack(spacing: 10) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
-                GainCard(icon: "headphones", title: store.tr("Headphone Music", "Kulaklık Müziği"), subtitle: store.tr("Local only", "Sadece sana"), accent: .green, value: $store.earMusicGain, onEditing: store.setDragging) {
-                    store.post("settings", payload: ["music_gain": $0])
-                }
-                GainCard(icon: "bubble.left.and.waveform.fill", title: store.tr("Discord Music", "Discord Müziği"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .indigo, value: $store.dcMusicGain, onEditing: store.setDragging) {
-                    store.post("settings", payload: ["dc_music_gain": $0])
-                }
-                GainCard(icon: "mic.fill", title: store.tr("Microphone", "Mikrofon"), subtitle: store.tr("Sent to Discord", "Karşıya giden"), accent: .cyan, value: $store.micGain, onEditing: store.setDragging) {
-                    store.post("settings", payload: ["mic_gain": $0])
-                }
-                GainCard(icon: "sparkles", title: "Soundpad", subtitle: store.tr("Sound clips", "Efekt sesleri"), accent: .orange, value: $store.padGain, onEditing: store.setDragging) {
-                    store.post("settings", payload: ["pad_gain": $0])
-                }
-                GainCard(icon: "cable.connector", title: store.tr("Virtual Input", "Sanal Giriş"), subtitle: "BH_IN", accent: .purple, value: $store.bhGain, onEditing: store.setDragging) {
-                    store.post("settings", payload: ["bh_gain": $0])
-                }
-            }
-
-            HStack(spacing: 16) {
-                LevelMeterBar(title: store.tr("Music Stream", "Müzik Akışı"), value: st.levels.music, tint: .green)
-                LevelMeterBar(title: store.tr("Headphone Out (OUT)", "Kulaklık Çıkışı (OUT)"), value: st.levels.ear, tint: .mint)
-                LevelMeterBar(title: store.tr("Discord Line (SEND)", "Discord Hattı (SEND)"), value: st.levels.send, tint: .indigo)
-            }
-            .padding(12)
-            .background(Color.white.opacity(0.05))
-            .cornerRadius(12)
-        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.black.opacity(0.24))
+        .cornerRadius(10)
     }
 
     private func fxSlider(
@@ -2874,7 +3087,7 @@ struct PatchNotesSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.tr("What's New • Patch Notes", "Yenilikler • Yama Notları"))
                         .font(.title3.bold())
-                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.5.0")")
+                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.6.0")")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
