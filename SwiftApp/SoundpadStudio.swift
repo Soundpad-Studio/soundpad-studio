@@ -387,12 +387,38 @@ final class StudioStore: ObservableObject {
     @Published var overlayShowProg: Bool = true
     @Published var overlayBounce: Bool = true
     @Published var overlayAlwaysShow: Bool = false
+    @Published var overlayElNp: Bool = true
+    @Published var overlayElFx: Bool = true
+    @Published var overlayElPad: Bool = false
+    @Published var overlayElVis: Bool = false
+    @Published var overlayFxX: Double = 18.0
+    @Published var overlayFxY: Double = 14.0
+    @Published var overlayPadX: Double = 80.0
+    @Published var overlayPadY: Double = 16.0
+    @Published var overlayVisX: Double = 50.0
+    @Published var overlayVisY: Double = 90.0
 
     func buildOverlayURL(previewDark: Bool = false) -> String {
         var qs: [String] = [
             String(format: "x=%.1f", overlayX),
             String(format: "y=%.1f", overlayY),
         ]
+        if !overlayElNp { qs.append("np=0") }
+        if overlayElFx {
+            qs.append("fx=1")
+            qs.append(String(format: "fx_x=%.1f", overlayFxX))
+            qs.append(String(format: "fx_y=%.1f", overlayFxY))
+        }
+        if overlayElPad {
+            qs.append("pad=1")
+            qs.append(String(format: "pad_x=%.1f", overlayPadX))
+            qs.append(String(format: "pad_y=%.1f", overlayPadY))
+        }
+        if overlayElVis {
+            qs.append("vis=1")
+            qs.append(String(format: "vis_x=%.1f", overlayVisX))
+            qs.append(String(format: "vis_y=%.1f", overlayVisY))
+        }
         if abs(overlayScale - 1.0) > 0.04 { qs.append(String(format: "scale=%.2f", overlayScale)) }
         if overlayLayout != "card" { qs.append("layout=\(overlayLayout)") }
         if overlayAccent != "auto" { qs.append("accent=\(overlayAccent)") }
@@ -1737,16 +1763,115 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.09), lineWidth: 1))
     }
 
+    private func overlayPreviewNowPlaying(_ st: StudioState, accent: Color) -> some View {
+        let lvl = min(1.0, max(st.levels.music, st.levels.ear) * 2.5)
+        let titleTxt = st.current_track.isEmpty ? "Is It a Crime" : st.current_track
+        let artistTxt = st.current_artist.isEmpty ? "Sade" : st.current_artist
+        let dur = max(1.0, st.current_duration)
+        let pct = st.current_duration > 0 ? min(1.0, max(0.0, st.current_pos / dur)) : 0.42
+        return HStack(spacing: 8) {
+            ZStack(alignment: .leading) {
+                if store.overlayShowVinyl {
+                    Circle()
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                        .frame(width: 38, height: 38)
+                        .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
+                        .overlay(Circle().fill(accent).frame(width: 13, height: 13))
+                        .overlay(Circle().fill(Color.black).frame(width: 3, height: 3))
+                        .offset(x: 11)
+                }
+                Group {
+                    if !st.current_art.isEmpty, let u = URL(string: st.current_art) {
+                        AsyncImage(url: u) { img in
+                            img.resizable().scaledToFill()
+                        } placeholder: {
+                            accent.opacity(0.35)
+                        }
+                    } else {
+                        LinearGradient(colors: [accent.opacity(0.8), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay(Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundColor(.white))
+                    }
+                }
+                .frame(width: 42, height: 42)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(0.24), lineWidth: 1))
+                .shadow(color: .black.opacity(0.6), radius: 5, y: 2)
+            }
+            .frame(width: store.overlayShowVinyl ? 50 : 42, height: 42)
+            .scaleEffect(store.overlayBounce ? (1.0 + CGFloat(lvl) * 0.07) : 1.0)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("DECK A")
+                        .font(.system(size: 6, weight: .black))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(accent.opacity(0.24))
+                        .foregroundColor(.white)
+                        .cornerRadius(4)
+                    Spacer(minLength: 4)
+                    Text("SOUNDPAD")
+                        .font(.system(size: 6, weight: .bold))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                Text(titleTxt)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text(artistTxt)
+                    .font(.system(size: 7, weight: .medium))
+                    .foregroundColor(.white.opacity(0.75))
+                    .lineLimit(1)
+
+                if store.overlayShowSpec {
+                    HStack(spacing: 1.5) {
+                        ForEach(0..<14, id: \.self) { i in
+                            let h = 3.0 + abs(sin(Double(i) * 0.7 + st.current_pos * 4.0)) * (4.0 + lvl * 6.0)
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(accent)
+                                .frame(width: 2.5, height: CGFloat(h))
+                        }
+                    }
+                    .frame(height: 10, alignment: .bottom)
+                }
+
+                if store.overlayShowProg {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.16)).frame(height: 2.5)
+                        Capsule().fill(accent).frame(width: CGFloat(105.0 * pct), height: 2.5)
+                    }
+                    .frame(width: 105)
+                }
+            }
+            .frame(width: store.overlayLayout == "minimal" ? 86 : 110, alignment: .leading)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .background(Color(red: 0.05, green: 0.06, blue: 0.11).opacity(0.86))
+        .cornerRadius(11)
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .shadow(color: .black.opacity(0.65), radius: 8, y: 4)
+    }
+
     private func streamerElementsView(_ st: StudioState) -> some View {
         let overlayURL = store.buildOverlayURL(previewDark: false)
         let previewURL = store.buildOverlayURL(previewDark: true)
         let resW = max(320, Double(store.overlayResW) ?? 1920)
         let resH = max(240, Double(store.overlayResH) ?? 1080)
         let aspectRatio = max(0.45, min(2.4, resW / resH))
-        let stageH: CGFloat = 190
-        let stageW: CGFloat = min(420, stageH * CGFloat(aspectRatio))
+        let stageH: CGFloat = 240
+        let stageW: CGFloat = min(460, stageH * CGFloat(aspectRatio))
         let pxX = Int(round(resW * store.overlayX / 100.0))
         let pxY = Int(round(resH * store.overlayY / 100.0))
+        let ovAccentColor: Color = {
+            switch store.overlayAccent {
+            case "purple": return .purple
+            case "cyan": return .cyan
+            case "rose": return .pink
+            case "amber": return .orange
+            default: return .green
+            }
+        }()
         let sbStatus = st.sheekbot_status
         let sbColor: Color = {
             if sbStatus.contains("SSE Canlı") || sbStatus.contains("Bağlandı") { return .green }
@@ -1802,38 +1927,104 @@ struct ContentView: View {
                             }
                             .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
 
-                            // Draggable mini Now-Playing Overlay Widget
-                            HStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.green.opacity(0.75))
-                                    .frame(width: 22, height: 22)
-                                    .overlay(Image(systemName: "music.note").font(.system(size: 10, weight: .bold)).foregroundColor(.white))
-                                if store.overlayLayout != "minimal" {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.85)).frame(width: 54, height: 5)
-                                        RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.45)).frame(width: 36, height: 4)
+                            // 1. Real 1:1 Now Playing Overlay Widget
+                            if store.overlayElNp {
+                                overlayPreviewNowPlaying(st, accent: ovAccentColor)
+                                    .scaleEffect(CGFloat(max(0.55, min(1.25, store.overlayScale * 0.85))))
+                                    .position(
+                                        x: stageW * CGFloat(store.overlayX / 100.0),
+                                        y: stageH * CGFloat(store.overlayY / 100.0)
+                                    )
+                                    .gesture(
+                                        DragGesture(minimumDistance: 0)
+                                            .onChanged { g in
+                                                store.overlayX = max(12.0, min(88.0, Double(g.location.x / stageW) * 100.0))
+                                                store.overlayY = max(12.0, min(88.0, Double(g.location.y / stageH) * 100.0))
+                                            }
+                                    )
+                            }
+
+                            // 2. Draggable Mic FX Status Pill
+                            if store.overlayElFx {
+                                let fxLbl = st.mic_fx_preset == "clean" ? "ROBOT" : st.mic_fx_preset.uppercased()
+                                HStack(spacing: 4) {
+                                    Text("🎙️").font(.system(size: 8))
+                                    Text("MIC FX: \(fxLbl)")
+                                        .font(.system(size: 8, weight: .black))
+                                        .foregroundColor(.white)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.88))
+                                .cornerRadius(99)
+                                .overlay(RoundedRectangle(cornerRadius: 99).stroke(Color.cyan.opacity(0.75), lineWidth: 1))
+                                .position(
+                                    x: stageW * CGFloat(store.overlayFxX / 100.0),
+                                    y: stageH * CGFloat(store.overlayFxY / 100.0)
+                                )
+                                .gesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { g in
+                                            store.overlayFxX = max(10.0, min(90.0, Double(g.location.x / stageW) * 100.0))
+                                            store.overlayFxY = max(8.0, min(92.0, Double(g.location.y / stageH) * 100.0))
+                                        }
+                                )
+                            }
+
+                            // 3. Draggable Soundpad Alert Popup
+                            if store.overlayElPad {
+                                HStack(spacing: 4) {
+                                    Text("🔊").font(.system(size: 8))
+                                    Text("Air Horn")
+                                        .font(.system(size: 8, weight: .black))
+                                        .foregroundColor(.white)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Color(red: 0.08, green: 0.05, blue: 0.14).opacity(0.90))
+                                .cornerRadius(9)
+                                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.orange.opacity(0.75), lineWidth: 1))
+                                .position(
+                                    x: stageW * CGFloat(store.overlayPadX / 100.0),
+                                    y: stageH * CGFloat(store.overlayPadY / 100.0)
+                                )
+                                .gesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { g in
+                                            store.overlayPadX = max(10.0, min(90.0, Double(g.location.x / stageW) * 100.0))
+                                            store.overlayPadY = max(8.0, min(92.0, Double(g.location.y / stageH) * 100.0))
+                                        }
+                                )
+                            }
+
+                            // 4. Draggable Standalone Visualizer Strip
+                            if store.overlayElVis {
+                                HStack(spacing: 2) {
+                                    ForEach(0..<22, id: \.self) { i in
+                                        let h = 4.0 + abs(sin(Double(i) * 0.65 + st.current_pos * 5.0)) * 11.0
+                                        RoundedRectangle(cornerRadius: 1.5)
+                                            .fill(ovAccentColor)
+                                            .frame(width: 3, height: CGFloat(h))
                                     }
                                 }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .frame(height: 22, alignment: .bottom)
+                                .background(Color.black.opacity(0.65))
+                                .cornerRadius(8)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.22), lineWidth: 1))
+                                .position(
+                                    x: stageW * CGFloat(store.overlayVisX / 100.0),
+                                    y: stageH * CGFloat(store.overlayVisY / 100.0)
+                                )
+                                .gesture(
+                                    DragGesture(minimumDistance: 0)
+                                        .onChanged { g in
+                                            store.overlayVisX = max(14.0, min(86.0, Double(g.location.x / stageW) * 100.0))
+                                            store.overlayVisY = max(8.0, min(92.0, Double(g.location.y / stageH) * 100.0))
+                                        }
+                                )
                             }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 5)
-                            .background(Color(red: 0.08, green: 0.10, blue: 0.16).opacity(0.92))
-                            .cornerRadius(8)
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.purple, lineWidth: 1.5))
-                            .scaleEffect(CGFloat(max(0.55, min(1.25, store.overlayScale * 0.85))))
-                            .position(
-                                x: stageW * CGFloat(store.overlayX / 100.0),
-                                y: stageH * CGFloat(store.overlayY / 100.0)
-                            )
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { g in
-                                        let nx = max(10.0, min(90.0, Double(g.location.x / stageW) * 100.0))
-                                        let ny = max(12.0, min(88.0, Double(g.location.y / stageH) * 100.0))
-                                        store.overlayX = nx
-                                        store.overlayY = ny
-                                    }
-                            )
                         }
                         .frame(width: stageW, height: stageH)
                         .clipped()
@@ -1896,14 +2087,21 @@ struct ContentView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 12) {
+                            Text(store.tr("Active Elements (Drag on Screen)", "Aktif Elementler (Ekranda Sürükle)"))
+                                .font(.caption2.bold())
+                                .foregroundColor(.purple)
+                            HStack(spacing: 10) {
+                                Toggle(store.tr("Now Playing", "Çalan Şarkı"), isOn: $store.overlayElNp).toggleStyle(.checkbox)
+                                Toggle(store.tr("Mic FX Pill", "Mik FX"), isOn: $store.overlayElFx).toggleStyle(.checkbox)
+                                Toggle(store.tr("Pad Alert", "Ses Bildirimi"), isOn: $store.overlayElPad).toggleStyle(.checkbox)
+                                Toggle(store.tr("Visualizer", "Ekolayzır"), isOn: $store.overlayElVis).toggleStyle(.checkbox)
+                            }
+                            HStack(spacing: 10) {
                                 Toggle(store.tr("Vinyl", "Vinil"), isOn: $store.overlayShowVinyl).toggleStyle(.checkbox)
                                 Toggle(store.tr("Spectrum", "Spektrum"), isOn: $store.overlayShowSpec).toggleStyle(.checkbox)
                                 Toggle(store.tr("Progress", "Çubuk"), isOn: $store.overlayShowProg).toggleStyle(.checkbox)
-                            }
-                            HStack(spacing: 12) {
-                                Toggle(store.tr("Beat Bounce", "Zıplama"), isOn: $store.overlayBounce).toggleStyle(.checkbox)
-                                Toggle(store.tr("Always Visible", "Hep Görünür"), isOn: $store.overlayAlwaysShow).toggleStyle(.checkbox)
+                                Toggle(store.tr("Bounce", "Zıplama"), isOn: $store.overlayBounce).toggleStyle(.checkbox)
+                                Toggle(store.tr("Always", "Hep Açık"), isOn: $store.overlayAlwaysShow).toggleStyle(.checkbox)
                             }
                         }
                         .font(.caption.weight(.semibold))

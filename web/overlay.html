@@ -248,6 +248,55 @@
     background: var(--accent);
     transition: width 0.2s linear, background-color 0.25s ease;
   }
+
+  /* Extra Streamer Elements: Mic FX Pill, Soundpad Alert Toast, Standalone Visualizer */
+  .el-fx, .el-pad, .el-vis {
+    position: fixed;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .el-fx.hidden, .el-pad.hidden, .el-vis.hidden {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.92);
+  }
+  .el-fx {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10, 14, 24, 0.84);
+    backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(34, 211, 238, 0.55);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    font-size: 13px;
+    font-weight: 800;
+    color: #ecfeff;
+    white-space: nowrap;
+  }
+  .el-pad {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: rgba(18, 12, 28, 0.88);
+    backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(251, 146, 60, 0.65);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff7ed;
+    white-space: nowrap;
+  }
+  .el-vis {
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: rgba(10, 12, 22, 0.68);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
 </style>
 </head>
 <body>
@@ -285,6 +334,10 @@
     </div>
   </div>
 
+  <div id="elFx" class="el-fx hidden">🎙️ <span id="elFxTxt">MIC FX: ROBOT</span></div>
+  <div id="elPad" class="el-pad hidden">🔊 <span id="elPadTxt">Soundpad Triggered</span></div>
+  <div id="elVis" class="el-vis hidden"><canvas id="visCanvas" width="320" height="36"></canvas></div>
+
 <script>
 (() => {
   const params = new URLSearchParams(window.location.search);
@@ -297,6 +350,10 @@
   const xParam = params.get('x');
   const yParam = params.get('y');
   const hasXY = xParam !== null && yParam !== null && !isNaN(parseFloat(xParam)) && !isNaN(parseFloat(yParam));
+  const showNp = params.get('np') !== '0';
+  const showFxEl = params.get('fx') === '1';
+  const showPadEl = params.get('pad') === '1';
+  const showVisEl = params.get('vis') === '1';
   const showVinyl = params.get('vinyl') !== '0';
   const showSpec = params.get('spec') !== '0';
   const showProg = params.get('prog') !== '0';
@@ -313,7 +370,28 @@
   };
 
   const stage = document.getElementById('stage');
+  if (!showNp) stage.style.display = 'none';
   if (layoutMode === 'minimal') stage.classList.add('minimal');
+
+  const elFx = document.getElementById('elFx');
+  const elFxTxt = document.getElementById('elFxTxt');
+  const elPad = document.getElementById('elPad');
+  const elPadTxt = document.getElementById('elPadTxt');
+  const elVis = document.getElementById('elVis');
+  const visCanvas = document.getElementById('visCanvas');
+  const visCtx = visCanvas.getContext('2d');
+  if (showFxEl) {
+    elFx.style.left = `${Math.max(5, Math.min(95, parseFloat(params.get('fx_x') || '18')))}%`;
+    elFx.style.top = `${Math.max(5, Math.min(95, parseFloat(params.get('fx_y') || '16')))}%`;
+  }
+  if (showPadEl) {
+    elPad.style.left = `${Math.max(5, Math.min(95, parseFloat(params.get('pad_x') || '80')))}%`;
+    elPad.style.top = `${Math.max(5, Math.min(95, parseFloat(params.get('pad_y') || '18')))}%`;
+  }
+  if (showVisEl) {
+    elVis.style.left = `${Math.max(5, Math.min(95, parseFloat(params.get('vis_x') || '50')))}%`;
+    elVis.style.top = `${Math.max(5, Math.min(95, parseFloat(params.get('vis_y') || '90')))}%`;
+  }
   if (hasXY) {
     const xp = Math.max(5, Math.min(95, parseFloat(xParam)));
     const yp = Math.max(5, Math.min(95, parseFloat(yParam)));
@@ -464,6 +542,40 @@
       const customHex = accentMap[accentOverride] || '';
       progFill.style.width = `${pct.toFixed(1)}%`;
       progFill.style.backgroundColor = customHex || (isMixing ? '#f59e0b' : (showB ? '#f43f5e' : '#22d38a'));
+
+      // Extra Streamer Elements updates
+      if (showFxEl) {
+        const fxName = (state.mic_fx_preset || 'clean').toUpperCase();
+        const fxActive = alwaysShow || (fxName && fxName !== 'CLEAN');
+        elFx.classList.toggle('hidden', !fxActive);
+        elFxTxt.textContent = `MIC FX: ${fxName === 'CLEAN' ? 'ROBOT' : fxName}`;
+      }
+      if (showPadEl) {
+        const playingArr = state.playing || [];
+        const labels = state.labels || {};
+        const hasClip = playingArr.length > 0;
+        elPad.classList.toggle('hidden', !(alwaysShow || hasClip));
+        if (hasClip) {
+          const fn = playingArr[0];
+          elPadTxt.textContent = labels[fn] || fn.replace(/^sheekbot_/, '').replace(/\.[^.]+$/, '');
+        } else {
+          elPadTxt.textContent = 'Air Horn (Soundpad)';
+        }
+      }
+      if (showVisEl) {
+        elVis.classList.toggle('hidden', !visible);
+        visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height);
+        const vCol = customHex || (isMixing ? '#fbbf24' : (showB ? '#fb7185' : '#34d399'));
+        const vbw = 8;
+        const vgap = (visCanvas.width - bars.length * vbw) / (bars.length - 1);
+        for (let i = 0; i < bars.length; i++) {
+          const bh = Math.max(4, Math.round(bars[i] * visCanvas.height));
+          visCtx.fillStyle = vCol;
+          visCtx.beginPath();
+          visCtx.roundRect(Math.round(i * (vbw + vgap)), visCanvas.height - bh, vbw, bh, 3);
+          visCtx.fill();
+        }
+      }
 
       // Audio-reactive spectrum bars
       if (showSpec) {
