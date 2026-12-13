@@ -176,6 +176,15 @@
     </div>
   </div>
 
+  <!-- 3-TAB STUDIO NAVIGATION BAR (MATCHING MACOS APP) -->
+  <div class="row" style="gap:10px;margin-bottom:4px;">
+    <button id="mainTabMusic" class="small" style="flex:1;padding:10px;font-size:13px;font-weight:800;border-radius:12px;" onclick="setMainTab('music')">🎵 <span id="tabLblMusic">Music & DJ</span></button>
+    <button id="mainTabMic" class="small" style="flex:1;padding:10px;font-size:13px;font-weight:800;border-radius:12px;" onclick="setMainTab('mic')">🎙️ <span id="tabLblMic">Mic Voice FX & Mixer</span></button>
+    <button id="mainTabPad" class="small" style="flex:1;padding:10px;font-size:13px;font-weight:800;border-radius:12px;" onclick="setMainTab('soundboard')">🎛️ <span id="tabLblPad">Soundboard</span></button>
+  </div>
+
+  <!-- TAB 1: MUSIC & DJ -->
+  <div id="panelMusic" style="display:flex;flex-direction:column;gap:14px;">
   <!-- MODE SWITCHER + SINGLE / DUAL DJ DECKS (DECK A | DECK B) + SHARED LIBRARY -->
   <div class="card" style="display:flex;flex-direction:column;gap:12px;">
     <div class="row between" style="gap:10px;">
@@ -351,6 +360,10 @@
     <div class="grid-5" id="musicFxSliders"></div>
   </div>
 
+  </div> <!-- end panelMusic -->
+
+  <!-- TAB 2: MIC VOICE FX & MIXER -->
+  <div id="panelMic" style="display:none;flex-direction:column;gap:14px;">
   <!-- MIXER & LEVELS -->
   <div class="grid-5" id="mixerCards"></div>
   <div class="card">
@@ -406,6 +419,10 @@
     </div>
   </div>
 
+  </div> <!-- end panelMic -->
+
+  <!-- TAB 3: SOUNDBOARD -->
+  <div id="panelSoundboard" style="display:none;flex-direction:column;gap:14px;">
   <!-- SOUNDPAD -->
   <div class="card">
     <div class="row between">
@@ -421,6 +438,7 @@
     </div>
     <div id="soundsGrid" class="grid-sounds"></div>
   </div>
+  </div> <!-- end panelSoundboard -->
 </div>
 
 <!-- SETTINGS MODAL -->
@@ -456,6 +474,22 @@
       <div>
         <div class="row between"><span style="font-size:12px;" data-i18n="noiseGate">Mic Noise Gate Threshold</span><span id="noiseGateVal" style="font-size:11px;color:var(--muted);">0%</span></div>
         <input type="range" id="noiseGateSlider" min="0" max="0.25" step="0.005" value="0" />
+      </div>
+    </div>
+
+    <div class="mini-card" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(168,85,247,0.35);background:rgba(168,85,247,0.06);">
+      <div class="row between">
+        <span class="section-title" style="color:var(--purple);">📡 SHEEKBOT STREAM INTEGRATION (APP TOKEN)</span>
+        <span id="sheekbotStatusBadge" style="font-size:11px;font-weight:700;color:var(--orange);">Not connected</span>
+      </div>
+      <div class="row">
+        <input type="text" id="sbBaseUrl" style="flex:1;" value="https://sheekbot.com" placeholder="https://sheekbot.com" />
+        <input type="password" id="sbToken" style="flex:1;" placeholder="sbk_..." />
+      </div>
+      <div class="row">
+        <button class="small" style="background:#9333ea;border-color:#c084fc;color:#fff;" onclick="saveSheekbotConfig()">✓ Save &amp; Verify</button>
+        <button id="sbTestBtn" class="small" style="display:none;" onclick="api('sheekbot_test')">Test</button>
+        <button id="sbClearBtn" class="primary-red small" style="display:none;" onclick="api('sheekbot_config',{clear:true})">Clear</button>
       </div>
     </div>
 
@@ -975,6 +1009,15 @@ function renderAll(st) {
     syncBtn.textContent = anyPaused ? '▶ A+B' : '⏸ A+B';
     syncBtn.className = anyPaused ? 'small primary-green' : 'small primary-orange';
   }
+  const sbBadge = document.getElementById('sheekbotStatusBadge');
+  if (sbBadge) {
+    sbBadge.textContent = st.sheekbot_status || (st.sheekbot_configured ? 'Saved' : 'Not connected');
+    sbBadge.style.color = st.sheekbot_configured ? 'var(--green)' : 'var(--orange)';
+  }
+  const sbTest = document.getElementById('sbTestBtn');
+  const sbClear = document.getElementById('sbClearBtn');
+  if (sbTest) sbTest.style.display = st.sheekbot_configured ? 'inline-flex' : 'none';
+  if (sbClear) sbClear.style.display = st.sheekbot_configured ? 'inline-flex' : 'none';
   const upd = st.update_info || {};
   const updBadge = document.getElementById('updBadge');
   if (upd.update_available) {
@@ -1424,8 +1467,45 @@ function setMixMode(enabled) {
   }
 }
 
+let activeMainTab = localStorage.getItem('sp_main_tab') || 'music';
+function setMainTab(tab) {
+  activeMainTab = tab;
+  localStorage.setItem('sp_main_tab', tab);
+  const panels = { music: 'panelMusic', mic: 'panelMic', soundboard: 'panelSoundboard' };
+  const btns = {
+    music: { id: 'mainTabMusic', bg: 'rgba(34,197,94,0.22)', border: '#22c55e' },
+    mic: { id: 'mainTabMic', bg: 'rgba(34,211,238,0.22)', border: '#22d3ee' },
+    soundboard: { id: 'mainTabPad', bg: 'rgba(251,146,60,0.22)', border: '#fb923c' },
+  };
+  Object.keys(panels).forEach(k => {
+    const p = document.getElementById(panels[k]);
+    if (p) p.style.display = (k === tab) ? 'flex' : 'none';
+    const b = document.getElementById(btns[k].id);
+    if (b) {
+      b.style.background = (k === tab) ? btns[k].bg : 'rgba(255,255,255,0.04)';
+      b.style.borderColor = (k === tab) ? btns[k].border : 'rgba(255,255,255,0.08)';
+      b.style.color = (k === tab) ? '#fff' : 'var(--muted)';
+    }
+  });
+  const lM = document.getElementById('tabLblMusic');
+  const lMic = document.getElementById('tabLblMic');
+  const lPad = document.getElementById('tabLblPad');
+  if (lM) lM.textContent = lang === 'tr' ? 'Müzik & DJ' : 'Music & DJ';
+  if (lMic) lMic.textContent = lang === 'tr' ? 'Mikrofon FX & Mikser' : 'Mic Voice FX & Mixer';
+  if (lPad) lPad.textContent = 'Soundboard';
+}
+
+async function saveSheekbotConfig() {
+  const tok = (document.getElementById('sbToken')?.value || '').trim();
+  const burl = (document.getElementById('sbBaseUrl')?.value || 'https://sheekbot.com').trim();
+  await api('sheekbot_config', { token: tok, base_url: burl, enabled: true });
+  const el = document.getElementById('sbToken');
+  if (el) el.value = '';
+}
+
 applyStaticI18n();
 setMixMode(isMixMode);
+setMainTab(activeMainTab);
 fetchState();
 setInterval(fetchState, 300);
 </script>

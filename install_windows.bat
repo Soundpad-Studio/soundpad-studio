@@ -49,6 +49,7 @@ if not exist ".venv" (
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install pywebview >nul 2>nul || echo Note: pywebview optional, using borderless Edge/Chrome app window.
 
 REM 4. Launch Soundpad Studio
 echo.
