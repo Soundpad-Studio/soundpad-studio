@@ -163,6 +163,7 @@ struct StudioState: Codable {
     var spotify_redirect_uri: String
     var sheekbot_configured: Bool
     var sheekbot_token_hint: String
+    var sheekbot_base_url: String
     var sheekbot_status: String
     var sheekbot_enabled: Bool
     var sheekbot_fx_duration: Double
@@ -259,6 +260,7 @@ struct StudioState: Codable {
         spotify_redirect_uri = (try? c.decodeIfPresent(String.self, forKey: .spotify_redirect_uri)) ?? "http://127.0.0.1:8888/callback"
         sheekbot_configured = (try? c.decodeIfPresent(Bool.self, forKey: .sheekbot_configured)) ?? false
         sheekbot_token_hint = (try? c.decodeIfPresent(String.self, forKey: .sheekbot_token_hint)) ?? ""
+        sheekbot_base_url = (try? c.decodeIfPresent(String.self, forKey: .sheekbot_base_url)) ?? "https://sheekbot.com"
         sheekbot_status = (try? c.decodeIfPresent(String.self, forKey: .sheekbot_status)) ?? ""
         sheekbot_enabled = (try? c.decodeIfPresent(Bool.self, forKey: .sheekbot_enabled)) ?? false
         sheekbot_fx_duration = (try? c.decodeIfPresent(Double.self, forKey: .sheekbot_fx_duration)) ?? 15.0
@@ -354,6 +356,7 @@ final class StudioStore: ObservableObject {
     @Published var smartMixFade: String = "6"
     @Published var settingsTab: String = "audio"
     @Published var sheekbotTokenDraft: String = ""
+    @Published var sheekbotBaseURLDraft: String = "https://sheekbot.com"
     @Published var deckAFlipped: Bool = false
     @Published var deckBFlipped: Bool = false
 
@@ -3514,17 +3517,26 @@ struct SettingsSheetView: View {
                 }
 
                 Text(store.tr(
-                    "Paste your SheekBot Control Deck token (sbk_...). Stored locally in config.json (0600) and verified strictly from Python — never exposed to webviews.",
-                    "SheekBot Dashboard → Control Deck token'ını (sbk_...) yapıştır. Sadece yerel config.json (0600) içine kaydedilir ve doğrudan Python motorundan doğrulanır."
+                    "Paste your listen-only SheekBot app token (sbk_...). Stored locally in config.json (0600) and verified strictly from Python via /api/app/v1/me.",
+                    "Sadece dinleme yetkili SheekBot uygulama (app) token'ını (sbk_...) yapıştır. Sadece yerel config.json (0600) içine kaydedilir ve Python motorundan /api/app/v1/me ile doğrulanır."
                 ))
                 .font(.caption2)
                 .foregroundColor(.secondary)
 
                 HStack(spacing: 8) {
+                    Text(store.tr("Server URL", "Sunucu URL"))
+                        .font(.caption2.bold())
+                        .foregroundColor(.secondary)
+                    TextField("https://sheekbot.com", text: $store.sheekbotBaseURLDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption.monospaced())
+                }
+
+                HStack(spacing: 8) {
                     SecureField(
                         cur.sheekbot_token_hint.isEmpty
                             ? "sbk_..."
-                            : store.tr("Saved (\(cur.sheekbot_token_hint)) — paste new token to replace", "Kayıtlı (\(cur.sheekbot_token_hint)) — değiştirmek için yapıştır"),
+                            : store.tr("Saved (\(cur.sheekbot_token_hint)) — paste new app token to replace", "Kayıtlı (\(cur.sheekbot_token_hint)) — değiştirmek için yeni app token yapıştır"),
                         text: $store.sheekbotTokenDraft
                     )
                     .textFieldStyle(.roundedBorder)
@@ -3532,8 +3544,10 @@ struct SettingsSheetView: View {
 
                     Button(action: {
                         let tok = store.sheekbotTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let burl = store.sheekbotBaseURLDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                         store.post("sheekbot_config", payload: [
                             "token": tok,
+                            "base_url": burl,
                             "enabled": true,
                         ]) {
                             store.sheekbotTokenDraft = ""

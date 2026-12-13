@@ -2924,48 +2924,56 @@ def spotify_watcher_worker():
 sheekbot_status = "Bağlı değil"
 
 
+def _normalize_sheekbot_base_url(raw: str) -> str:
+    s = str(raw or "").strip().rstrip("/")
+    if not s:
+        return "https://sheekbot.com"
+    parsed = urlparse(s)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return s
+    return "https://sheekbot.com"
+
+
 def _verify_sheekbot_token(token: str) -> str:
-    """Verify SheekBot token from Python backend via /api/app/v1/me (listen-only) with fallback to /api/deck/v1/me."""
+    """Verify SheekBot listen-only app token strictly via /api/app/v1/me (never Control Deck /api/deck/v1/me)."""
     global sheekbot_status
     tok = str(token or "").strip()
     if not tok:
         sheekbot_status = "Bağlı değil"
         return sheekbot_status
-    last_err = ""
-    for endpoint in ("https://sheekbot.com/api/app/v1/me", "https://sheekbot.com/api/deck/v1/me"):
-        try:
-            req = urllib.request.Request(
-                endpoint,
-                headers={
-                    "Authorization": f"Bearer {tok}",
-                    "User-Agent": f"SoundpadStudio/{APP_VERSION}",
-                    "Accept": "application/json",
-                },
-                method="GET",
-            )
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                raw = resp.read().decode("utf-8", errors="ignore")
-                try:
-                    info = json.loads(raw)
-                    uname = info.get("username") or info.get("name") or info.get("user") or ("OK" if info.get("ok") else "OK")
-                except Exception:
-                    uname = "OK"
-                sheekbot_status = f"Bağlandı ({uname})"
-                log_engine(f"SheekBot doğrulandı ({endpoint}): {uname}")
-                return sheekbot_status
-        except urllib.error.HTTPError as he:
-            if he.code in (401, 403, 404):
-                last_err = f"Geçersiz veya iptal edilmiş token ({he.code})"
-                continue
-            elif he.code == 429:
-                sheekbot_status = "Rate limit (429) — biraz sonra tekrar dene"
-                return sheekbot_status
-            else:
-                last_err = f"SheekBot HTTP {he.code}"
-        except Exception as e:
-            last_err = f"Bağlantı hatası: {e}"
-            break
-    sheekbot_status = last_err or "Bağlantı başarısız"
+    base_url = _normalize_sheekbot_base_url(config.get("sheekbot_base_url", "https://sheekbot.com"))
+    endpoint = f"{base_url}/api/app/v1/me"
+    try:
+        req = urllib.request.Request(
+            endpoint,
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "User-Agent": f"SoundpadStudio/{APP_VERSION}",
+                "Accept": "application/json",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            try:
+                info = json.loads(raw)
+                ok = bool(info.get("ok", True))
+            except Exception:
+                ok = True
+            sheekbot_status = "Bağlandı (OK)" if ok else "Doğrulanamadı"
+            log_engine(f"SheekBot app token doğrulandı ({endpoint})")
+            return sheekbot_status
+    except urllib.error.HTTPError as he:
+        if he.code in (401, 403):
+            sheekbot_status = "Geçersiz veya iptal edilmiş app token (401)"
+        elif he.code == 404:
+            sheekbot_status = "Endpoint henüz canlı değil (404)"
+        elif he.code == 429:
+            sheekbot_status = "Rate limit (429) — biraz sonra tekrar dene"
+        else:
+            sheekbot_status = f"SheekBot HTTP {he.code}"
+    except Exception as e:
+        sheekbot_status = f"Bağlantı hatası: {e}"
     return sheekbot_status
 
 
@@ -2998,6 +3006,7 @@ def build_state():
         "spotify_redirect_uri": _sp_red,
         "sheekbot_configured": bool(_sb_tok),
         "sheekbot_token_hint": (_sb_tok[:8] + "...") if len(_sb_tok) >= 8 else "",
+        "sheekbot_base_url": _normalize_sheekbot_base_url(config.get("sheekbot_base_url", "https://sheekbot.com")),
         "sheekbot_status": sheekbot_status,
         "sheekbot_enabled": bool(config.get("sheekbot_enabled", False)),
         "sheekbot_fx_duration": float(config.get("sheekbot_fx_duration", 15.0)),
@@ -3275,9 +3284,12 @@ class APIHandler(BaseHTTPRequestHandler):
                 _verify_sheekbot_token("")
             else:
                 tok = str(body.get("token") or "").strip()
+                burl = str(body.get("base_url") or "").strip()
                 with state_lock:
                     if tok:
                         config["sheekbot_token"] = tok
+                    if burl:
+                        config["sheekbot_base_url"] = _normalize_sheekbot_base_url(burl)
                     if "enabled" in body:
                         config["sheekbot_enabled"] = bool(body.get("enabled"))
                     if "fx_duration" in body:
