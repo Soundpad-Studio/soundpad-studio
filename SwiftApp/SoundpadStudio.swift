@@ -2235,62 +2235,116 @@ struct ContentView: View {
                 .controlSize(.mini)
             }
 
-            HStack(spacing: 8) {
-                Image(systemName: st.recording_active ? "record.circle.fill" : "waveform.badge.mic")
-                    .foregroundColor(st.recording_active ? .red : .pink)
-                Text(store.tr("Mix Recorder", "Mix Kaydedici"))
-                    .font(.caption2.bold())
-                    .foregroundColor(.secondary)
+            HStack(spacing: 10) {
+                // AUTO-DJ BUTTON (ALWAYS VISIBLE IN MIX MODE)
+                HStack(spacing: 6) {
+                    Button(action: { store.post("playlist_automix") }) {
+                        Label(
+                            st.automix_active
+                                ? store.tr("Stop Auto-DJ", "Auto-DJ Durdur")
+                                : store.tr("Auto-DJ (BPM Mix)", "Auto-DJ (BPM Mix)"),
+                            systemImage: st.automix_active ? "stop.fill" : "sparkles"
+                        )
+                        .font(.caption2.bold())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(st.automix_active ? .red : .purple)
+                    .controlSize(.small)
 
-                Picker("", selection: $store.recordFormat) {
-                    Text("MP3 (320k)").tag("mp3")
-                    Text("WAV (Lossless)").tag("wav")
+                    if st.automix_active {
+                        Button(action: { store.post("playlist_automix_next") }) {
+                            Label(store.tr("Mix Next", "Şimdi Geç"), systemImage: "forward.end.fill")
+                                .font(.caption2.bold())
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.pink)
+                        .controlSize(.small)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
-                .disabled(st.recording_active)
 
-                Toggle(store.tr("+ Mic", "+ Mik"), isOn: $store.recordIncludeMic)
-                    .toggleStyle(.checkbox)
-                    .font(.caption2)
+                Divider().frame(height: 18)
+
+                // MIX RECORDER (CLEAN COMPACT PILLS — NO OVERLAP)
+                HStack(spacing: 6) {
+                    Image(systemName: st.recording_active ? "record.circle.fill" : "waveform.badge.mic")
+                        .foregroundColor(st.recording_active ? .red : .pink)
+                    Text(store.tr("Rec", "Kayıt"))
+                        .font(.caption2.bold())
+                        .foregroundColor(.secondary)
+
+                    HStack(spacing: 2) {
+                        Button("MP3") { store.recordFormat = "mp3" }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(store.recordFormat == "mp3" ? Color.blue : Color.white.opacity(0.08))
+                            .foregroundColor(store.recordFormat == "mp3" ? .white : .secondary)
+                            .cornerRadius(6)
+                            .disabled(st.recording_active)
+
+                        Button("WAV") { store.recordFormat = "wav" }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(store.recordFormat == "wav" ? Color.blue : Color.white.opacity(0.08))
+                            .foregroundColor(store.recordFormat == "wav" ? .white : .secondary)
+                            .cornerRadius(6)
+                            .disabled(st.recording_active)
+                    }
+
+                    Button(action: { store.recordIncludeMic.toggle() }) {
+                        Label(store.tr("Mic", "Mik"), systemImage: store.recordIncludeMic ? "checkmark.square.fill" : "square")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(store.recordIncludeMic ? .cyan : .secondary)
+                    }
+                    .buttonStyle(.plain)
                     .disabled(st.recording_active)
 
-                Button(action: {
-                    if st.recording_active {
-                        store.post("record_stop")
-                    } else {
-                        store.post("record_start", payload: [
-                            "format": store.recordFormat,
-                            "include_mic": store.recordIncludeMic,
-                        ])
+                    Button(action: {
+                        if st.recording_active {
+                            store.post("record_stop")
+                        } else {
+                            store.post("record_start", payload: [
+                                "format": store.recordFormat,
+                                "include_mic": store.recordIncludeMic,
+                            ])
+                        }
+                    }) {
+                        Label(
+                            st.recording_active
+                                ? store.tr("STOP \(formatTime(st.recording_seconds))", "DURDUR \(formatTime(st.recording_seconds))")
+                                : store.tr("REC MIX", "MİXİ KAYDET"),
+                            systemImage: st.recording_active ? "stop.fill" : "record.circle"
+                        )
+                        .font(.caption2.bold())
                     }
-                }) {
-                    Label(
-                        st.recording_active
-                            ? store.tr("STOP \(formatTime(st.recording_seconds))", "DURDUR \(formatTime(st.recording_seconds))")
-                            : store.tr("REC MIX", "MİXİ KAYDET"),
-                        systemImage: st.recording_active ? "stop.fill" : "record.circle"
-                    )
-                    .font(.caption2.bold())
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(st.recording_active ? .red : .pink)
-                .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                    .tint(st.recording_active ? .red : .pink)
+                    .controlSize(.small)
 
-                Button(action: { store.post("open_recordings") }) {
-                    Label(store.tr("Folder", "Klasör"), systemImage: "folder.fill")
-                        .font(.caption2)
+                    Button(action: { store.post("open_recordings") }) {
+                        Label(store.tr("Folder", "Klasör"), systemImage: "folder.fill")
+                            .font(.caption2)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
 
-                if !st.recording_status.isEmpty {
+                Spacer(minLength: 4)
+
+                if !st.automix_status.isEmpty {
+                    Text(st.automix_status)
+                        .font(.caption2.bold())
+                        .foregroundColor(.purple)
+                        .lineLimit(1)
+                } else if !st.recording_status.isEmpty {
                     Text(st.recording_status)
                         .font(.caption2)
                         .foregroundColor(st.recording_active ? .red : .green)
                         .lineLimit(1)
                 }
-                Spacer()
             }
         }
         .padding(.horizontal, 12)
