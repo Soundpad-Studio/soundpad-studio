@@ -2469,18 +2469,19 @@ def mixer_worker():
                     except queue.Full:
                         pass
 
-                # Always-on 90s live mix replay ring buffer (so 'Video Al' captures what you JUST mixed!)
+                # Always-on 90s live mix replay ring buffer (locked to exact audio sample index!)
                 live_mix_blk = ear_music + pad_stereo
                 if float(np.max(np.abs(live_mix_blk))) > 1e-4:
                     if limiter_enabled:
                         live_mix_blk = np.tanh(live_mix_blk)
                     blk_c = np.clip(live_mix_blk, -1.0, 1.0).astype("float32", copy=True)
-                    now_ts = time.time()
                     with replay_lock:
-                        replay_audio_ring.append((now_ts, blk_c))
-                        if len(replay_audio_ring) % 9 == 1:
+                        cur_s = _replay_sample_cursor
+                        _replay_sample_cursor += FRAMES
+                        replay_audio_ring.append((cur_s, blk_c))
+                        if len(replay_audio_ring) % 6 == 1:
                             replay_meta_ring.append({
-                                "ts": now_ts,
+                                "s": cur_s,
                                 "crossfader": round(float(config.get("crossfader", 0.0)), 3),
                                 "a_title": current_music_title,
                                 "a_artist": current_music_artist,
@@ -2513,8 +2514,9 @@ recording_thread: Optional[threading.Thread] = None
 recording_keyframes: list[dict] = []
 REPLAY_MAX_BLOCKS = int(90.0 * SAMPLE_RATE / FRAMES)
 replay_lock = threading.Lock()
+_replay_sample_cursor = 0
 replay_audio_ring: deque = deque(maxlen=REPLAY_MAX_BLOCKS)
-replay_meta_ring: deque = deque(maxlen=500)
+replay_meta_ring: deque = deque(maxlen=800)
 video_export_active = False
 video_export_progress = 0.0
 video_export_status = ""
@@ -2688,7 +2690,7 @@ def _find_latest_mix_audio() -> str:
 
 
 def _dump_replay_buffer_mix() -> str:
-    """Save the last ~90s of live mixed audio + exact crossfader keyframes to a fresh WAV + .mixmeta.json."""
+    """Save the last ~90s of live mixed audio + exact sample-locked keyframes to a fresh WAV + .mixmeta.json."""
     if sf is None:
         return ""
     with replay_lock:
@@ -2696,7 +2698,8 @@ def _dump_replay_buffer_mix() -> str:
             return ""
         aud_items = list(replay_audio_ring)
         meta_items = list(replay_meta_ring)
-    t0 = aud_items[0][0]
+    s0 = aud_items[0][0]
+    s_end = aud_items[-1][0] + FRAMES
     os.makedirs(RECORDINGS_DIR, exist_ok=True)
     stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
     wav_path = os.path.join(RECORDINGS_DIR, f"live_mix_{stamp}.wav")
@@ -2706,9 +2709,10 @@ def _dump_replay_buffer_mix() -> str:
             wf.write(blk)
     keyframes = []
     for m in meta_items:
-        if m["ts"] >= t0 - 0.5:
+        ms = m["s"]
+        if s0 - FRAMES <= ms <= s_end:
             keyframes.append({
-                "t": round(max(0.0, m["ts"] - t0), 3),
+                "t": round(max(0.0, (ms - s0) / float(SAMPLE_RATE)), 3),
                 "crossfader": m["crossfader"],
                 "a_title": m["a_title"],
                 "a_artist": m["a_artist"],
@@ -3128,6 +3132,9 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 config["deck_b_ear"] = True
                 config["deck_b_send"] = True
                 config["crossfader"] = 0.0
+            with replay_lock:
+                replay_audio_ring.clear()
+                replay_meta_ring.clear()
             if a_at is not None:
                 # Hedef geçilmişse (a_at - 3s üstü), 10 sn'den uzaktaysa veya duraklatılmışsa
                 # her zaman ~8 sn öncesine (lead_in) temizce sar ve GERÇEK playback saatini bekle!

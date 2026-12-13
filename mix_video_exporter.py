@@ -321,12 +321,14 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
     win_size = 2048
     hann = np.hanning(win_size).astype(np.float32)
     freqs = np.fft.rfftfreq(win_size, d=1.0 / sr)
-    edges = np.geomspace(45.0, 10000.0, num_bars + 1)
-    band_masks = [(freqs >= edges[i]) & (freqs < edges[i + 1]) for i in range(num_bars)]
+    bar_freqs = np.geomspace(50.0, 9000.0, num_bars)
     bass_mask = (freqs >= 35.0) & (freqs <= 165.0)
 
     bars = np.zeros((total_frames, num_bars), dtype=np.float32)
     bass = np.zeros(total_frames, dtype=np.float32)
+
+    # Slight treble tilt so hi-hats & vocals animate the right side of the spectrum as strongly as bass
+    tilt = np.linspace(0.85, 2.2, num_bars, dtype=np.float32)
 
     for f_idx in range(total_frames):
         center = int((f_idx / float(fps)) * sr)
@@ -336,9 +338,7 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
             chunk = np.pad(chunk, (0, win_size - len(chunk)))
         spec = np.abs(np.fft.rfft(chunk * hann)) / (win_size * 0.25)
         bass[f_idx] = float(np.mean(spec[bass_mask])) if np.any(bass_mask) else 0.0
-        for b_idx, mask in enumerate(band_masks):
-            if np.any(mask):
-                bars[f_idx, b_idx] = float(np.mean(spec[mask]))
+        bars[f_idx] = np.interp(bar_freqs, freqs, spec) * tilt
 
     # Log compression + adaptive normalization + temporal smoothing
     bars = np.log1p(bars * 18.0)
@@ -544,8 +544,8 @@ def render_mix_video(
     bg_a = _prepare_ambient_bg(img_a, width, height)
     bg_b = _prepare_ambient_bg(img_b, width, height) if has_b else bg_a
 
-    card_size = 360 if aspect_norm == "landscape" else 390
-    card_radius = 28 if aspect_norm == "landscape" else 30
+    card_size = 360 if aspect_norm == "landscape" else 430
+    card_radius = 28 if aspect_norm == "landscape" else 32
     card_a = _prepare_cover_card(img_a, card_size, card_radius)
     card_b = _prepare_cover_card(img_b, card_size, card_radius) if has_b else card_a
 
@@ -589,7 +589,7 @@ def render_mix_video(
 
     center_x = width * 0.5
     cover_x = (width * 0.245) if aspect_norm == "landscape" else center_x
-    cover_y = (height * 0.46) if aspect_norm == "landscape" else (height * 0.305)
+    cover_y = (height * 0.46) if aspect_norm == "landscape" else (height * 0.325)
 
     try:
         for f_idx in range(total_frames):
@@ -729,7 +729,7 @@ def render_mix_video(
                 bar_x0, bar_x1, bar_y = 64, 1216, 646
             else:
                 # --- VERTICAL (9:16): Clean Centered Reels/Shorts Card ---
-                panel_x0, panel_y0 = 42, 652
+                panel_x0, panel_y0 = 42, 696
                 panel_x1, panel_y1 = width - 42, height - 42
                 draw.rounded_rectangle(
                     [panel_x0, panel_y0, panel_x1, panel_y1],
@@ -765,8 +765,8 @@ def render_mix_video(
                 # 48-Band Spectrum above bottom progress bar
                 spec_w = max_tw
                 spec_x0 = int(center_x - spec_w / 2)
-                spec_base_y = panel_y1 - 108
-                max_bar_h = 135
+                spec_base_y = panel_y1 - 110
+                max_bar_h = 165
                 step = spec_w / float(num_bars)
                 bar_w = max(4, int(step * 0.62))
                 for i in range(num_bars):
