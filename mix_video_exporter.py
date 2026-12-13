@@ -64,6 +64,30 @@ def _truncate_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -
     return (text[:lo].rstrip() + ell) if lo > 0 else ell
 
 
+def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int, max_lines: int = 2) -> list[str]:
+    words = (text or "").strip().split()
+    if not words:
+        return [""]
+    lines: list[str] = []
+    cur = words[0]
+    for w in words[1:]:
+        cand = cur + " " + w
+        if draw.textlength(cand, font=font) <= max_width:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+            if len(lines) == max_lines - 1:
+                break
+    idx_used = sum(len(l.split()) for l in lines)
+    rem = " ".join(words[idx_used:])
+    if rem:
+        lines.append(_truncate_text(draw, rem, font, max_width))
+    elif len(lines) < max_lines:
+        lines.append(_truncate_text(draw, cur, font, max_width))
+    return lines[:max_lines]
+
+
 def _fmt_time(sec: float) -> str:
     s = max(0, int(round(sec)))
     return f"{s // 60}:{s % 60:02d}"
@@ -375,7 +399,7 @@ def _paste_cover_coin_flip(
     if abs(vinyl_offset_x) > 1.0 and x_squeeze > 0.12:
         v_h = max(16, int(round(vinyl_disc.height * scale_y)))
         v_w = max(6, int(round(vinyl_disc.width * scale_y * x_squeeze)))
-        v_rot = vinyl_disc.rotate(-vinyl_angle, resample=Image.Resampling.BICUBIC, expand=False)
+        v_rot = vinyl_disc.rotate(-vinyl_angle, resample=Image.Resampling.BILINEAR, expand=False)
         v_scaled = v_rot.resize((v_w, v_h), Image.Resampling.BILINEAR)
         if shade < 0.99:
             v_scaled = ImageEnhance.Brightness(v_scaled).enhance(shade)
@@ -386,7 +410,7 @@ def _paste_cover_coin_flip(
     # 2. Cover sleeve card (3D coin flip squeeze on X-axis)
     c_h = max(16, int(round(cover_card.height * scale_y)))
     c_w = max(6, int(round(cover_card.width * scale_y * x_squeeze)))
-    c_scaled = cover_card.resize((c_w, c_h), Image.Resampling.BICUBIC)
+    c_scaled = cover_card.resize((c_w, c_h), Image.Resampling.BILINEAR)
     if shade < 0.99:
         c_scaled = ImageEnhance.Brightness(c_scaled).enhance(shade)
 
@@ -470,19 +494,19 @@ def render_mix_video(
     bg_a = _prepare_ambient_bg(img_a, width, height)
     bg_b = _prepare_ambient_bg(img_b, width, height) if has_b else bg_a
 
-    card_size = 330 if aspect_norm == "landscape" else 410
-    card_radius = 26 if aspect_norm == "landscape" else 32
+    card_size = 360 if aspect_norm == "landscape" else 390
+    card_radius = 28 if aspect_norm == "landscape" else 30
     card_a = _prepare_cover_card(img_a, card_size, card_radius)
     card_b = _prepare_cover_card(img_b, card_size, card_radius) if has_b else card_a
 
-    vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 0.90))
-    vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 0.90)) if has_b else vinyl_a
+    vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 0.88))
+    vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 0.88)) if has_b else vinyl_a
 
-    font_badge = _load_font(20 if aspect_norm == "landscape" else 22, bold=True)
-    font_title = _load_font(36 if aspect_norm == "landscape" else 40, bold=True)
-    font_artist = _load_font(24 if aspect_norm == "landscape" else 28, bold=False)
-    font_sub = _load_font(18 if aspect_norm == "landscape" else 20, bold=True)
-    font_mono = _load_font(18 if aspect_norm == "landscape" else 20, bold=True)
+    font_badge = _load_font(18 if aspect_norm == "landscape" else 20, bold=True)
+    font_title = _load_font(42 if aspect_norm == "landscape" else 40, bold=True)
+    font_artist = _load_font(26 if aspect_norm == "landscape" else 27, bold=False)
+    font_sub = _load_font(17 if aspect_norm == "landscape" else 19, bold=True)
+    font_mono = _load_font(17 if aspect_norm == "landscape" else 19, bold=True)
 
     markers = _find_transition_markers(keyframes, duration, has_b)
 
@@ -503,8 +527,8 @@ def render_mix_video(
     proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     center_x = width * 0.5
-    cover_y = height * (0.37 if aspect_norm == "landscape" else 0.35)
-    shift_x = width * (0.28 if aspect_norm == "landscape" else 0.37)
+    cover_x = (width * 0.245) if aspect_norm == "landscape" else center_x
+    cover_y = (height * 0.46) if aspect_norm == "landscape" else (height * 0.305)
 
     try:
         for f_idx in range(total_frames):
@@ -528,17 +552,17 @@ def render_mix_video(
                 frame = Image.blend(bg_a, bg_b, cf_eased)
 
             canvas = frame.convert("RGBA")
-            draw = ImageDraw.Draw(canvas)
+            draw = ImageDraw.Draw(canvas, "RGBA")
 
             # 2. Top Studio Pill + Mixing Status
             is_mixing = has_b and (0.06 < cf_eased < 0.94)
-            top_y = 28 if aspect_norm == "landscape" else 54
             pill_text = "MIXING  A  →  B" if is_mixing else "SOUNDPAD STUDIO  •  DJ MIX"
             pill_color = (245, 158, 11) if is_mixing else _lerp_color(accent_a, accent_b, cf_eased)
-            pw = int(draw.textlength(pill_text, font=font_badge)) + 44
-            px0 = int(center_x - pw / 2)
-            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 38], radius=19, fill=(12, 14, 24, 195), outline=(*pill_color, 190), width=2)
-            draw.ellipse([px0 + 14, top_y + 13, px0 + 25, top_y + 24], fill=(*pill_color, 255))
+            pw = int(draw.textlength(pill_text, font=font_badge)) + 42
+            top_y = 32 if aspect_norm == "landscape" else 52
+            px0 = 64 if aspect_norm == "landscape" else int(center_x - pw / 2)
+            draw.rounded_rectangle([px0, top_y, px0 + pw, top_y + 36], radius=18, fill=(12, 14, 24, 200), outline=(*pill_color, 195), width=2)
+            draw.ellipse([px0 + 14, top_y + 12, px0 + 25, top_y + 23], fill=(*pill_color, 255))
             draw.text((px0 + 34, top_y + 8), pill_text, font=font_badge, fill=(248, 250, 255, 255))
 
             # 3. Animated Album Cover: Smooth 3D Coin-Flip (0° Deck A -> 90° -> 180° Deck B)
@@ -556,7 +580,7 @@ def render_mix_video(
             if not has_b or cos_t >= 0.0:
                 _paste_cover_coin_flip(
                     canvas, card_a, vinyl_a,
-                    center_x, cover_y,
+                    cover_x, cover_y,
                     z_scale, x_squeeze,
                     vinyl_deg, vinyl_offset,
                     shade=shade,
@@ -564,33 +588,16 @@ def render_mix_video(
             else:
                 _paste_cover_coin_flip(
                     canvas, card_b, vinyl_b,
-                    center_x, cover_y,
+                    cover_x, cover_y,
                     z_scale, x_squeeze,
                     vinyl_deg + 45.0, vinyl_offset,
                     shade=shade,
                 )
 
-            # 4. Glassmorphism Metadata + Spectrum Panel
-            panel_w = int(width * (0.82 if aspect_norm == "landscape" else 0.88))
-            panel_x0 = int(center_x - panel_w / 2)
-            panel_x1 = panel_x0 + panel_w
-            meta_y = int(cover_y + card_size * 0.5 + (24 if aspect_norm == "landscape" else 42))
-            panel_top = meta_y - 18
-            panel_bot = height - (24 if aspect_norm == "landscape" else 44)
-            draw.rounded_rectangle(
-                [panel_x0, panel_top, panel_x1, panel_bot],
-                radius=24,
-                fill=(10, 12, 22, 145),
-                outline=(255, 255, 255, 32),
-                width=1,
-            )
-
-            max_tw = panel_w - 48
             cur_a_t = snap.get("a_title") or a_title
             cur_a_ar = snap.get("a_artist") or a_artist
             cur_b_t = snap.get("b_title") or b_title
             cur_b_ar = snap.get("b_artist") or b_artist
-
             if cf_eased < 0.5 or not has_b:
                 show_t, show_ar = cur_a_t, cur_a_ar
                 deck_lbl = "DECK A"
@@ -599,54 +606,118 @@ def render_mix_video(
                 show_t, show_ar = cur_b_t, cur_b_ar
                 deck_lbl = "DECK B"
                 deck_col = accent_b
-
-            # Deck badge pill above title
-            dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 22
-            dlx0 = int(center_x - dlw / 2)
-            draw.rounded_rectangle([dlx0, meta_y - 4, dlx0 + dlw, meta_y + 22], radius=11, fill=(*deck_col, 42), outline=(*deck_col, 190), width=1)
-            draw.text((dlx0 + 11, meta_y - 1), deck_lbl, font=font_sub, fill=(*deck_col, 255))
-
-            title_y = meta_y + 30
-            t_str = _truncate_text(draw, show_t, font_title, max_tw)
-            ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
-            tw = draw.textlength(t_str, font=font_title)
-            draw.text((center_x - tw / 2, title_y), t_str, font=font_title, fill=(255, 255, 255, 255))
-            aw = draw.textlength(ar_str, font=font_artist)
-            draw.text((center_x - aw / 2, title_y + (42 if aspect_norm == "landscape" else 48)), ar_str, font=font_artist, fill=(196, 206, 224, 230))
-
-            if is_mixing:
-                next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
-                nw = draw.textlength(next_txt, font=font_sub)
-                draw.text((center_x - nw / 2, title_y + (74 if aspect_norm == "landscape" else 86)), next_txt, font=font_sub, fill=(245, 180, 70, 240))
-
-            # 5. 48-Band Audio-Reactive Spectrum Bars
-            spec_w = panel_w - 56
-            spec_x0 = int(center_x - spec_w / 2)
-            spec_base_y = int(panel_bot - (64 if aspect_norm == "landscape" else 96))
-            max_bar_h = 74 if aspect_norm == "landscape" else 148
-            step = spec_w / float(num_bars)
-            bar_w = max(4, int(step * 0.62))
             accent_now = _lerp_color(accent_a, accent_b, cf_eased)
 
-            for i in range(num_bars):
-                amp = float(bar_vals[i])
-                bh = max(4, int(amp * max_bar_h))
-                bx0 = int(spec_x0 + i * step)
-                bx1 = bx0 + bar_w
-                pos_t = i / float(max(1, num_bars - 1))
-                col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
-                draw.rounded_rectangle([bx0, spec_base_y - bh, bx1, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 235))
-                ref_h = max(2, int(bh * 0.22))
-                draw.rounded_rectangle([bx0, spec_base_y + 4, bx1, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 48))
+            if aspect_norm == "landscape":
+                # --- LANDSCAPE (16:9): Right-Side Glass Studio Card + Full-Width Timeline ---
+                panel_x0, panel_y0 = 600, 72
+                panel_x1, panel_y1 = 1216, 588
+                draw.rounded_rectangle(
+                    [panel_x0, panel_y0, panel_x1, panel_y1],
+                    radius=28,
+                    fill=(10, 12, 22, 165),
+                    outline=(255, 255, 255, 34),
+                    width=1,
+                )
+                pad_in = 36
+                tx = panel_x0 + pad_in
+                max_tw = (panel_x1 - panel_x0) - pad_in * 2
 
-            # 6. Bottom Progress Timeline + Transition Markers
-            bar_y = panel_bot - (34 if aspect_norm == "landscape" else 48)
-            bar_x0 = spec_x0
-            bar_x1 = spec_x0 + spec_w
+                # Deck Pill (left-aligned)
+                dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 26
+                draw.rounded_rectangle([tx, panel_y0 + 30, tx + dlw, panel_y0 + 58], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
+                draw.text((tx + 13, panel_y0 + 34), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
+
+                # 2-line wrapped Title & Artist
+                t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
+                ty = panel_y0 + 78
+                for li, line_txt in enumerate(t_lines):
+                    draw.text((tx, ty + li * 48), line_txt, font=font_title, fill=(255, 255, 255, 255))
+                ar_y = ty + len(t_lines) * 48 + 8
+                ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
+                draw.text((tx, ar_y), ar_str, font=font_artist, fill=(196, 206, 224, 232))
+
+                if is_mixing:
+                    next_txt = _truncate_text(draw, f"MIXING:  {cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
+                    draw.text((tx, ar_y + 42), next_txt, font=font_sub, fill=(245, 180, 70, 245))
+
+                # 48-Band Spectrum inside bottom of right card (zero overlap!)
+                spec_x0 = tx
+                spec_w = max_tw
+                spec_base_y = panel_y1 - 44
+                max_bar_h = 112
+                step = spec_w / float(num_bars)
+                bar_w = max(4, int(step * 0.62))
+                for i in range(num_bars):
+                    amp = float(bar_vals[i])
+                    bh = max(4, int(amp * max_bar_h))
+                    bx0 = int(spec_x0 + i * step)
+                    pos_t = i / float(max(1, num_bars - 1))
+                    col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
+                    draw.rounded_rectangle([bx0, spec_base_y - bh, bx0 + bar_w, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 238))
+                    ref_h = max(2, int(bh * 0.20))
+                    draw.rounded_rectangle([bx0, spec_base_y + 4, bx0 + bar_w, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 46))
+
+                # Full-width Bottom Progress Bar
+                bar_x0, bar_x1, bar_y = 64, 1216, 646
+            else:
+                # --- VERTICAL (9:16): Clean Centered Reels/Shorts Card ---
+                panel_x0, panel_y0 = 42, 652
+                panel_x1, panel_y1 = width - 42, height - 42
+                draw.rounded_rectangle(
+                    [panel_x0, panel_y0, panel_x1, panel_y1],
+                    radius=30,
+                    fill=(10, 12, 22, 165),
+                    outline=(255, 255, 255, 34),
+                    width=1,
+                )
+                max_tw = (panel_x1 - panel_x0) - 56
+
+                # Deck Pill (centered)
+                dlw = int(draw.textlength(deck_lbl, font=font_sub)) + 26
+                dlx0 = int(center_x - dlw / 2)
+                draw.rounded_rectangle([dlx0, panel_y0 + 26, dlx0 + dlw, panel_y0 + 54], radius=14, fill=(*deck_col, 55), outline=(*deck_col, 220), width=2)
+                draw.text((dlx0 + 13, panel_y0 + 30), deck_lbl, font=font_sub, fill=(248, 250, 255, 255))
+
+                # 2-line wrapped Title & Artist
+                t_lines = _wrap_text(draw, show_t, font_title, max_tw, max_lines=2)
+                ty = panel_y0 + 74
+                for li, line_txt in enumerate(t_lines):
+                    lw = draw.textlength(line_txt, font=font_title)
+                    draw.text((center_x - lw / 2, ty + li * 46), line_txt, font=font_title, fill=(255, 255, 255, 255))
+                ar_y = ty + len(t_lines) * 46 + 8
+                ar_str = _truncate_text(draw, show_ar, font_artist, max_tw)
+                aw = draw.textlength(ar_str, font=font_artist)
+                draw.text((center_x - aw / 2, ar_y), ar_str, font=font_artist, fill=(196, 206, 224, 232))
+
+                if is_mixing:
+                    next_txt = _truncate_text(draw, f"{cur_a_t}  →  {cur_b_t}", font_sub, max_tw)
+                    nw = draw.textlength(next_txt, font=font_sub)
+                    draw.text((center_x - nw / 2, ar_y + 42), next_txt, font=font_sub, fill=(245, 180, 70, 245))
+
+                # 48-Band Spectrum above bottom progress bar
+                spec_w = max_tw
+                spec_x0 = int(center_x - spec_w / 2)
+                spec_base_y = panel_y1 - 108
+                max_bar_h = 135
+                step = spec_w / float(num_bars)
+                bar_w = max(4, int(step * 0.62))
+                for i in range(num_bars):
+                    amp = float(bar_vals[i])
+                    bh = max(4, int(amp * max_bar_h))
+                    bx0 = int(spec_x0 + i * step)
+                    pos_t = i / float(max(1, num_bars - 1))
+                    col = _lerp_color(accent_now, (255, 255, 255), 0.16 + 0.28 * amp * pos_t)
+                    draw.rounded_rectangle([bx0, spec_base_y - bh, bx0 + bar_w, spec_base_y], radius=max(2, bar_w // 2), fill=(*col, 238))
+                    ref_h = max(2, int(bh * 0.20))
+                    draw.rounded_rectangle([bx0, spec_base_y + 4, bx0 + bar_w, spec_base_y + 4 + ref_h], radius=max(2, bar_w // 2), fill=(*col, 46))
+
+                bar_x0, bar_x1, bar_y = spec_x0, spec_x0 + spec_w, panel_y1 - 48
+
+            # Shared Bottom Progress Bar + Transition Markers
             prog = max(0.0, min(1.0, t / max(0.1, duration)))
             fill_x = int(bar_x0 + (bar_x1 - bar_x0) * prog)
-
-            draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 5], radius=3, fill=(255, 255, 255, 44))
+            draw.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 5], radius=3, fill=(52, 58, 76, 255))
             if fill_x > bar_x0 + 2:
                 draw.rounded_rectangle([bar_x0, bar_y, fill_x, bar_y + 5], radius=3, fill=(*accent_now, 245))
             for m_sec in (markers if keyframes else ([float(transition_sec)] if transition_sec else markers)):
