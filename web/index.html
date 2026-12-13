@@ -312,6 +312,12 @@
         <label class="toggle" style="font-size:11px;"><input type="checkbox" id="chkRecMic" /> + Mic</label>
         <button id="recMixBtn" class="small" style="background:#db2777;border-color:#f472b6;color:#fff;" onclick="toggleMixRecording()">● REC MIX</button>
         <button class="small" onclick="api('open_recordings')">📁</button>
+        <select id="vidAspectSel" style="padding:3px 6px;font-size:11px;">
+          <option value="vertical">9:16</option>
+          <option value="landscape">16:9</option>
+        </select>
+        <button id="exportVidBtn" class="small" style="background:#ea580c;border-color:#fb923c;color:#fff;" onclick="api('export_mix_video',{aspect:document.getElementById('vidAspectSel').value})">🎬 Video</button>
+        <button id="openVidBtn" class="small" style="display:none;background:#16a34a;border-color:#4ade80;color:#fff;" onclick="api('open_last_video')">▶</button>
         <span id="recStatusLbl" style="font-size:11px;color:var(--green);"></span>
       </div>
       <div class="row" style="gap:8px;flex-wrap:wrap;">
@@ -987,8 +993,17 @@ function renderAll(st) {
   }
   if (recFmt) recFmt.disabled = !!st.recording_active;
   if (recLbl) {
-    recLbl.textContent = st.automix_status || st.recording_status || '';
-    recLbl.style.color = st.automix_status ? 'var(--purple)' : (st.recording_active ? 'var(--red)' : 'var(--green)');
+    recLbl.textContent = st.video_export_status || st.automix_status || st.recording_status || '';
+    recLbl.style.color = st.video_export_active ? '#fb923c' : (st.automix_status ? 'var(--purple)' : (st.recording_active ? 'var(--red)' : 'var(--green)'));
+  }
+  const vidBtn = document.getElementById('exportVidBtn');
+  const openVidBtn = document.getElementById('openVidBtn');
+  if (vidBtn) {
+    vidBtn.disabled = !!(st.video_export_active || st.recording_active);
+    vidBtn.textContent = st.video_export_active ? `${Math.round((st.video_export_progress || 0) * 100)}%` : '🎬 Video';
+  }
+  if (openVidBtn) {
+    openVidBtn.style.display = (!st.video_export_active && st.last_video_path) ? 'inline-flex' : 'none';
   }
   const barAm = document.getElementById('barAutoDjBtn');
   const barAmNext = document.getElementById('barAutoDjNextBtn');

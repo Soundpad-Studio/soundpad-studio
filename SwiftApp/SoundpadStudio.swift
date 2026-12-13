@@ -212,6 +212,10 @@ struct StudioState: Codable {
     var recording_format: String
     var recording_status: String
     var last_recording_path: String
+    var video_export_active: Bool
+    var video_export_progress: Double
+    var video_export_status: String
+    var last_video_path: String
     var automix_active: Bool
     var automix_status: String
     var changelog_md: String
@@ -310,6 +314,10 @@ struct StudioState: Codable {
         recording_format = (try? c.decodeIfPresent(String.self, forKey: .recording_format)) ?? "wav"
         recording_status = (try? c.decodeIfPresent(String.self, forKey: .recording_status)) ?? ""
         last_recording_path = (try? c.decodeIfPresent(String.self, forKey: .last_recording_path)) ?? ""
+        video_export_active = (try? c.decodeIfPresent(Bool.self, forKey: .video_export_active)) ?? false
+        video_export_progress = (try? c.decodeIfPresent(Double.self, forKey: .video_export_progress)) ?? 0.0
+        video_export_status = (try? c.decodeIfPresent(String.self, forKey: .video_export_status)) ?? ""
+        last_video_path = (try? c.decodeIfPresent(String.self, forKey: .last_video_path)) ?? ""
         automix_active = (try? c.decodeIfPresent(Bool.self, forKey: .automix_active)) ?? false
         automix_status = (try? c.decodeIfPresent(String.self, forKey: .automix_status)) ?? ""
         changelog_md = (try? c.decodeIfPresent(String.self, forKey: .changelog_md)) ?? ""
@@ -352,6 +360,7 @@ final class StudioStore: ObservableObject {
     @Published var isDeckBDropTargeted: Bool = false
     @Published var isMixMode: Bool = false
     @Published var recordFormat: String = "mp3"
+    @Published var videoAspect: String = "vertical"
     @Published var recordIncludeMic: Bool = false
     @Published var smartMixA: String = ""
     @Published var smartMixB: String = ""
@@ -3412,6 +3421,57 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.regular)
+
+                    Divider().frame(height: 18)
+
+                    HStack(spacing: 2) {
+                        Button("9:16") { store.videoAspect = "vertical" }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .background(store.videoAspect == "vertical" ? Color.orange : Color.white.opacity(0.08))
+                            .foregroundColor(store.videoAspect == "vertical" ? .white : .secondary)
+                            .cornerRadius(5)
+                        Button("16:9") { store.videoAspect = "landscape" }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .background(store.videoAspect == "landscape" ? Color.orange : Color.white.opacity(0.08))
+                            .foregroundColor(store.videoAspect == "landscape" ? .white : .secondary)
+                            .cornerRadius(5)
+                    }
+                    .padding(2)
+                    .background(Color.black.opacity(0.35))
+                    .cornerRadius(7)
+
+                    Button(action: {
+                        store.post("export_mix_video", payload: ["aspect": store.videoAspect])
+                    }) {
+                        Label(
+                            st.video_export_active
+                                ? "\(Int(st.video_export_progress * 100))%"
+                                : store.tr("Mix Video", "Video Al"),
+                            systemImage: st.video_export_active ? "hourglass" : "film.stack"
+                        )
+                        .font(.system(size: 11, weight: .bold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.regular)
+                    .disabled(st.video_export_active || st.recording_active)
+
+                    if !st.last_video_path.isEmpty && !st.video_export_active {
+                        Button(action: { store.post("open_last_video") }) {
+                            Image(systemName: "play.rectangle.fill")
+                                .font(.system(size: 12, weight: .bold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.green)
+                        .controlSize(.regular)
+                        .help(store.tr("Open exported mix video", "Oluşturulan mix videosunu aç"))
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -3421,7 +3481,12 @@ struct ContentView: View {
 
                 Spacer(minLength: 4)
 
-                if !st.automix_status.isEmpty {
+                if st.video_export_active || !st.video_export_status.isEmpty {
+                    Text(st.video_export_status)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(st.video_export_active ? .orange : .green)
+                        .lineLimit(1)
+                } else if !st.automix_status.isEmpty {
                     Text(store.trStatus(st.automix_status))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(.purple)

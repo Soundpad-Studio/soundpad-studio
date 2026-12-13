@@ -2461,6 +2461,58 @@ recording_status = ""
 last_recording_path = ""
 recording_queue: "queue.Queue[Optional[np.ndarray]]" = queue.Queue(maxsize=400)
 recording_thread: Optional[threading.Thread] = None
+recording_keyframes: list[dict] = []
+video_export_active = False
+video_export_progress = 0.0
+video_export_status = ""
+last_video_path = ""
+video_export_lock = threading.Lock()
+
+
+def _recording_timeline_sampler():
+    """Capture Deck A/B + crossfader keyframes every 0.25s while recording_active."""
+    last_sig = None
+    while recording_active and not stop_event.is_set():
+        t = round(max(0.0, time.time() - recording_start_ts), 3)
+        cf = round(float(config.get("crossfader", 0.0)), 3)
+        sig = (cf, current_music_title, deck_b_title)
+        if last_sig is None or sig != last_sig or (len(recording_keyframes) == 0):
+            recording_keyframes.append({
+                "t": t,
+                "crossfader": cf,
+                "a_title": current_music_title,
+                "a_artist": current_music_artist,
+                "a_art": current_music_art,
+                "b_title": deck_b_title,
+                "b_artist": deck_b_artist,
+                "b_art": deck_b_art,
+            })
+            last_sig = sig
+        time.sleep(0.25)
+
+
+def _save_mix_sidecar(audio_path: str):
+    """Write <audio_base>.mixmeta.json alongside recorded mix for animated video export."""
+    try:
+        sidecar = os.path.splitext(audio_path)[0] + ".mixmeta.json"
+        payload = {
+            "version": APP_VERSION,
+            "deck_a": {
+                "title": current_music_title,
+                "artist": current_music_artist,
+                "art": current_music_art,
+            },
+            "deck_b": {
+                "title": deck_b_title,
+                "artist": deck_b_artist,
+                "art": deck_b_art,
+            },
+            "keyframes": list(recording_keyframes),
+        }
+        with open(sidecar, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        log_engine(f"Mix sidecar kayıt hatası: {e}")
 
 
 def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
@@ -2499,6 +2551,8 @@ def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
             last_recording_path = final_path
             recording_status = f"Kaydedildi: {os.path.basename(final_path)}"
         log_engine(f"Mix kaydedildi: {last_recording_path}")
+        if last_recording_path:
+            _save_mix_sidecar(last_recording_path)
     except Exception as e:
         recording_status = f"Kayıt hatası: {e}"
         log_engine(f"Mix kayıt hatası: {e}")
@@ -2529,8 +2583,10 @@ def start_mix_recording(fmt: str = "wav", include_mic: bool = False):
         recording_format = fmt
         recording_include_mic = bool(include_mic)
         recording_start_ts = time.time()
+        recording_keyframes.clear()
         recording_status = f"Kaydediliyor ({fmt.upper()})..."
         recording_active = True
+        threading.Thread(target=_recording_timeline_sampler, daemon=True).start()
         recording_thread = threading.Thread(
             target=_recording_writer_worker,
             args=(fmt, temp_wav, final_path),
@@ -2554,6 +2610,104 @@ def stop_mix_recording():
         recording_thread = None
     if t is not None and t.is_alive():
         t.join(timeout=8.0)
+
+
+def _find_latest_mix_audio() -> str:
+    if last_recording_path and os.path.exists(last_recording_path):
+        return last_recording_path
+    if not os.path.isdir(RECORDINGS_DIR):
+        return ""
+    candidates = []
+    for fn in os.listdir(RECORDINGS_DIR):
+        if fn.startswith("."):
+            continue
+        if fn.lower().endswith((".mp3", ".wav")):
+            full = os.path.join(RECORDINGS_DIR, fn)
+            candidates.append((os.path.getmtime(full), full))
+    candidates.sort(reverse=True)
+    return candidates[0][1] if candidates else ""
+
+
+def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
+    """Render an animated DJ mix MP4 video from the latest recorded mix."""
+    global video_export_active, video_export_progress, video_export_status, last_video_path
+    with video_export_lock:
+        if video_export_active:
+            return False
+        target_audio = str(audio_path or "").strip() or _find_latest_mix_audio()
+        if target_audio:
+            target_audio = os.path.realpath(target_audio)
+            rec_real = os.path.realpath(RECORDINGS_DIR)
+            if not target_audio.startswith(rec_real + os.sep) or not os.path.exists(target_audio):
+                video_export_status = "Geçersiz veya bulunamayan mix dosyası"
+                return False
+        if not target_audio:
+            video_export_status = "Önce 'Mixi Kaydet' ile bir mix kaydetmelisin!"
+            return False
+
+        aspect_norm = "landscape" if str(aspect).strip().lower() in ("landscape", "16:9", "wide") else "vertical"
+        tag = "16x9" if aspect_norm == "landscape" else "9x16"
+        out_path = f"{os.path.splitext(target_audio)[0]}_{tag}.mp4"
+        video_export_active = True
+        video_export_progress = 0.02
+        video_export_status = "Video hazırlanıyor..."
+
+    def _run():
+        global video_export_active, video_export_progress, video_export_status, last_video_path
+        try:
+            import mix_video_exporter
+            ffmpeg_bin = FFMPEG_BIN or resolve_bin("ffmpeg", "ffmpeg")
+
+            def _on_prog(pct: float, msg: str):
+                global video_export_progress, video_export_status
+                video_export_progress = round(max(0.0, min(1.0, float(pct))), 3)
+                video_export_status = msg
+
+            fallback_meta = None
+            sidecar = os.path.splitext(target_audio)[0] + ".mixmeta.json"
+            if not os.path.exists(sidecar):
+                fallback_meta = {
+                    "deck_a": {"title": current_music_title, "artist": current_music_artist, "art": current_music_art},
+                    "deck_b": {"title": deck_b_title, "artist": deck_b_artist, "art": deck_b_art},
+                    "keyframes": [],
+                }
+
+            res_path = mix_video_exporter.render_mix_video(
+                audio_path=target_audio,
+                output_path=out_path,
+                meta=fallback_meta,
+                aspect=aspect_norm,
+                ffmpeg_bin=ffmpeg_bin,
+                progress_cb=_on_prog,
+                cancel_event=stop_event,
+            )
+            last_video_path = res_path
+            video_export_progress = 1.0
+            video_export_status = f"Video hazır: {os.path.basename(res_path)}"
+            log_engine(f"Mix videosu oluşturuldu: {res_path}")
+        except Exception as e:
+            video_export_status = f"Video hatası: {e}"
+            log_engine(f"Mix video export hatası: {e}")
+        finally:
+            video_export_active = False
+
+    threading.Thread(target=_run, daemon=True).start()
+    return True
+
+
+def open_last_video_file():
+    target = last_video_path if (last_video_path and os.path.exists(last_video_path)) else RECORDINGS_DIR
+    if not os.path.exists(target):
+        return
+    try:
+        if PLATFORM == "macos":
+            subprocess.Popen(["open", target])
+        elif PLATFORM == "windows":
+            os.startfile(target)
+        else:
+            subprocess.Popen(["xdg-open", target])
+    except Exception:
+        pass
 
 
 def open_bug_log_file():
@@ -3325,6 +3479,10 @@ def build_state():
         "recording_format": recording_format,
         "recording_status": recording_status,
         "last_recording_path": last_recording_path,
+        "video_export_active": bool(video_export_active),
+        "video_export_progress": float(video_export_progress),
+        "video_export_status": video_export_status,
+        "last_video_path": last_video_path,
         "automix_active": bool(automix_active),
         "automix_status": automix_status,
         "changelog_md": _read_changelog(),
@@ -3745,6 +3903,12 @@ class APIHandler(BaseHTTPRequestHandler):
             stop_mix_recording()
         elif path == "/open_recordings":
             open_recordings_folder()
+        elif path == "/export_mix_video":
+            aspect = str(body.get("aspect", "vertical")).strip().lower()
+            audio_path = str(body.get("audio_path", "")).strip()
+            start_mix_video_export(aspect=aspect, audio_path=audio_path)
+        elif path == "/open_last_video":
+            open_last_video_file()
         elif path == "/open_bug_log":
             open_bug_log_file()
         elif path == "/playlist_automix":
