@@ -389,9 +389,15 @@ def _sample_timeline(
         }
 
     if t <= keyframes[0]["t"]:
-        return dict(keyframes[0])
+        out = dict(keyframes[0])
+        if not (out.get("b_title") or "").strip():
+            out["crossfader"] = 0.0
+        return out
     if t >= keyframes[-1]["t"]:
-        return dict(keyframes[-1])
+        out = dict(keyframes[-1])
+        if not (out.get("b_title") or "").strip():
+            out["crossfader"] = 0.0
+        return out
 
     lo, hi = 0, len(keyframes) - 1
     while lo < hi - 1:
@@ -404,8 +410,12 @@ def _sample_timeline(
     k1 = keyframes[hi]
     dt = max(1e-4, float(k1["t"]) - float(k0["t"]))
     frac = max(0.0, min(1.0, (t - float(k0["t"])) / dt))
-    cf = float(k0.get("crossfader", 0.0)) + (float(k1.get("crossfader", 0.0)) - float(k0.get("crossfader", 0.0))) * frac
+    cf0 = float(k0.get("crossfader", 0.0)) if (k0.get("b_title") or "").strip() else 0.0
+    cf1 = float(k1.get("crossfader", 0.0)) if (k1.get("b_title") or "").strip() else 0.0
+    cf = cf0 + (cf1 - cf0) * frac
     base = dict(k0 if frac < 0.5 else k1)
+    if not (base.get("b_title") or "").strip():
+        cf = 0.0
     base["crossfader"] = max(0.0, min(1.0, cf))
     return base
 

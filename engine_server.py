@@ -2480,9 +2480,10 @@ def mixer_worker():
                         _replay_sample_cursor += FRAMES
                         replay_audio_ring.append((cur_s, blk_c))
                         if len(replay_audio_ring) % 6 == 1:
+                            eff_cf = round(float(config.get("crossfader", 0.0)), 3) if deck_b_active else 0.0
                             replay_meta_ring.append({
                                 "s": cur_s,
-                                "crossfader": round(float(config.get("crossfader", 0.0)), 3),
+                                "crossfader": eff_cf,
                                 "a_title": current_music_title,
                                 "a_artist": current_music_artist,
                                 "a_art": current_music_art,
@@ -2529,7 +2530,8 @@ def _recording_timeline_sampler():
     last_sig = None
     while recording_active and not stop_event.is_set():
         t = round(max(0.0, time.time() - recording_start_ts), 3)
-        cf = round(float(config.get("crossfader", 0.0)), 3)
+        b_live = (deck_b_proc is not None) and (not deck_b_paused) and bool(deck_b_title)
+        cf = round(float(config.get("crossfader", 0.0)), 3) if b_live else 0.0
         sig = (cf, current_music_title, deck_b_title)
         if last_sig is None or sig != last_sig or (len(recording_keyframes) == 0):
             recording_keyframes.append({
