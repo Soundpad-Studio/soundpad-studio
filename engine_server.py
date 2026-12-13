@@ -2338,7 +2338,7 @@ def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
                 wf.write(blk)
         if fmt == "mp3":
             recording_status = "MP3 dönüştürülüyor..."
-            ffmpeg_bin = resolve_bin("ffmpeg")
+            ffmpeg_bin = FFMPEG_BIN or resolve_bin("ffmpeg", "ffmpeg")
             res = subprocess.run(
                 [ffmpeg_bin, "-y", "-i", temp_wav, "-codec:a", "libmp3lame", "-b:a", "320k", final_path],
                 stdout=subprocess.DEVNULL,
