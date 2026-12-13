@@ -1,0 +1,81 @@
+# Changelog / Yama Notları — byk1lla Soundpad Studio
+
+---
+
+## v1.2.1 (2026-12-13)
+
+### English
+- **12 New DSP Sound Effects (20 Mic FX + 14 Music FX total):**
+  - **6 New Music FX:** `Vaporwave`, `Outside Club` (muffled heavy bass), `Psychedelic (Phaser)`, `Mega Bass`, `Vintage Phone`, `Cathedral`.
+  - **6 New Mic FX:** `Darth Vader`, `Ghost`, `Telephone`, `Giant / Titan`, `Cyberpunk (Phaser + Glitch)`, `Podcast Pro` (Compressor + Warm EQ).
+- **Version Badge & Automatic GitHub Updater:** Displays current app version (`v1.2.1`) in the top bar, automatically checks GitHub Releases on startup (`POST /check_update`), and supports one-click in-app updates (`POST /apply_update`) + direct Patch Notes access.
+- **Give Feedback & Report a Bug:** Added top-bar feedback shortcut (`💬`) and Settings buttons linking directly to GitHub Issue Templates (`Bug Report` and `Feature Request`).
+- **Bilingual Patch Notes (`CHANGELOG.md`):** Added full English & Turkish release notes.
+
+### Türkçe
+- **12 Yeni Canlı Ses Efekti (Toplam 20 Mikrofon FX + 14 Şarkı FX):**
+  - **6 Yeni Şarkı Efekti:** `Vaporwave`, `Kulüp Dışı (Outside Club)`, `Psychedelic (Phaser)`, `Mega Bass`, `Eski Telefon`, `Katedral`.
+  - **6 Yeni Mikrofon Efekti:** `Darth Vader`, `Hayalet (Ghost)`, `Eski Telefon`, `Dev / Titan`, `Cyberpunk`, `Yayıncı Pro (Podcast — Compressor + Sıcak EQ)`.
+- **Sürüm Rozeti ve Otomatik GitHub Güncelleme Sistemi:** Üst barda aktif sürüm (`v1.2.1`) görünür, açılışta GitHub Releases üzerinden yeni sürümü otomatik kontrol eder (`POST /check_update`) ve uygulama içinden tek tıkla güncelleme (`POST /apply_update`) + Yama Notları erişimi sunar.
+- **Geri Bildirim ve Hata Bildirimi (GitHub Issues):** Üst bara ve Ayarlar menüsüne doğrudan GitHub Hata Bildirimi / Özellik Önerisi şablonlarına yönlendiren butonlar eklendi.
+- **İki Dilli Yama Notları (`CHANGELOG.md`):** Tüm sürümler için İngilizce ve Türkçe yama notları eklendi.
+
+---
+
+## v1.2.0 (2026-12-13)
+
+### English
+- **Cross-Platform Auto-Setup Audio Engine (`POST /auto_setup`):** Automatically detects the best real Headphones (`OUT`), Microphone (`MIC`), and Virtual Cable (`VB-Cable` on Windows, `BlackHole 2ch` on macOS, auto-created `Soundpad_SEND` via `pactl` on Linux).
+- **Automatic 48 kHz / 44.1 kHz Sample-Rate Fallback & Real-Time Resampling:** Fixes silent/unopenable streams on Windows WASAPI and Linux PipeWire/PulseAudio 48 kHz devices.
+- **Windows HostAPI & Binary Fixes:** Filters unstable `WDM-KS` devices on Windows, prioritizes WASAPI/DirectSound, resolves `.venv\Scripts\*.exe`, and opens `BH_IN` only when gain > `0%`.
+- **Music Playback Stability Overhaul:** Added session generation IDs (eliminating track-switch race conditions), `ffmpeg` auto-reconnect (`-reconnect 1`), 4.1s backpressure buffering, and early-EOF auto-resume so tracks never drop or skip randomly.
+- **Track Menu Icon (`⋯` / `⋮`) & Expanded Windows/Linux Guides:** Added clickable menu icon next to tracks and full troubleshooting tables in `docs/GUIDE_WINDOWS.md` and `docs/GUIDE_LINUX.md`.
+
+### Türkçe
+- **Çapraz Platform Otomatik Ses Kurulumu (`POST /auto_setup`):** Windows (`VB-Cable`), Linux (otomatik `pactl` `Soundpad_SEND`) ve macOS (`BlackHole 2ch`) için en iyi Kulaklık, Mikrofon ve Sanal Kablo cihazlarını otomatik seçer.
+- **Otomatik 48 kHz / 44.1 kHz Sample Rate & Canlı Resampling:** Windows WASAPI ve Linux PipeWire/PulseAudio 48 kHz cihazlarda ses gelmeme/açılmama sorunu kökten çözüldü.
+- **Windows HostAPI & Binary Düzeltmeleri:** Sorunlu `WDM-KS` cihazları filtrelendi, `.venv\Scripts\*.exe` çözümlemesi eklendi, `BH_IN` sadece ses seviyesi > `%0` iken açılıyor.
+- **Müzik Akışı Stabilite İyileştirmesi:** Nesil kimliği (`music_session_id`), `ffmpeg` otomatik yeniden bağlanma, 4.1 saniyelik kesintisiz tampon ve erken kopmada kaldığı saniyeden devam etme eklendi.
+- **Şarkı Menü İkonu (`⋯` / `⋮`) ve Detaylı Windows/Linux Rehberleri:** Şarkıların yanına tıklanabilir menü ikonu ve kapsamlı sorun giderme tabloları eklendi.
+
+---
+
+## v1.1.0 (2026-12-13)
+
+### English
+- **Full Windows & Linux Desktop UI (`web/index.html`, `launcher.py`, `start_windows.bat`, `start_linux.sh`):** Borderless Chrome/Edge/Chromium `--app` studio window served locally on `http://127.0.0.1:18492`.
+- **Track Right-Click Context Menu & Play Queue:** Play Now, Play Next, Add to Queue, and Copy Title & Artist on both macOS SwiftUI and Windows/Linux UI.
+- **3-Second Repeat-to-Stop & Custom Global Stop Hotkey:** Pressing the same soundpad clip within 3 seconds stops it; customizable extra global stop key alongside `Esc`.
+- **Turkish UI Screenshots:** Added Turkish screenshots (`docs/screenshots/tr/`) featuring *Wegh – Şefaat*.
+
+### Türkçe
+- **Tam Windows ve Linux Masaüstü Arayüzü (`web/index.html`, `launcher.py`, `start_windows.bat`, `start_linux.sh`):** Adres çubuksuz uygulama penceresi modunda (`http://127.0.0.1:18492`) çalışan tam stüdyo arayüzü.
+- **Şarkılara Sağ Tık Menüsü & Çalma Sırası (Queue):** Şimdi Çal, Hemen Sonra Çal, Sıraya Ekle ve Şarkı Adını Kopyala.
+- **3 Saniye Kuralı & Özel Genel Durdurma Tuşu:** Aynı efekte 3 saniye içinde tekrar basınca 2. kez çalmaz, durdurur; `Esc` yanına özel durdurma tuşu atanabilir.
+- **Türkçe Arayüz Ekran Görüntüleri:** `README.tr.md` için *Wegh – Şefaat* ile Türkçe SS'ler eklendi.
+
+---
+
+## v1.0.1 (2026-12-13)
+
+### English
+- **Custom Soundboard Clip Names (`POST /rename`):** Rename clip display labels inline without renaming files on disk.
+- **One-Click Press-to-Bind Hotkeys:** Click **Set Key** and press any key (`Backspace` to clear, `Esc` to cancel).
+- **Secure In-App Spotify API Credentials:** Masked `SecureField` / password input saved locally to `config.json` (`0600` permissions), never leaked in API responses.
+- **Turkish Guide (`README.tr.md`) & English Retina Screenshots** featuring *Rick Astley – Never Gonna Give You Up*.
+
+### Türkçe
+- **Özel Soundboard Klip İsimleri (`POST /rename`):** Dosya adını değiştirmeden klip adını kart üzerinden düzenleme.
+- **Tek Tıkla Kısayol Tuşu Atama:** `Tuş Ata` butonuna basıp klavyeden tuşa basmak yeterli.
+- **Güvenli Spotify API Anahtar Paneli:** Ayarlar'dan maskeli şekilde girilip sadece yerel `config.json` (`0600`) içine kaydedilir.
+- **Türkçe Rehber (`README.tr.md`) ve İngilizce Retina Ekran Görüntüleri.**
+
+---
+
+## v1.0.0 (2026-12-13)
+
+### English
+- Initial public open-source release under MIT License: Native macOS SwiftUI Studio App, Apple Media Keys & Now Playing, 5-Channel Real-Time Audio Mixer, Live Music FX (8 presets + 5 sliders), Live Mic FX (14 presets + 7 sliders via Spotify Pedalboard), Spotify/YouTube/SoundCloud streaming, and Soundpad board.
+
+### Türkçe
+- MIT Lisansı ile ilk açık kaynak sürüm: Native macOS SwiftUI uygulaması, Apple Medya Tuşları & Now Playing, 5 Kanallı Mikser, Canlı Şarkı FX (8 preset + 5 slider), Canlı Mikrofon FX (14 preset + 7 slider), Spotify/YouTube/SoundCloud akışı ve Soundpad.

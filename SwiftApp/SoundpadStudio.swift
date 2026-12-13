@@ -88,6 +88,37 @@ struct ActivePlaylistInfo: Codable {
     let count: Int?
 }
 
+struct UpdateInfo: Codable {
+    let current: String
+    let latest: String
+    let update_available: Bool
+    let release_url: String
+    let checking: Bool
+    let updating: Bool
+    let message: String
+
+    init(current: String = "1.2.1", latest: String = "1.2.1", update_available: Bool = false, release_url: String = "https://github.com/byk1lla/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
+        self.current = current
+        self.latest = latest
+        self.update_available = update_available
+        self.release_url = release_url
+        self.checking = checking
+        self.updating = updating
+        self.message = message
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.2.1"
+        latest = (try? c.decodeIfPresent(String.self, forKey: .latest)) ?? current
+        update_available = (try? c.decodeIfPresent(Bool.self, forKey: .update_available)) ?? false
+        release_url = (try? c.decodeIfPresent(String.self, forKey: .release_url)) ?? "https://github.com/byk1lla/soundpad-studio/releases/latest"
+        checking = (try? c.decodeIfPresent(Bool.self, forKey: .checking)) ?? false
+        updating = (try? c.decodeIfPresent(Bool.self, forKey: .updating)) ?? false
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? ""
+    }
+}
+
 struct PlaylistItem: Codable, Identifiable, Hashable {
     let id: String
     let name: String
@@ -108,6 +139,8 @@ struct PlaylistItem: Codable, Identifiable, Hashable {
 
 struct StudioState: Codable {
     let devices: DeviceList
+    var version: String
+    var update_info: UpdateInfo
     var mic_device: Int
     var bh_device: Int
     var out_device: Int
@@ -172,6 +205,8 @@ struct StudioState: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         devices = (try? c.decodeIfPresent(DeviceList.self, forKey: .devices)) ?? DeviceList()
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.2.1"
+        update_info = (try? c.decodeIfPresent(UpdateInfo.self, forKey: .update_info)) ?? UpdateInfo()
         mic_device = (try? c.decodeIfPresent(Int.self, forKey: .mic_device)) ?? 7
         bh_device = (try? c.decodeIfPresent(Int.self, forKey: .bh_device)) ?? 6
         out_device = (try? c.decodeIfPresent(Int.self, forKey: .out_device)) ?? 1
@@ -260,6 +295,12 @@ final class StudioStore: ObservableObject {
         case "megaphone": return "Megaphone"
         case "alien": return "Alien"
         case "stadium": return "Stadium"
+        case "darth_vader": return "Darth Vader"
+        case "ghost": return "Ghost"
+        case "telephone": return "Telephone"
+        case "giant": return "Giant / Titan"
+        case "cyberpunk": return "Cyberpunk"
+        case "podcast": return "Podcast Pro"
         default: return fallback
         }
     }
@@ -274,6 +315,12 @@ final class StudioStore: ObservableObject {
         case "8d_audio": return "8D Audio"
         case "lofi_radio": return "Lo-Fi Radio"
         case "concert": return "Concert Hall"
+        case "vaporwave": return "Vaporwave"
+        case "club_outside": return "Outside Club"
+        case "phaser_trip": return "Psychedelic"
+        case "earrape_bass": return "Mega Bass"
+        case "telephone_music": return "Vintage Phone"
+        case "cathedral": return "Cathedral"
         default: return fallback
         }
     }
@@ -861,6 +908,12 @@ struct ContentView: View {
         ("helium", "Helyum", "balloon.fill"),
         ("cave", "Mağara", "mountain.2.fill"),
         ("stadium", "Stadyum", "sportscourt.fill"),
+        ("darth_vader", "Darth Vader", "theatermasks.fill"),
+        ("ghost", "Hayalet", "cloud.fog.fill"),
+        ("telephone", "Eski Telefon", "phone.fill"),
+        ("giant", "Dev / Titan", "figure.stand"),
+        ("cyberpunk", "Cyberpunk", "bolt.horizontal.fill"),
+        ("podcast", "Yayıncı Pro", "mic.badge.plus"),
     ]
 
     private let musicPresets: [(id: String, label: String, icon: String)] = [
@@ -872,6 +925,12 @@ struct ContentView: View {
         ("8d_audio", "8D Audio", "headphones"),
         ("lofi_radio", "Lo-Fi Radyo", "radio.fill"),
         ("concert", "Konser Salonu", "music.mic"),
+        ("vaporwave", "Vaporwave", "sunset.fill"),
+        ("club_outside", "Kulüp Dışı", "door.left.hand.closed"),
+        ("phaser_trip", "Psychedelic", "hurricane"),
+        ("earrape_bass", "Mega Bass", "speaker.wave.3.fill"),
+        ("telephone_music", "Eski Telefon", "phone.fill"),
+        ("cathedral", "Katedral", "building.columns.fill"),
     ]
 
     var body: some View {
@@ -987,8 +1046,29 @@ struct ContentView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("byk1lla Soundpad Studio")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                HStack(spacing: 6) {
+                    Text("byk1lla Soundpad Studio")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                    Text("v\(store.state?.version ?? "1.2.1")")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.white.opacity(0.10))
+                        .foregroundColor(.secondary)
+                        .cornerRadius(6)
+                    if let upd = store.state?.update_info, upd.update_available {
+                        Button(action: { store.showSettings = true }) {
+                            Text("↑ v\(upd.latest)")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.24))
+                                .foregroundColor(.green)
+                                .cornerRadius(99)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 HStack(spacing: 6) {
                     Circle()
                         .fill(store.engineConnected ? Color.green : Color.orange)
@@ -1017,6 +1097,17 @@ struct ContentView: View {
             .tint(.blue)
 
             Picker("", selection: $store.appLang) { Text("EN").tag("en"); Text("TR").tag("tr") }.pickerStyle(.segmented).frame(width: 84)
+            Button(action: {
+                if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new/choose") {
+                    NSWorkspace.shared.open(url)
+                }
+            }) {
+                Image(systemName: "exclamationmark.bubble.fill")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .help(store.tr("Give Feedback / Report a Bug (GitHub Issues)", "Geri Bildirim / Hata Bildir (GitHub Issues)"))
+
             Button(action: { store.showSettings = true }) {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 13, weight: .semibold))
@@ -2133,6 +2224,94 @@ struct SettingsSheetView: View {
                         .tint(.red)
                         .controlSize(.small)
                     }
+                }
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+
+            // Version & Auto-Update
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(store.tr("VERSION & GITHUB UPDATES", "SÜRÜM VE GITHUB GÜNCELLEMELERİ"))
+                        .font(.caption.bold())
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text("v\(cur.version)")
+                        .font(.caption.bold().monospaced())
+                        .foregroundColor(.green)
+                }
+
+                if !cur.update_info.message.isEmpty {
+                    Text(cur.update_info.message)
+                        .font(.caption)
+                        .foregroundColor(cur.update_info.update_available ? .green : .secondary)
+                }
+
+                HStack(spacing: 10) {
+                    Button(action: { store.post("check_update") }) {
+                        Label(store.tr("Check Updates", "Güncelleme Kontrol Et"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(cur.update_info.checking)
+
+                    if cur.update_info.update_available {
+                        Button(action: { store.post("apply_update") }) {
+                            Label(store.tr("Update Now (v\(cur.update_info.latest))", "Şimdi Güncelle (v\(cur.update_info.latest))"), systemImage: "arrow.down.circle.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.green)
+                        .disabled(cur.update_info.updating)
+                    }
+
+                    Button(action: {
+                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }) {
+                        Label(store.tr("Patch Notes", "Yama Notları"), systemImage: "doc.text.fill")
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05))
+            .cornerRadius(12)
+
+            // Feedback & GitHub Issues
+            VStack(alignment: .leading, spacing: 8) {
+                Text(store.tr("FEEDBACK & BUG REPORTS", "GERİ BİLDİRİM VE HATA BİLDİRİMİ"))
+                    .font(.caption.bold())
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    Button(action: {
+                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }) {
+                        Label(store.tr("Report a Bug", "Hata Bildir"), systemImage: "ladybug.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+
+                    Button(action: {
+                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }) {
+                        Label(store.tr("Give Feedback / Feature", "Öneri / Geri Bildirim"), systemImage: "sparkles")
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(action: {
+                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }) {
+                        Label("GitHub", systemImage: "arrow.up.right.square")
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
             .padding(12)

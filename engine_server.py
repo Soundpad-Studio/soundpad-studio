@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -39,6 +40,9 @@ try:
         Chorus as PBChorus,
         Delay as PBDelay,
         LowShelfFilter,
+        HighShelfFilter,
+        Phaser as PBPhaser,
+        Compressor as PBCompressor,
     )
     HAS_PEDALBOARD = True
 except Exception:
@@ -56,6 +60,8 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
+APP_VERSION = "1.2.1"
+GITHUB_REPO = "byk1lla/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
 
@@ -199,16 +205,23 @@ class LiveMicDSP:
 
         return (s1 * g1[:, None] + s2 * g2[:, None]).astype(np.float32)
 
-    def _get_pb_board(self, reverb_amt, drive_amt, radio_mode, echo_amt=0.0, chorus_amt=0.0):
+    def _get_pb_board(self, reverb_amt, drive_amt, radio_mode, echo_amt=0.0, chorus_amt=0.0, phaser_mode=False, podcast_mode=False):
         if not HAS_PEDALBOARD:
             return None
-        sig = (round(reverb_amt, 2), round(drive_amt, 2), radio_mode, round(echo_amt, 2), round(chorus_amt, 2))
+        sig = (round(reverb_amt, 2), round(drive_amt, 2), radio_mode, round(echo_amt, 2), round(chorus_amt, 2), phaser_mode, podcast_mode)
         if sig == self._pb_sig and self._pb_board is not None:
             return self._pb_board
         chain = []
+        if podcast_mode:
+            chain.append(HighpassFilter(cutoff_frequency_hz=85.0))
+            chain.append(LowShelfFilter(cutoff_frequency_hz=140.0, gain_db=3.5, q=0.7))
+            chain.append(HighShelfFilter(cutoff_frequency_hz=6500.0, gain_db=3.0, q=0.7))
+            chain.append(PBCompressor(threshold_db=-18.0, ratio=3.5, attack_ms=8.0, release_ms=120.0))
         if radio_mode:
             chain.append(HighpassFilter(cutoff_frequency_hz=380.0))
             chain.append(LowpassFilter(cutoff_frequency_hz=3100.0))
+        if phaser_mode:
+            chain.append(PBPhaser(rate_hz=0.8, depth=0.65, feedback=0.45, mix=0.55))
         if chorus_amt > 0.02:
             chain.append(PBChorus(rate_hz=1.4 + chorus_amt * 1.8, depth=min(0.9, 0.25 + chorus_amt * 0.65), mix=min(0.75, chorus_amt * 0.75)))
         if drive_amt > 0.02:
@@ -231,7 +244,9 @@ class LiveMicDSP:
         crush_amt = float(config.get("mic_bitcrush", 0.0))
         echo_amt = float(config.get("mic_echo", 0.0))
         chorus_amt = float(config.get("mic_chorus", 0.0))
-        radio_mode = preset in ("radio", "megaphone")
+        radio_mode = preset in ("radio", "megaphone", "telephone", "darth_vader")
+        phaser_mode = preset in ("ghost", "cyberpunk")
+        podcast_mode = (preset == "podcast")
 
         if (
             preset == "clean"
@@ -252,7 +267,7 @@ class LiveMicDSP:
         if abs(pitch_semi) >= 0.2:
             x = self._pitch_shift_realtime(x, pitch_semi)
 
-        board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt)
+        board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt, phaser_mode, podcast_mode)
         if board is not None:
             try:
                 x = board(x, self.sr, reset=False)
@@ -350,24 +365,30 @@ class LiveMusicDSP:
 
         return (s1 * g1[:, None] + s2 * g2[:, None]).astype(np.float32)
 
-    def _get_pb_board(self, reverb_amt, bass_amt, lowpass_amt, lofi_mode):
+    def _get_pb_board(self, reverb_amt, bass_amt, lowpass_amt, lofi_mode, phaser_mode=False, drive_mode=False, phone_mode=False):
         if not HAS_PEDALBOARD:
             return None
-        sig = (round(reverb_amt, 2), round(bass_amt, 2), round(lowpass_amt, 2), lofi_mode)
+        sig = (round(reverb_amt, 2), round(bass_amt, 2), round(lowpass_amt, 2), lofi_mode, phaser_mode, drive_mode, phone_mode)
         if sig == self._pb_sig and self._pb_board is not None:
             return self._pb_board
         chain = []
-        if lofi_mode:
-            chain.append(HighpassFilter(cutoff_frequency_hz=320.0))
+        if lofi_mode or phone_mode:
+            chain.append(HighpassFilter(cutoff_frequency_hz=360.0 if phone_mode else 320.0))
+        if phone_mode:
+            chain.append(LowpassFilter(cutoff_frequency_hz=3000.0))
+            chain.append(PBDistortion(drive_db=5.5))
         if bass_amt > 0.02:
-            chain.append(LowShelfFilter(cutoff_frequency_hz=125.0, gain_db=float(bass_amt * 14.0), q=0.8))
+            chain.append(LowShelfFilter(cutoff_frequency_hz=125.0, gain_db=float(bass_amt * (18.0 if drive_mode else 14.0)), q=0.8))
+        if drive_mode:
+            chain.append(PBDistortion(drive_db=14.0))
+        if phaser_mode:
+            chain.append(PBPhaser(rate_hz=0.45, depth=0.72, feedback=0.5, mix=0.55))
         if lowpass_amt > 0.02:
-            # 18000 Hz -> 420 Hz logaritmik su altı filtresi
-            cutoff = 18000.0 * ((420.0 / 18000.0) ** lowpass_amt)
+            cutoff = 18000.0 * ((380.0 / 18000.0) ** lowpass_amt)
             chain.append(LowpassFilter(cutoff_frequency_hz=float(cutoff)))
         if reverb_amt > 0.02:
-            room = min(0.95, 0.35 + reverb_amt * 0.58)
-            chain.append(PBReverb(room_size=room, damping=0.4, wet_level=min(0.8, reverb_amt * 0.65), dry_level=1.0))
+            room = min(0.97, 0.35 + reverb_amt * 0.60)
+            chain.append(PBReverb(room_size=room, damping=0.38, wet_level=min(0.85, reverb_amt * 0.68), dry_level=1.0))
         self._pb_board = Pedalboard(chain) if chain else None
         self._pb_sig = sig
         return self._pb_board
@@ -380,6 +401,9 @@ class LiveMusicDSP:
         lowpass_amt = float(config.get("music_lowpass", 0.0))
         pan8d_amt = float(config.get("music_8d", 0.0))
         lofi_mode = (preset == "lofi_radio")
+        phaser_mode = preset in ("vaporwave", "phaser_trip")
+        drive_mode = (preset == "earrape_bass")
+        phone_mode = (preset == "telephone_music")
 
         if (
             preset == "clean"
@@ -397,7 +421,7 @@ class LiveMusicDSP:
         if abs(pitch_semi) >= 0.15:
             x = self._pitch_shift_realtime(x, pitch_semi)
 
-        board = self._get_pb_board(reverb_amt, bass_amt, lowpass_amt, lofi_mode)
+        board = self._get_pb_board(reverb_amt, bass_amt, lowpass_amt, lofi_mode, phaser_mode, drive_mode, phone_mode)
         if board is not None:
             try:
                 x = board(x, self.sr, reset=False)
@@ -482,6 +506,18 @@ def apply_mic_preset(preset_name: str):
         base.update({"mic_reverb": 0.30, "mic_pitch_semi": 3.5, "mic_robot": 0.75, "mic_chorus": 0.70})
     elif p == "stadium":
         base.update({"mic_reverb": 0.65, "mic_echo": 0.85})
+    elif p == "darth_vader":
+        base.update({"mic_pitch_semi": -5.5, "mic_robot": 0.35, "mic_drive": 0.32, "mic_reverb": 0.28})
+    elif p == "ghost":
+        base.update({"mic_pitch_semi": -1.5, "mic_reverb": 0.95, "mic_echo": 0.78, "mic_chorus": 0.82})
+    elif p == "telephone":
+        base.update({"mic_drive": 0.18, "mic_bitcrush": 0.10})
+    elif p == "giant":
+        base.update({"mic_pitch_semi": -9.0, "mic_reverb": 0.65, "mic_echo": 0.45, "mic_chorus": 0.30})
+    elif p == "cyberpunk":
+        base.update({"mic_bitcrush": 0.55, "mic_robot": 0.55, "mic_drive": 0.35, "mic_echo": 0.20})
+    elif p == "podcast":
+        base.update({"mic_reverb": 0.06})
     config.update(base)
     save_config()
 
@@ -506,6 +542,18 @@ def apply_music_preset(preset_name: str):
         base.update({"music_pitch_semi": -1.0, "music_reverb": 0.22, "music_lowpass": 0.48})
     elif p == "concert":
         base.update({"music_reverb": 0.78, "music_bass": 0.30})
+    elif p == "vaporwave":
+        base.update({"music_pitch_semi": -3.5, "music_reverb": 0.72, "music_lowpass": 0.35, "music_8d": 0.35})
+    elif p == "club_outside":
+        base.update({"music_bass": 0.95, "music_lowpass": 0.88, "music_reverb": 0.30})
+    elif p == "phaser_trip":
+        base.update({"music_8d": 0.65, "music_reverb": 0.45})
+    elif p == "earrape_bass":
+        base.update({"music_bass": 1.0})
+    elif p == "telephone_music":
+        base.update({"music_reverb": 0.12})
+    elif p == "cathedral":
+        base.update({"music_pitch_semi": -1.0, "music_reverb": 0.95, "music_bass": 0.40, "music_8d": 0.40})
     config.update(base)
     save_config()
 
@@ -984,6 +1032,84 @@ def load_playlist_tracks(playlist_id, playlist_name="Playlist", playlist_art="")
 
 
 _durations_cache = {"sig": None, "data": {}}
+update_info = {
+    "current": APP_VERSION,
+    "latest": APP_VERSION,
+    "update_available": False,
+    "release_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
+    "checking": False,
+    "updating": False,
+    "message": "",
+}
+
+
+def _parse_ver(v: str):
+    parts = []
+    for p in (v or "0").lstrip("vV").split("."):
+        digits = "".join(ch for ch in p if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
+
+
+def check_github_update(async_mode=True):
+    def _worker():
+        update_info["checking"] = True
+        update_info["message"] = ""
+        try:
+            req = urllib.request.Request(
+                f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+                headers={"User-Agent": f"byk1lla-soundpad-studio/{APP_VERSION}", "Accept": "application/vnd.github+json"},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            tag = (data.get("tag_name") or "").strip()
+            latest = tag.lstrip("vV") or APP_VERSION
+            update_info["latest"] = latest
+            update_info["release_url"] = data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases/latest"
+            update_info["update_available"] = _parse_ver(latest) > _parse_ver(APP_VERSION)
+            update_info["message"] = (
+                f"Update available: v{latest}" if update_info["update_available"] else f"Up to date (v{APP_VERSION})"
+            )
+        except Exception as e:
+            update_info["message"] = f"Check failed: {e}"
+        finally:
+            update_info["checking"] = False
+
+    if async_mode:
+        threading.Thread(target=_worker, daemon=True).start()
+    else:
+        _worker()
+
+
+def apply_github_update():
+    def _worker():
+        update_info["updating"] = True
+        try:
+            if os.path.isdir(os.path.join(BASE_DIR, ".git")) and shutil.which("git"):
+                update_info["message"] = "Pulling latest code from GitHub..."
+                res = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], cwd=BASE_DIR, capture_output=True, text=True, timeout=30)
+                if res.returncode != 0:
+                    update_info["message"] = f"Git pull failed: {(res.stderr or res.stdout).strip()[:120]}"
+                    update_info["updating"] = False
+                    return
+                if PLATFORM_NAME == "macos" and shutil.which("swiftc"):
+                    app_bin = os.path.expanduser("~/Applications/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio")
+                    swift_src = os.path.join(BASE_DIR, "SwiftApp", "SoundpadStudio.swift")
+                    if os.path.exists(swift_src) and os.path.isdir(os.path.dirname(app_bin)):
+                        update_info["message"] = "Recompiling macOS app..."
+                        subprocess.run(["swiftc", "-O", "-framework", "MediaPlayer", swift_src, "-o", app_bin], timeout=90)
+                update_info["message"] = "Updated! Restarting engine..."
+                _restart_engine_process()
+            else:
+                update_info["message"] = "Open GitHub Releases to download latest ZIP."
+        except Exception as e:
+            update_info["message"] = f"Update error: {e}"
+        finally:
+            update_info["updating"] = False
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 def _get_engine_logs(nlines=25):
@@ -1632,6 +1758,8 @@ def build_state():
 
     return {
         "devices": devs,
+        "version": APP_VERSION,
+        "update_info": dict(update_info),
         "platform": PLATFORM_NAME,
         "virtual_cable_found": _find_virtual_cable(devs["outputs"]) is not None,
         "spotify_configured": bool(_sp_cid and _sp_sec),
@@ -1910,6 +2038,10 @@ class APIHandler(BaseHTTPRequestHandler):
             stream_reset_event.set()
         elif path == "/auto_setup":
             auto_setup_devices(force=True)
+        elif path == "/check_update":
+            check_github_update(async_mode=False)
+        elif path == "/apply_update":
+            apply_github_update()
         elif path == "/restart_engine":
             self._send_json(build_state())
             _restart_engine_process()
@@ -1963,6 +2095,7 @@ class APIHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.makedirs(SOUNDS_DIR, exist_ok=True)
+    check_github_update(async_mode=True)
     threading.Thread(target=mixer_worker, daemon=True).start()
     threading.Thread(target=spotify_watcher_worker, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)

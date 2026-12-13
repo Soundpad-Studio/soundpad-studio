@@ -115,6 +115,14 @@ flowchart LR
 
 ---
 
+## Patch Notes & Feedback
+
+- **Patch Notes (EN / TR):** See [CHANGELOG.md](CHANGELOG.md)
+- **Report a Bug:** [Open a Bug Report](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md)
+- **Give Feedback / Feature Request:** [Suggest a Feature](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md)
+
+---
+
 ## License
 
 Released under the [MIT License](LICENSE).

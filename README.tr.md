@@ -125,6 +125,14 @@ Spotify olmadan da YouTube/SoundCloud üzerinden arama yapıp çalabilirsin. Ken
 
 ---
 
+## Yama Notları ve Geri Bildirim
+
+- **Yama Notları (TR / EN):** [CHANGELOG.md](CHANGELOG.md)
+- **Hata Bildir (Bug Report):** [GitHub Hata Bildirimi Aç](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md)
+- **Öneri / Geri Bildirim:** [Özellik Öner](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md)
+
+---
+
 ## Lisans
 
 [MIT License](LICENSE) ile açık kaynak olarak yayınlanmıştır.

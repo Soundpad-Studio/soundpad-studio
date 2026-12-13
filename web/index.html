@@ -152,7 +152,11 @@
     <div class="row">
       <div class="logo">|||</div>
       <div>
-        <div class="title">byk1lla Soundpad Studio</div>
+        <div class="row" style="gap:6px;">
+          <div class="title">byk1lla Soundpad Studio</div>
+          <span id="verBadge" class="badge" style="background:rgba(255,255,255,0.10);color:var(--muted);">v1.2.1</span>
+          <span id="updBadge" class="badge" style="display:none;cursor:pointer;" onclick="openSettings()"></span>
+        </div>
         <div class="sub"><span id="connDot" class="dot"></span><span id="statusText">Connecting to audio engine...</span></div>
       </div>
     </div>
@@ -164,6 +168,7 @@
         <button id="langEn" onclick="setLang('en')">EN</button>
         <button id="langTr" onclick="setLang('tr')">TR</button>
       </div>
+      <button onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new/choose','_blank')" title="Give Feedback / Report a Bug">💬</button>
       <button onclick="openSettings()" title="Settings">⚙</button>
       <button class="primary-red" onclick="api('stop_all')">■ <span id="muteLabel">Mute All (Esc)</span></button>
     </div>
@@ -360,6 +365,28 @@
 
     <div class="mini-card">
       <div class="row between" style="margin-bottom:6px;">
+        <span class="section-title" data-i18n="versionTitle">VERSION & GITHUB UPDATES</span>
+        <span id="setVerTxt" style="font-size:11px;font-weight:700;color:var(--green);">v1.2.1</span>
+      </div>
+      <div id="updMsgTxt" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+      <div class="row">
+        <button class="small" onclick="api('check_update')">↻ <span data-i18n="checkUpdates">Check Updates</span></button>
+        <button id="applyUpdBtn" class="primary-green small" style="display:none;" onclick="api('apply_update')">⬇ <span data-i18n="updateNow">Update Now</span></button>
+        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/blob/main/CHANGELOG.md','_blank')">📄 <span data-i18n="patchNotes">Patch Notes</span></button>
+      </div>
+    </div>
+
+    <div class="mini-card">
+      <div class="section-title" style="margin-bottom:8px;" data-i18n="feedbackTitle">FEEDBACK & BUG REPORTS</div>
+      <div class="row">
+        <button class="primary-red small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md','_blank')">🐞 <span data-i18n="reportBug">Report a Bug</span></button>
+        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md','_blank')">✨ <span data-i18n="giveFeedback">Give Feedback / Feature</span></button>
+        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio','_blank')">↗ GitHub</button>
+      </div>
+    </div>
+
+    <div class="mini-card">
+      <div class="row between" style="margin-bottom:6px;">
         <span class="section-title" data-i18n="engineLogs">LIVE ENGINE LOGS (127.0.0.1:18492)</span>
         <button class="small" onclick="fetchState()" data-i18n="refresh">Refresh</button>
       </div>
@@ -400,6 +427,8 @@ const I18N = {
     stopHotkeyLabel: "Global Stop / Mute Hotkey (Esc always works)", noiseGate: "Mic Noise Gate Threshold",
     spotifyCreds: "SPOTIFY API CREDENTIALS (LOCAL ONLY)", saveKeys: "Save Keys", clear: "Clear",
     engineLogs: "LIVE ENGINE LOGS (127.0.0.1:18492)", refresh: "Refresh",
+    feedbackTitle: "FEEDBACK & BUG REPORTS", reportBug: "Report a Bug", giveFeedback: "Give Feedback / Feature",
+    versionTitle: "VERSION & GITHUB UPDATES", checkUpdates: "Check Updates", updateNow: "Update Now", patchNotes: "Patch Notes",
     noTrack: "No track playing", searchPlaceholder: "Search song, album or artist (Enter)...",
     filterPlaceholder: "Filter in list...", searchClips: "Search clips...",
     noClips: "No clips yet. Click 'Add Audio / MP4' at the top right.",
@@ -421,6 +450,8 @@ const I18N = {
     stopHotkeyLabel: "Genel Durdurma Tuşu (Esc her zaman çalışır)", noiseGate: "Mikrofon Gürültü Kapısı",
     spotifyCreds: "SPOTIFY API ANAHTARLARI (SADECE YEREL)", saveKeys: "Kaydet", clear: "Temizle",
     engineLogs: "CANLI MOTOR KAYITLARI (127.0.0.1:18492)", refresh: "Yenile",
+    feedbackTitle: "GERİ BİLDİRİM VE HATA BİLDİRİMİ", reportBug: "Hata Bildir", giveFeedback: "Öneri / Geri Bildirim",
+    versionTitle: "SÜRÜM VE GITHUB GÜNCELLEMELERİ", checkUpdates: "Güncelleme Kontrol Et", updateNow: "Şimdi Güncelle", patchNotes: "Yama Notları",
     noTrack: "Çalan parça yok", searchPlaceholder: "Şarkı, albüm veya sanatçı ara (Enter)...",
     filterPlaceholder: "Liste içinde ara...", searchClips: "Efekt ara...",
     noClips: "Henüz efekt yok. Sağ üstteki 'Ses / MP4 Ekle' butonunu kullan.",
@@ -440,6 +471,12 @@ const MUSIC_PRESETS = [
   {id:'8d_audio', en:'8D Audio', tr:'8D Audio'},
   {id:'lofi_radio', en:'Lo-Fi Radio', tr:'Lo-Fi Radyo'},
   {id:'concert', en:'Concert Hall', tr:'Konser Salonu'},
+  {id:'vaporwave', en:'Vaporwave', tr:'Vaporwave'},
+  {id:'club_outside', en:'Outside Club', tr:'Kulüp Dışı'},
+  {id:'phaser_trip', en:'Psychedelic', tr:'Psychedelic'},
+  {id:'earrape_bass', en:'Mega Bass', tr:'Mega Bass'},
+  {id:'telephone_music', en:'Vintage Phone', tr:'Eski Telefon'},
+  {id:'cathedral', en:'Cathedral', tr:'Katedral'},
 ];
 
 const MIC_PRESETS = [
@@ -457,6 +494,12 @@ const MIC_PRESETS = [
   {id:'helium', en:'Helium', tr:'Helyum'},
   {id:'cave', en:'Cave', tr:'Mağara'},
   {id:'stadium', en:'Stadium', tr:'Stadyum'},
+  {id:'darth_vader', en:'Darth Vader', tr:'Darth Vader'},
+  {id:'ghost', en:'Ghost', tr:'Hayalet'},
+  {id:'telephone', en:'Telephone', tr:'Eski Telefon'},
+  {id:'giant', en:'Giant / Titan', tr:'Dev / Titan'},
+  {id:'cyberpunk', en:'Cyberpunk', tr:'Cyberpunk'},
+  {id:'podcast', en:'Podcast Pro', tr:'Yayıncı Pro'},
 ];
 
 const MUSIC_SLIDERS = [
@@ -612,6 +655,20 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   document.getElementById('statusText').textContent = st.status || 'Active';
+  const ver = st.version || '1.2.1';
+  document.getElementById('verBadge').textContent = 'v' + ver;
+  document.getElementById('setVerTxt').textContent = 'v' + ver;
+  const upd = st.update_info || {};
+  const updBadge = document.getElementById('updBadge');
+  if (upd.update_available) {
+    updBadge.style.display = 'inline-block';
+    updBadge.textContent = '↑ v' + upd.latest;
+    document.getElementById('applyUpdBtn').style.display = 'inline-flex';
+  } else {
+    updBadge.style.display = 'none';
+    document.getElementById('applyUpdBtn').style.display = 'none';
+  }
+  document.getElementById('updMsgTxt').textContent = upd.message || '';
   document.getElementById('topOverlap').checked = !!st.overlap;
   document.getElementById('setOverlap').checked = !!st.overlap;
   document.getElementById('chkAutoQueue').checked = !!st.autoplay_next;
