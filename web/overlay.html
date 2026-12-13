@@ -294,6 +294,9 @@
   document.body.classList.add('pos-' + (validPos.includes(pos) ? pos : 'tl'));
 
   const scaleVal = Math.max(0.5, Math.min(2.0, parseFloat(params.get('scale') || '1') || 1));
+  const xParam = params.get('x');
+  const yParam = params.get('y');
+  const hasXY = xParam !== null && yParam !== null && !isNaN(parseFloat(xParam)) && !isNaN(parseFloat(yParam));
   const showVinyl = params.get('vinyl') !== '0';
   const showSpec = params.get('spec') !== '0';
   const showProg = params.get('prog') !== '0';
@@ -311,10 +314,20 @@
 
   const stage = document.getElementById('stage');
   if (layoutMode === 'minimal') stage.classList.add('minimal');
-  const originMap = { tl: 'top left', tc: 'top center', tr: 'top right', bl: 'bottom left', bc: 'bottom center', br: 'bottom right', center: 'center center' };
-  stage.style.transformOrigin = originMap[pos] || 'top left';
-  if (Math.abs(scaleVal - 1.0) > 0.01) {
-    stage.style.zoom = String(scaleVal);
+  if (hasXY) {
+    const xp = Math.max(5, Math.min(95, parseFloat(xParam)));
+    const yp = Math.max(5, Math.min(95, parseFloat(yParam)));
+    stage.style.position = 'fixed';
+    stage.style.left = `${xp}%`;
+    stage.style.top = `${yp}%`;
+    stage.style.transformOrigin = 'center center';
+    stage.style.transform = `translate(-50%, -50%) scale(${scaleVal})`;
+  } else {
+    const originMap = { tl: 'top left', tc: 'top center', tr: 'top right', bl: 'bottom left', bc: 'bottom center', br: 'bottom right', center: 'center center' };
+    stage.style.transformOrigin = originMap[pos] || 'top left';
+    if (Math.abs(scaleVal - 1.0) > 0.01) {
+      stage.style.zoom = String(scaleVal);
+    }
   }
   const coin = document.getElementById('coin');
   const vinyl = document.getElementById('vinyl');

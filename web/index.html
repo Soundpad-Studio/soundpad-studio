@@ -452,43 +452,62 @@
     <div class="card" style="border-color:rgba(168,85,247,0.35);background:rgba(168,85,247,0.06);display:flex;flex-direction:column;gap:10px;">
       <div class="row between">
         <span class="section-title" style="color:#c084fc;">📺 LIVE STREAM OVERLAY (OBS / SIGIL)</span>
-        <span id="overlaySizeBadge" class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;">600 × 170 • 60 FPS • TRANSPARENT</span>
+        <span id="overlaySizeBadge" class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;">1920 × 1080 • 60 FPS • TRANSPARENT</span>
       </div>
-      <div style="font-size:12px;color:var(--muted);">
-        Customize placement, scale, layout, and modules below — the Browser Source URL updates live.
-      </div>
-      <div class="row" style="gap:10px;flex-wrap:wrap;">
-        <label style="font-size:11px;color:var(--muted);">Placement
-          <select id="ovPos" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
-            <option value="tl">Top-Left</option><option value="tc">Top-Center</option><option value="tr">Top-Right</option>
-            <option value="bl">Bottom-Left</option><option value="bc">Bottom-Center</option><option value="br">Bottom-Right</option>
-            <option value="center">Center</option>
-          </select>
-        </label>
-        <label style="font-size:11px;color:var(--muted);">Layout
-          <select id="ovLayout" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
-            <option value="card">Full Card</option><option value="minimal">Minimal</option>
-          </select>
-        </label>
-        <label style="font-size:11px;color:var(--muted);">Accent
-          <select id="ovAccent" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
-            <option value="auto">Auto (Deck)</option><option value="green">Emerald</option><option value="purple">Purple</option>
-            <option value="cyan">Cyan</option><option value="rose">Rose</option><option value="amber">Amber</option>
-          </select>
-        </label>
-        <label style="font-size:11px;color:var(--muted);">Scale (<span id="ovScaleLbl">100%</span>)
-          <input type="range" id="ovScale" min="0.6" max="1.8" step="0.05" value="1" oninput="updateOverlayUrl()" style="width:90px;vertical-align:middle;" />
-        </label>
-      </div>
-      <div class="row" style="gap:12px;flex-wrap:wrap;font-size:11px;">
-        <label class="toggle"><input type="checkbox" id="ovVinyl" checked onchange="updateOverlayUrl()" /> Vinyl</label>
-        <label class="toggle"><input type="checkbox" id="ovSpec" checked onchange="updateOverlayUrl()" /> Spectrum</label>
-        <label class="toggle"><input type="checkbox" id="ovProg" checked onchange="updateOverlayUrl()" /> Progress Bar</label>
-        <label class="toggle"><input type="checkbox" id="ovBounce" checked onchange="updateOverlayUrl()" /> Beat Bounce</label>
-        <label class="toggle"><input type="checkbox" id="ovAlways" onchange="updateOverlayUrl()" /> Always Visible</label>
+      <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap;">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div class="row between" style="font-size:11px;">
+            <span style="color:#c084fc;font-weight:700;">DRAG OVERLAY ON SCREEN</span>
+            <span id="ovCoordLbl" style="font-family:monospace;color:var(--muted);">X: 22% Y: 82%</span>
+          </div>
+          <div id="ovStage" style="position:relative;width:320px;height:180px;background:rgba(0,0,0,0.55);border:1.5px solid rgba(168,85,247,0.45);border-radius:12px;overflow:hidden;user-select:none;">
+            <div style="position:absolute;left:33.3%;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,0.08);"></div>
+            <div style="position:absolute;left:66.6%;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,0.08);"></div>
+            <div style="position:absolute;top:33.3%;left:0;right:0;border-top:1px dashed rgba(255,255,255,0.08);"></div>
+            <div style="position:absolute;top:66.6%;left:0;right:0;border-top:1px dashed rgba(255,255,255,0.08);"></div>
+            <div id="ovDragItem" style="position:absolute;left:22%;top:82%;transform:translate(-50%,-50%);padding:5px 8px;border-radius:8px;background:rgba(20,25,40,0.92);border:1.5px solid #a855f7;display:flex;align-items:center;gap:6px;cursor:grab;">
+              <div style="width:18px;height:18px;border-radius:4px;background:#22c55e;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">♪</div>
+              <div style="width:46px;height:8px;border-radius:3px;background:rgba(255,255,255,0.75);"></div>
+            </div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px;">
+          <div class="row" style="gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted);">
+            <span>Resolution:</span>
+            <input type="number" id="ovResW" value="1920" min="320" max="7680" oninput="updateOverlayUrl()" style="width:66px;padding:3px 6px;font-size:11px;" />
+            <span>×</span>
+            <input type="number" id="ovResH" value="1080" min="240" max="4320" oninput="updateOverlayUrl()" style="width:66px;padding:3px 6px;font-size:11px;" />
+            <button class="small" onclick="document.getElementById('ovResW').value=1920;document.getElementById('ovResH').value=1080;updateOverlayUrl()">1080p</button>
+            <button class="small" onclick="document.getElementById('ovResW').value=2560;document.getElementById('ovResH').value=1440;updateOverlayUrl()">1440p</button>
+            <button class="small" onclick="document.getElementById('ovResW').value=1080;document.getElementById('ovResH').value=1920;updateOverlayUrl()">9:16</button>
+          </div>
+          <div class="row" style="gap:10px;flex-wrap:wrap;">
+            <label style="font-size:11px;color:var(--muted);">Layout
+              <select id="ovLayout" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
+                <option value="card">Full Card</option><option value="minimal">Minimal</option>
+              </select>
+            </label>
+            <label style="font-size:11px;color:var(--muted);">Accent
+              <select id="ovAccent" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
+                <option value="auto">Auto (Deck)</option><option value="green">Emerald</option><option value="purple">Purple</option>
+                <option value="cyan">Cyan</option><option value="rose">Rose</option><option value="amber">Amber</option>
+              </select>
+            </label>
+            <label style="font-size:11px;color:var(--muted);">Scale (<span id="ovScaleLbl">100%</span>)
+              <input type="range" id="ovScale" min="0.6" max="1.8" step="0.05" value="1" oninput="updateOverlayUrl()" style="width:90px;vertical-align:middle;" />
+            </label>
+          </div>
+          <div class="row" style="gap:12px;flex-wrap:wrap;font-size:11px;">
+            <label class="toggle"><input type="checkbox" id="ovVinyl" checked onchange="updateOverlayUrl()" /> Vinyl</label>
+            <label class="toggle"><input type="checkbox" id="ovSpec" checked onchange="updateOverlayUrl()" /> Spectrum</label>
+            <label class="toggle"><input type="checkbox" id="ovProg" checked onchange="updateOverlayUrl()" /> Progress</label>
+            <label class="toggle"><input type="checkbox" id="ovBounce" checked onchange="updateOverlayUrl()" /> Bounce</label>
+            <label class="toggle"><input type="checkbox" id="ovAlways" onchange="updateOverlayUrl()" /> Always Visible</label>
+          </div>
+        </div>
       </div>
       <div class="row" style="gap:8px;">
-        <input type="text" readonly value="http://127.0.0.1:18492/overlay" id="overlayUrlInput" style="flex:1;font-family:monospace;" />
+        <input type="text" readonly value="http://127.0.0.1:18492/overlay?x=22.0&y=82.0" id="overlayUrlInput" style="flex:1;font-family:monospace;" />
         <button class="small" style="background:#9333ea;border-color:#c084fc;color:#fff;" onclick="navigator.clipboard.writeText(document.getElementById('overlayUrlInput').value);this.textContent='✓ Copied!';setTimeout(()=>this.textContent='⎘ Copy URL',1800)">⎘ Copy URL</button>
         <button class="small" onclick="const u=updateOverlayUrl(true);window.open(u,'_blank')">↗ Preview</button>
       </div>
@@ -1560,9 +1579,39 @@ function setMixMode(enabled) {
 }
 
 let activeMainTab = localStorage.getItem('sp_main_tab') || 'music';
+let ovPosX = 22.0;
+let ovPosY = 82.0;
+(() => {
+  const stg = document.getElementById('ovStage');
+  const item = document.getElementById('ovDragItem');
+  if (!stg || !item) return;
+  let dragging = false;
+  const move = (ev) => {
+    if (!dragging) return;
+    const r = stg.getBoundingClientRect();
+    ovPosX = Math.max(10, Math.min(90, ((ev.clientX - r.left) / r.width) * 100));
+    ovPosY = Math.max(12, Math.min(88, ((ev.clientY - r.top) / r.height) * 100));
+    item.style.left = `${ovPosX.toFixed(1)}%`;
+    item.style.top = `${ovPosY.toFixed(1)}%`;
+    updateOverlayUrl();
+  };
+  item.addEventListener('mousedown', (e) => { dragging = true; item.style.cursor = 'grabbing'; e.preventDefault(); });
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', () => { if (dragging) { dragging = false; item.style.cursor = 'grab'; } });
+})();
+
 function updateOverlayUrl(previewDark = false) {
-  const qs = [];
-  const pos = (document.getElementById('ovPos') || {}).value || 'tl';
+  const w = Math.max(320, parseInt((document.getElementById('ovResW') || {}).value || '1920', 10) || 1920);
+  const h = Math.max(240, parseInt((document.getElementById('ovResH') || {}).value || '1080', 10) || 1080);
+  const stg = document.getElementById('ovStage');
+  if (stg) {
+    const ar = Math.max(0.45, Math.min(2.4, w / h));
+    stg.style.height = '180px';
+    stg.style.width = `${Math.round(Math.min(360, 180 * ar))}px`;
+  }
+  const cl = document.getElementById('ovCoordLbl');
+  if (cl) cl.textContent = `X: ${Math.round(ovPosX)}% (${Math.round(w * ovPosX / 100)}px) Y: ${Math.round(ovPosY)}% (${Math.round(h * ovPosY / 100)}px)`;
+  const qs = [`x=${ovPosX.toFixed(1)}`, `y=${ovPosY.toFixed(1)}`];
   const layout = (document.getElementById('ovLayout') || {}).value || 'card';
   const accent = (document.getElementById('ovAccent') || {}).value || 'auto';
   const scale = parseFloat((document.getElementById('ovScale') || {}).value || '1') || 1;
@@ -1571,7 +1620,6 @@ function updateOverlayUrl(previewDark = false) {
   const prog = (document.getElementById('ovProg') || {}).checked !== false;
   const bounce = (document.getElementById('ovBounce') || {}).checked !== false;
   const always = !!(document.getElementById('ovAlways') || {}).checked;
-  if (pos !== 'tl') qs.push(`pos=${pos}`);
   if (Math.abs(scale - 1) > 0.04) qs.push(`scale=${scale.toFixed(2)}`);
   if (layout !== 'card') qs.push(`layout=${layout}`);
   if (accent !== 'auto') qs.push(`accent=${accent}`);
@@ -1581,13 +1629,13 @@ function updateOverlayUrl(previewDark = false) {
   if (!bounce) qs.push('bounce=0');
   if (always || previewDark) qs.push('always=1');
   if (previewDark) qs.push('bg=dark');
-  const url = qs.length ? `http://127.0.0.1:18492/overlay?${qs.join('&')}` : 'http://127.0.0.1:18492/overlay';
+  const url = `http://127.0.0.1:18492/overlay?${qs.join('&')}`;
   const inp = document.getElementById('overlayUrlInput');
   if (inp && !previewDark) inp.value = url;
   const lbl = document.getElementById('ovScaleLbl');
   if (lbl) lbl.textContent = `${Math.round(scale * 100)}%`;
   const sb = document.getElementById('overlaySizeBadge');
-  if (sb) sb.textContent = `${Math.round(600 * scale)} × ${Math.round(170 * scale)} • 60 FPS • TRANSPARENT`;
+  if (sb) sb.textContent = `${w} × ${h} • 60 FPS • TRANSPARENT`;
   return url;
 }
 

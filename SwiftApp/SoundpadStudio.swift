@@ -375,6 +375,10 @@ final class StudioStore: ObservableObject {
     @Published var showLibraryDrawer: Bool = false
     @Published var overlayCopied: Bool = false
     @Published var overlayPos: String = "tl"
+    @Published var overlayX: Double = 22.0
+    @Published var overlayY: Double = 82.0
+    @Published var overlayResW: String = "1920"
+    @Published var overlayResH: String = "1080"
     @Published var overlayScale: Double = 1.0
     @Published var overlayLayout: String = "card"
     @Published var overlayAccent: String = "auto"
@@ -385,8 +389,10 @@ final class StudioStore: ObservableObject {
     @Published var overlayAlwaysShow: Bool = false
 
     func buildOverlayURL(previewDark: Bool = false) -> String {
-        var qs: [String] = []
-        if overlayPos != "tl" { qs.append("pos=\(overlayPos)") }
+        var qs: [String] = [
+            String(format: "x=%.1f", overlayX),
+            String(format: "y=%.1f", overlayY),
+        ]
         if abs(overlayScale - 1.0) > 0.04 { qs.append(String(format: "scale=%.2f", overlayScale)) }
         if overlayLayout != "card" { qs.append("layout=\(overlayLayout)") }
         if overlayAccent != "auto" { qs.append("accent=\(overlayAccent)") }
@@ -397,7 +403,7 @@ final class StudioStore: ObservableObject {
         if overlayAlwaysShow || previewDark { qs.append("always=1") }
         if previewDark { qs.append("bg=dark") }
         let base = "http://127.0.0.1:18492/overlay"
-        return qs.isEmpty ? base : "\(base)?\(qs.joined(separator: "&"))"
+        return "\(base)?\(qs.joined(separator: "&"))"
     }
 
     func parseTimestamp(_ raw: String) -> Double? {
@@ -1734,8 +1740,13 @@ struct ContentView: View {
     private func streamerElementsView(_ st: StudioState) -> some View {
         let overlayURL = store.buildOverlayURL(previewDark: false)
         let previewURL = store.buildOverlayURL(previewDark: true)
-        let recW = Int(round(600 * store.overlayScale))
-        let recH = Int(round(170 * store.overlayScale))
+        let resW = max(320, Double(store.overlayResW) ?? 1920)
+        let resH = max(240, Double(store.overlayResH) ?? 1080)
+        let aspectRatio = max(0.45, min(2.4, resW / resH))
+        let stageH: CGFloat = 190
+        let stageW: CGFloat = min(420, stageH * CGFloat(aspectRatio))
+        let pxX = Int(round(resW * store.overlayX / 100.0))
+        let pxY = Int(round(resH * store.overlayY / 100.0))
         let sbStatus = st.sheekbot_status
         let sbColor: Color = {
             if sbStatus.contains("SSE Canlı") || sbStatus.contains("Bağlandı") { return .green }
@@ -1751,7 +1762,7 @@ struct ContentView: View {
                         .font(.headline.bold())
                         .foregroundColor(.purple)
                     Spacer()
-                    Text("\(recW) × \(recH) • 60 FPS • TRANSPARENT")
+                    Text("\(Int(resW)) × \(Int(resH)) • 60 FPS • TRANSPARENT")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -1760,72 +1771,144 @@ struct ContentView: View {
                         .cornerRadius(8)
                 }
 
-                Text(store.tr(
-                    "Customize placement, scale, layout, and modules below — the Browser Source URL updates live.",
-                    "Konumu, çözünürlük/ölçeği, tasarımı ve modülleri aşağıdan ayarla — Browser Source URL'si canlı güncellenir."
-                ))
-                .font(.caption)
-                .foregroundColor(.secondary)
-
-                // Placement + Layout + Accent + Scale Customizer
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.tr("Placement", "Konum")).font(.caption2.bold()).foregroundColor(.secondary)
-                        Picker("", selection: $store.overlayPos) {
-                            Text(store.tr("Top-Left", "Sol Üst")).tag("tl")
-                            Text(store.tr("Top-Center", "Orta Üst")).tag("tc")
-                            Text(store.tr("Top-Right", "Sağ Üst")).tag("tr")
-                            Text(store.tr("Bottom-Left", "Sol Alt")).tag("bl")
-                            Text(store.tr("Bottom-Center", "Orta Alt")).tag("bc")
-                            Text(store.tr("Bottom-Right", "Sağ Alt")).tag("br")
-                            Text(store.tr("Center", "Merkez")).tag("center")
+                // Resolution + Interactive Drag-to-Place Stream Screen
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(store.tr("DRAG OVERLAY ON STREAM SCREEN", "YAYIN EKRANINDA SÜRÜKLE & YERLEŞTİR"))
+                                .font(.caption2.bold())
+                                .foregroundColor(.purple)
+                            Spacer()
+                            Text("X: \(Int(round(store.overlayX)))% (\(pxX)px)  Y: \(Int(round(store.overlayY)))% (\(pxY)px)")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundColor(.secondary)
                         }
-                        .labelsHidden()
-                        .frame(width: 130)
+
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.black.opacity(0.55))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.purple.opacity(0.4), lineWidth: 1.5))
+
+                            // Rule-of-thirds alignment guides
+                            Path { p in
+                                p.move(to: CGPoint(x: stageW / 3, y: 0))
+                                p.addLine(to: CGPoint(x: stageW / 3, y: stageH))
+                                p.move(to: CGPoint(x: stageW * 2 / 3, y: 0))
+                                p.addLine(to: CGPoint(x: stageW * 2 / 3, y: stageH))
+                                p.move(to: CGPoint(x: 0, y: stageH / 3))
+                                p.addLine(to: CGPoint(x: stageW, y: stageH / 3))
+                                p.move(to: CGPoint(x: 0, y: stageH * 2 / 3))
+                                p.addLine(to: CGPoint(x: stageW, y: stageH * 2 / 3))
+                            }
+                            .stroke(Color.white.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+
+                            // Draggable mini Now-Playing Overlay Widget
+                            HStack(spacing: 6) {
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Color.green.opacity(0.75))
+                                    .frame(width: 22, height: 22)
+                                    .overlay(Image(systemName: "music.note").font(.system(size: 10, weight: .bold)).foregroundColor(.white))
+                                if store.overlayLayout != "minimal" {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.85)).frame(width: 54, height: 5)
+                                        RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.45)).frame(width: 36, height: 4)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .background(Color(red: 0.08, green: 0.10, blue: 0.16).opacity(0.92))
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.purple, lineWidth: 1.5))
+                            .scaleEffect(CGFloat(max(0.55, min(1.25, store.overlayScale * 0.85))))
+                            .position(
+                                x: stageW * CGFloat(store.overlayX / 100.0),
+                                y: stageH * CGFloat(store.overlayY / 100.0)
+                            )
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { g in
+                                        let nx = max(10.0, min(90.0, Double(g.location.x / stageW) * 100.0))
+                                        let ny = max(12.0, min(88.0, Double(g.location.y / stageH) * 100.0))
+                                        store.overlayX = nx
+                                        store.overlayY = ny
+                                    }
+                            )
+                        }
+                        .frame(width: stageW, height: stageH)
+                        .clipped()
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.tr("Layout", "Tasarım")).font(.caption2.bold()).foregroundColor(.secondary)
-                        Picker("", selection: $store.overlayLayout) {
-                            Text(store.tr("Full Card", "Tam Kart")).tag("card")
-                            Text(store.tr("Minimal", "Minimal")).tag("minimal")
+                    // Right column: Resolution + Style + Toggles
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(store.tr("Stream Resolution (OBS / SIGIL)", "Yayın Çözünürlüğü (OBS / SIGIL)"))
+                                .font(.caption2.bold())
+                                .foregroundColor(.secondary)
+                            HStack(spacing: 6) {
+                                TextField("1920", text: $store.overlayResW)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.caption.monospaced())
+                                    .frame(width: 66)
+                                Text("×").font(.caption.bold()).foregroundColor(.secondary)
+                                TextField("1080", text: $store.overlayResH)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.caption.monospaced())
+                                    .frame(width: 66)
+                                Button("1080p") { store.overlayResW = "1920"; store.overlayResH = "1080" }.buttonStyle(.bordered).controlSize(.mini)
+                                Button("1440p") { store.overlayResW = "2560"; store.overlayResH = "1440" }.buttonStyle(.bordered).controlSize(.mini)
+                                Button("9:16") { store.overlayResW = "1080"; store.overlayResH = "1920" }.buttonStyle(.bordered).controlSize(.mini)
+                            }
                         }
-                        .labelsHidden()
-                        .frame(width: 110)
-                    }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.tr("Accent Color", "Vurgu Rengi")).font(.caption2.bold()).foregroundColor(.secondary)
-                        Picker("", selection: $store.overlayAccent) {
-                            Text(store.tr("Auto (Deck)", "Otomatik")).tag("auto")
-                            Text("Emerald").tag("green")
-                            Text("Purple").tag("purple")
-                            Text("Cyan").tag("cyan")
-                            Text("Rose").tag("rose")
-                            Text("Amber").tag("amber")
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Layout", "Tasarım")).font(.caption2.bold()).foregroundColor(.secondary)
+                                Picker("", selection: $store.overlayLayout) {
+                                    Text(store.tr("Full Card", "Tam Kart")).tag("card")
+                                    Text(store.tr("Minimal", "Minimal")).tag("minimal")
+                                }
+                                .labelsHidden()
+                                .frame(width: 105)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Accent", "Renk")).font(.caption2.bold()).foregroundColor(.secondary)
+                                Picker("", selection: $store.overlayAccent) {
+                                    Text(store.tr("Auto", "Otomatik")).tag("auto")
+                                    Text("Emerald").tag("green")
+                                    Text("Purple").tag("purple")
+                                    Text("Cyan").tag("cyan")
+                                    Text("Rose").tag("rose")
+                                    Text("Amber").tag("amber")
+                                }
+                                .labelsHidden()
+                                .frame(width: 105)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Scale (\(Int(round(store.overlayScale * 100)))%)", "Ölçek (%\(Int(round(store.overlayScale * 100))))"))
+                                    .font(.caption2.bold())
+                                    .foregroundColor(.secondary)
+                                Slider(value: $store.overlayScale, in: 0.6...1.8, step: 0.05)
+                                    .frame(width: 110)
+                            }
                         }
-                        .labelsHidden()
-                        .frame(width: 115)
-                    }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.tr("Scale (\(Int(round(store.overlayScale * 100)))%)", "Ölçek (%\(Int(round(store.overlayScale * 100))))"))
-                            .font(.caption2.bold())
-                            .foregroundColor(.secondary)
-                        Slider(value: $store.overlayScale, in: 0.6...1.8, step: 0.05)
-                            .frame(width: 140)
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 12) {
+                                Toggle(store.tr("Vinyl", "Vinil"), isOn: $store.overlayShowVinyl).toggleStyle(.checkbox)
+                                Toggle(store.tr("Spectrum", "Spektrum"), isOn: $store.overlayShowSpec).toggleStyle(.checkbox)
+                                Toggle(store.tr("Progress", "Çubuk"), isOn: $store.overlayShowProg).toggleStyle(.checkbox)
+                            }
+                            HStack(spacing: 12) {
+                                Toggle(store.tr("Beat Bounce", "Zıplama"), isOn: $store.overlayBounce).toggleStyle(.checkbox)
+                                Toggle(store.tr("Always Visible", "Hep Görünür"), isOn: $store.overlayAlwaysShow).toggleStyle(.checkbox)
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
                     }
                 }
-
-                // Element Toggles
-                HStack(spacing: 14) {
-                    Toggle(store.tr("Vinyl", "Vinil Plak"), isOn: $store.overlayShowVinyl).toggleStyle(.checkbox)
-                    Toggle(store.tr("Spectrum", "Spektrum"), isOn: $store.overlayShowSpec).toggleStyle(.checkbox)
-                    Toggle(store.tr("Progress Bar", "İlerleme Çubuğu"), isOn: $store.overlayShowProg).toggleStyle(.checkbox)
-                    Toggle(store.tr("Beat Bounce", "Beat Zıplama"), isOn: $store.overlayBounce).toggleStyle(.checkbox)
-                    Toggle(store.tr("Always Visible", "Hep Görünür"), isOn: $store.overlayAlwaysShow).toggleStyle(.checkbox)
-                }
-                .font(.caption.weight(.semibold))
 
                 HStack(spacing: 10) {
                     Text(overlayURL)
