@@ -586,9 +586,10 @@ def render_mix_video(
     ]
     if trim_start_sec > 0.0:
         ff_cmd.extend(["-ss", f"{trim_start_sec:.3f}"])
+    fade_out_st = max(0.0, duration - 1.2)
     ff_cmd.extend([
         "-i", audio_path,
-        "-af", f"apad=pad_dur={outro_sec:.2f}",
+        "-af", f"afade=t=out:st={fade_out_st:.2f}:d=1.2,apad=pad_dur={outro_sec:.2f}",
         "-t", f"{duration + outro_sec:.3f}",
         "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k",
@@ -603,6 +604,7 @@ def render_mix_video(
     cf_display = 0.0
     cf_max_step = 1.0 / (2.8 * float(fps))
 
+    last_main_rgb = None
     try:
         for f_idx in range(total_frames):
             if cancel_event is not None and cancel_event.is_set():
@@ -818,43 +820,78 @@ def render_mix_video(
             rw = draw.textlength(t_right, font=font_mono)
             draw.text((bar_x1 - rw, bar_y + 12), t_right, font=font_mono, fill=(205, 214, 230, 215))
 
-            proc.stdin.write(canvas.convert("RGB").tobytes())
+            main_rgb = canvas.convert("RGB")
+            last_main_rgb = main_rgb
+            proc.stdin.write(main_rgb.tobytes())
 
             if progress_cb and (f_idx % 15 == 0 or f_idx == total_frames - 1):
                 pct = 0.15 + 0.72 * ((f_idx + 1) / float(total_frames))
                 progress_cb(pct, f"Video işleniyor ({int(pct * 100)}%)...")
 
-        # 7. Branded Outro CTA Card (Logo + Download Link + Platforms)
+        # 7. Branded Outro CTA Card with Smooth Cross-Dissolve, Logo Zoom-In & Slide-Up
         outro_bg = bg_b.copy() if has_b else bg_a.copy()
-        outro_canvas = outro_bg.convert("RGBA")
-        odraw = ImageDraw.Draw(outro_canvas)
         cy_logo = int(height * (0.34 if aspect_norm == "landscape" else 0.33))
-        outro_canvas.alpha_composite(logo_outro, (int(center_x - logo_outro.width / 2), cy_logo - logo_outro.height // 2))
-
         h1 = "MIXED WITH SOUNDPAD STUDIO"
-        h1_w = odraw.textlength(h1, font=font_title)
-        odraw.text((center_x - h1_w / 2, cy_logo + logo_outro.height // 2 + 28), h1, font=font_title, fill=(255, 255, 255, 255))
-
         pill_os = "FREE & OPEN SOURCE  •  GPL-3.0"
-        pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 36
-        pos_y = cy_logo + logo_outro.height // 2 + 88
-        odraw.rounded_rectangle([int(center_x - pos_w / 2), pos_y, int(center_x + pos_w / 2), pos_y + 38], radius=19, fill=(34, 211, 138, 45), outline=(34, 211, 138, 220), width=2)
-        odraw.text((center_x - odraw.textlength(pill_os, font=font_badge) / 2, pos_y + 8), pill_os, font=font_badge, fill=(240, 253, 244, 255))
-
         url_txt = "github.com/byk1lla/soundpad-studio"
-        uw = odraw.textlength(url_txt, font=font_artist)
-        odraw.text((center_x - uw / 2, pos_y + 58), url_txt, font=font_artist, fill=(34, 211, 238, 255))
-
         plat_txt = "macOS  •  Windows  •  Linux"
-        plw = odraw.textlength(plat_txt, font=font_sub)
-        odraw.text((center_x - plw / 2, pos_y + 102), plat_txt, font=font_sub, fill=(196, 206, 224, 225))
-        outro_bytes = outro_canvas.convert("RGB").tobytes()
 
-        for _ in range(outro_frames):
+        for oi in range(outro_frames):
             if cancel_event is not None and cancel_event.is_set():
                 proc.kill()
                 raise RuntimeError("Video export cancelled")
-            proc.stdin.write(outro_bytes)
+
+            # Smooth 0.67s (20 frames) entrance easing
+            p_in = min(1.0, (oi + 1) / 20.0)
+            ease = _smoothstep(p_in)
+            # Subtle spring overshoot on logo scale (0.68 -> 1.04 -> 1.0)
+            if p_in < 0.75:
+                l_scale = 0.68 + 0.36 * _smoothstep(p_in / 0.75)
+            else:
+                l_scale = 1.04 - 0.04 * _smoothstep((p_in - 0.75) / 0.25)
+
+            if last_main_rgb is not None and ease < 0.99:
+                base_frame = Image.blend(last_main_rgb, outro_bg, ease)
+            else:
+                base_frame = outro_bg.copy()
+
+            ocanvas = base_frame.convert("RGBA")
+            odraw = ImageDraw.Draw(ocanvas)
+
+            # Scaled & faded Logo
+            lsz = max(24, int(round(logo_outro.width * l_scale)))
+            l_img = logo_outro.resize((lsz, lsz), Image.Resampling.BILINEAR)
+            if ease < 0.99:
+                la = l_img.getchannel("A").point(lambda px: int(px * ease))
+                l_img.putalpha(la)
+            ocanvas.alpha_composite(l_img, (int(center_x - lsz / 2), cy_logo - lsz // 2))
+
+            # Slide-up text & CTA pill
+            slide_y = int(round((1.0 - ease) * 34.0))
+            txt_a = int(round(255 * ease))
+            h1_w = odraw.textlength(h1, font=font_title)
+            odraw.text((center_x - h1_w / 2, cy_logo + logo_outro.height // 2 + 28 + slide_y), h1, font=font_title, fill=(255, 255, 255, txt_a))
+
+            pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 36
+            pos_y = cy_logo + logo_outro.height // 2 + 88 + slide_y
+            pulse_glow = 0.5 + 0.5 * math.sin(oi * 0.22)
+            pill_fill_a = int(round((40 + 25 * pulse_glow) * ease))
+            odraw.rounded_rectangle(
+                [int(center_x - pos_w / 2), pos_y, int(center_x + pos_w / 2), pos_y + 38],
+                radius=19,
+                fill=(34, 211, 138, pill_fill_a),
+                outline=(34, 211, 138, int(round(220 * ease))),
+                width=2,
+            )
+            odraw.text((center_x - odraw.textlength(pill_os, font=font_badge) / 2, pos_y + 8), pill_os, font=font_badge, fill=(240, 253, 244, txt_a))
+
+            uw = odraw.textlength(url_txt, font=font_artist)
+            odraw.text((center_x - uw / 2, pos_y + 58), url_txt, font=font_artist, fill=(34, 211, 238, txt_a))
+
+            plw = odraw.textlength(plat_txt, font=font_sub)
+            odraw.text((center_x - plw / 2, pos_y + 102), plat_txt, font=font_sub, fill=(196, 206, 224, int(round(225 * ease))))
+
+            proc.stdin.write(ocanvas.convert("RGB").tobytes())
         if progress_cb:
             progress_cb(0.95, "Outro & MP4 paketleniyor...")
 
