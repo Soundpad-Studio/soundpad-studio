@@ -73,13 +73,28 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 
 ---
 
-## 5. Canlı Mix Kaydetme (MP3 320k & WAV)
+## 5. Canlı Mix Kaydetme & Animasyonlu DJ Mix Video Çıktısı (`9:16` & `16:9`)
 
 **DJ Mix Modu**'nda crossfader'ın hemen altında:
-1. **`MP3 (320k)`** veya **`WAV (Lossless)`** seç.
-2. İstersen **`+ Mik`** işaretleyip mikrofon efektlerini de kayda dahil et.
-3. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir.
-4. **`📁 Klasör`** butonuyla `~/Music/SoundpadStudio_Mixes/` klasörünü tek tıkla aç.
+1. **`MP3`** veya **`WAV`** seç; istersen **`+ Mik`** işaretleyip mikrofon efektlerini de kayda dahil et.
+2. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (`.mixmeta.json`) yanına kaydedilir.
+3. **`9:16`** (Reels / TikTok / Shorts) veya **`16:9`** (YouTube / Discord) seçip **`🎬 Video Al`** butonuna bas:
+   - **3D Yazı-Tura Kapak Geçişi:** Crossfader Deck A'dan Deck B'ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.
+   - **48 Bant FFT Spektrum:** Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.
+4. Hazır olunca yeşil **`▶`** butonuyla MP4 videoyu direkt aç, ya da **`📁 Klasör`** ile `~/Music/SoundpadStudio_Mixes/` klasörüne git.
+
+---
+
+## 6. Streamer Elements: Canlı OBS / SIGIL Overlay & SheekBot
+
+Üst bardan **`📺 Streamer Elements`** sekmesine geç:
+- **Canlı Yayın Overlay (`http://127.0.0.1:18492/overlay`):**
+  - **OBS Studio** veya **SIGIL**'e **Browser Source** (`600 × 170`, `60 FPS`, şeffaf arka plan) olarak ekle.
+  - Dönen vinil plak, beat'e göre zıplayan albüm kapağı, Deck A → B arası canlı 3D yazı-tura dönüşü ve ses spektrumu gösterir.
+  - Tarayıcıda önizlemek için `?bg=dark&always=1` parametresini kullanabilirsin.
+- **SheekBot Canlı Yayın Entegrasyonu (Twitch / Kick / YouTube):**
+  - **Ayarlar → Entegrasyonlar** kısmından dinleme yetkili SheekBot **app token (`sbk_...`)** girip **Kaydet & Doğrula**'ya bas.
+  - **Sesleri İndir** ile SheekBot'un 72 hazır sesini yereline indir; izleyiciler port açmadan `!pad <ses>` ve `!fx <efekt>` tetikleyebilsin.
 
 ---
 

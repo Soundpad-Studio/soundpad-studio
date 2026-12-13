@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Soundpad Studio — Live Stream Overlay</title>
+<style>
+  :root {
+    --accent: #22d38a;
+    --accent-b: #f43f5e;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.bg-dark {
+    background: radial-gradient(circle at 20% 20%, #111827, #05070d);
+  }
+
+  .stage {
+    padding: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 22px;
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stage.hidden {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    pointer-events: none;
+  }
+
+  /* 3D Coin-Flip Album Sleeve + Vinyl */
+  .deck-visual {
+    position: relative;
+    width: 152px;
+    height: 126px;
+    flex-shrink: 0;
+    perspective: 900px;
+  }
+  .vinyl {
+    position: absolute;
+    right: 0;
+    top: 7px;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at center, #11131a 0 18%, transparent 18.5%),
+      repeating-radial-gradient(circle at center, #14161f 0 3px, #1e2230 3.5px 5px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.08s linear;
+  }
+  .vinyl-center {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid rgba(255,255,255,0.4);
+    box-shadow: inset 0 0 0 14px rgba(10,12,18,0.25);
+  }
+  .vinyl-hole {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #0b0d14;
+  }
+
+  .coin-wrap {
+    position: relative;
+    width: 124px;
+    height: 124px;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .coin-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.62), 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .coin-face.back {
+    transform: rotateY(180deg);
+  }
+  .coin-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .fallback-letter {
+    font-size: 40px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.85);
+    letter-spacing: -1px;
+  }
+
+  /* Glassmorphism Now-Playing HUD */
+  .hud {
+    width: 390px;
+    padding: 16px 20px;
+    border-radius: 22px;
+    background: rgba(10, 12, 22, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    background: rgba(34, 211, 138, 0.18);
+    border: 1px solid rgba(34, 211, 138, 0.55);
+    color: #fff;
+  }
+  .badge.deck-b {
+    background: rgba(244, 63, 94, 0.22);
+    border-color: rgba(244, 63, 94, 0.6);
+  }
+  .badge.mixing {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.7);
+    color: #fde68a;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .brand {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: rgba(203, 213, 225, 0.62);
+  }
+  .title {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.18;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .artist {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(203, 213, 225, 0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: -3px;
+  }
+  .mix-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fbbf24;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: none;
+  }
+  .mix-sub.show { display: block; }
+
+  .spec-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  canvas#spec {
+    width: 100%;
+    height: 26px;
+    display: block;
+  }
+  .prog-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: rgba(203, 213, 225, 0.72);
+  }
+  .prog-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.2s linear, background-color 0.25s ease;
+  }
+</style>
+</head>
+<body>
+  <div id="stage" class="stage hidden">
+    <div class="deck-visual">
+      <div id="vinyl" class="vinyl">
+        <div class="vinyl-center"><div class="vinyl-hole"></div></div>
+      </div>
+      <div id="coin" class="coin-wrap">
+        <div class="coin-face front" id="faceA">
+          <span class="fallback-letter">A</span>
+        </div>
+        <div class="coin-face back" id="faceB">
+          <span class="fallback-letter">B</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-top">
+        <span id="badge" class="badge"><span class="dot"></span><span id="badgeTxt">DECK A</span></span>
+        <span class="brand">SOUNDPAD STUDIO</span>
+      </div>
+      <div id="title" class="title">Waiting for track...</div>
+      <div id="artist" class="artist">Soundpad Studio</div>
+      <div id="mixSub" class="mix-sub"></div>
+      <div class="spec-wrap">
+        <canvas id="spec" width="350" height="26"></canvas>
+      </div>
+      <div class="prog-row">
+        <span id="tCur">0:00</span>
+        <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
+        <span id="tDur">0:00</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('bg') === 'dark') document.body.classList.add('bg-dark');
+  const alwaysShow = params.get('always') === '1';
+
+  const stage = document.getElementById('stage');
+  const coin = document.getElementById('coin');
+  const vinyl = document.getElementById('vinyl');
+  const faceA = document.getElementById('faceA');
+  const faceB = document.getElementById('faceB');
+  const badge = document.getElementById('badge');
+  const badgeTxt = document.getElementById('badgeTxt');
+  const titleEl = document.getElementById('title');
+  const artistEl = document.getElementById('artist');
+  const mixSub = document.getElementById('mixSub');
+  const progFill = document.getElementById('progFill');
+  const tCur = document.getElementById('tCur');
+  const tDur = document.getElementById('tDur');
+  const canvas = document.getElementById('spec');
+  const ctx = canvas.getContext('2d');
+
+  let state = null;
+  let lastArtA = '';
+  let lastArtB = '';
+  let smoothLvl = 0;
+  let smoothCf = 0;
+  let vinylAngle = 0;
+  let bars = new Array(28).fill(0.08);
+  let lastTick = performance.now();
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function setFace(el, url, letter) {
+    if (url) {
+      el.innerHTML = `<img src="${url.replace(/"/g, '&quot;')}" alt="" />`;
+    } else {
+      el.innerHTML = `<span class="fallback-letter">${letter}</span>`;
+    }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/state', { cache: 'no-store' });
+      if (r.ok) {
+        state = await r.json();
+        const artA = state.current_art || '';
+        const artB = state.deck_b_art || '';
+        if (artA !== lastArtA) {
+          lastArtA = artA;
+          setFace(faceA, artA, 'A');
+        }
+        if (artB !== lastArtB) {
+          lastArtB = artB;
+          setFace(faceB, artB, 'B');
+        }
+      }
+    } catch (_) {}
+    setTimeout(poll, 180);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - lastTick) / 1000);
+    lastTick = now;
+
+    if (state) {
+      const hasA = !!(state.current_track || '').trim();
+      const hasB = !!(state.deck_b_title || '').trim();
+      const visible = alwaysShow || hasA || hasB;
+      stage.classList.toggle('hidden', !visible);
+
+      const targetCf = hasB ? Math.max(0, Math.min(1, Number(state.crossfader || 0))) : 0;
+      smoothCf += (targetCf - smoothCf) * Math.min(1, dt * 10);
+
+      const lvls = state.levels || {};
+      const rawLvl = Math.min(1, Math.max(Number(lvls.music || 0), Number(lvls.ear || 0)) * 2.8);
+      smoothLvl = rawLvl > smoothLvl ? rawLvl : smoothLvl * Math.pow(0.08, dt);
+
+      const paused = smoothCf >= 0.5 && hasB ? !!state.deck_b_paused : !!state.music_paused;
+      if (!paused && visible) {
+        vinylAngle = (vinylAngle + dt * 48) % 360;
+      }
+
+      // Beat-reactive bounce + 3D Y-axis coin flip
+      const bounce = 1 + smoothLvl * 0.085;
+      const rotY = smoothCf * 180;
+      coin.style.transform = `scale(${bounce.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
+      const vinylScale = 0.96 + smoothLvl * 0.05;
+      vinyl.style.transform = `scale(${vinylScale.toFixed(4)}) rotate(${vinylAngle.toFixed(1)}deg)`;
+
+      const isMixing = hasB && smoothCf > 0.08 && smoothCf < 0.92;
+      const showB = hasB && smoothCf >= 0.5;
+      if (isMixing) {
+        badge.className = 'badge mixing';
+        badgeTxt.textContent = 'MIXING A → B';
+        mixSub.className = 'mix-sub show';
+        mixSub.textContent = `${state.current_track || 'Deck A'}  →  ${state.deck_b_title || 'Deck B'}`;
+      } else if (showB) {
+        badge.className = 'badge deck-b';
+        badgeTxt.textContent = 'DECK B';
+        mixSub.className = 'mix-sub';
+      } else {
+        badge.className = 'badge';
+        badgeTxt.textContent = 'DECK A';
+        mixSub.className = 'mix-sub';
+      }
+
+      const activeTitle = showB ? (state.deck_b_title || 'Deck B') : (state.current_track || 'Soundpad Studio');
+      const activeArtist = showB ? (state.deck_b_artist || '') : (state.current_artist || '');
+      titleEl.textContent = activeTitle;
+      artistEl.textContent = activeArtist || 'Soundpad Studio';
+
+      const pos = showB ? Number(state.deck_b_pos || 0) : Number(state.current_pos || 0);
+      const dur = showB ? Number(state.deck_b_duration || 0) : Number(state.current_duration || 0);
+      tCur.textContent = fmtTime(pos);
+      tDur.textContent = fmtTime(dur);
+      const pct = dur > 0 ? Math.max(0, Math.min(100, (pos / dur) * 100)) : 0;
+      progFill.style.width = `${pct.toFixed(1)}%`;
+      progFill.style.backgroundColor = isMixing ? '#f59e0b' : (showB ? '#f43f5e' : '#22d38a');
+
+      // Audio-reactive spectrum bars
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const barCol = isMixing ? '#fbbf24' : (showB ? '#fb7185' : '#34d399');
+      const bw = 7;
+      const gap = (canvas.width - bars.length * bw) / (bars.length - 1);
+      const tSec = now * 0.004;
+      for (let i = 0; i < bars.length; i++) {
+        const wave = 0.45 + 0.55 * Math.abs(Math.sin(tSec * (1.2 + (i % 5) * 0.25) + i * 0.55));
+        const target = paused ? 0.08 : Math.min(1, 0.1 + smoothLvl * wave * 1.15);
+        bars[i] += (target - bars[i]) * Math.min(1, dt * 16);
+        const bh = Math.max(3, Math.round(bars[i] * canvas.height));
+        const x = Math.round(i * (bw + gap));
+        const y = canvas.height - bh;
+        ctx.fillStyle = barCol;
+        ctx.beginPath();
+        ctx.roundRect(x, y, bw, bh, 3);
+        ctx.fill();
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  poll();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

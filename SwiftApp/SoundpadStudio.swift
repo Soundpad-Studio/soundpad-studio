@@ -372,6 +372,7 @@ final class StudioStore: ObservableObject {
     @Published var deckBFlipped: Bool = false
     @Published var mainTab: String = "music"
     @Published var showLibraryDrawer: Bool = false
+    @Published var overlayCopied: Bool = false
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1500,6 +1501,8 @@ struct ContentView: View {
                                 micStudioRack(st)
                                 mixerGrid(st)
                                 routingPanel(st)
+                            } else if store.mainTab == "streamer" {
+                                streamerElementsView(st)
                             } else {
                                 soundboardLaunchpad(st)
                             }
@@ -1696,11 +1699,152 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.09), lineWidth: 1))
     }
 
+    private func streamerElementsView(_ st: StudioState) -> some View {
+        let overlayURL = "http://127.0.0.1:18492/overlay"
+        let previewURL = "http://127.0.0.1:18492/overlay?bg=dark&always=1"
+        let sbStatus = st.sheekbot_status
+        let sbColor: Color = {
+            if sbStatus.contains("SSE Canlı") || sbStatus.contains("Bağlandı") { return .green }
+            if sbStatus.contains("401") || sbStatus.contains("403") || sbStatus.contains("Geçersiz") || sbStatus.contains("hatası") { return .red }
+            if sbStatus.isEmpty || sbStatus == "Bağlı değil" { return .secondary }
+            return .orange
+        }()
+        return VStack(spacing: 14) {
+            // 1. Live OBS / SIGIL Browser Source Overlay
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label(store.tr("LIVE STREAM OVERLAY (OBS / SIGIL)", "CANLI YAYIN OVERLAY (OBS / SIGIL)"), systemImage: "sparkles.tv.fill")
+                        .font(.headline.bold())
+                        .foregroundColor(.purple)
+                    Spacer()
+                    Text("600 × 170 • 60 FPS • TRANSPARENT")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.purple.opacity(0.18))
+                        .foregroundColor(.purple)
+                        .cornerRadius(8)
+                }
+
+                Text(store.tr(
+                    "Add as a Browser Source in OBS Studio or SIGIL. Features spinning vinyl, beat-reactive bouncing album art, 3D coin-flip Deck A → B transition, and live audio spectrum.",
+                    "OBS Studio veya SIGIL'e Tarayıcı Kaynağı (Browser Source) olarak ekle. Dönen plak, bas vuruşuna göre zıplayan kapak, 3D Deck A → B yazı-tura geçişi ve canlı spektrum içerir."
+                ))
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    Text(overlayURL)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.black.opacity(0.38))
+                        .cornerRadius(10)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.purple.opacity(0.35), lineWidth: 1))
+
+                    Button(action: {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(overlayURL, forType: .string)
+                        store.overlayCopied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                            store.overlayCopied = false
+                        }
+                    }) {
+                        Label(
+                            store.overlayCopied ? store.tr("Copied!", "Kopyalandı!") : store.tr("Copy URL", "URL Kopyala"),
+                            systemImage: store.overlayCopied ? "checkmark.circle.fill" : "doc.on.doc.fill"
+                        )
+                        .font(.system(size: 12, weight: .bold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(store.overlayCopied ? .green : .purple)
+
+                    Button(action: {
+                        if let u = URL(string: previewURL) {
+                            NSWorkspace.shared.open(u)
+                        }
+                    }) {
+                        Label(store.tr("Preview", "Önizle"), systemImage: "safari.fill")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(16)
+            .background(Color.purple.opacity(0.08))
+            .cornerRadius(16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.purple.opacity(0.28), lineWidth: 1))
+
+            // 2. SheekBot Live Stream Triggers & Sound Library
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("SHEEKBOT LIVE TRIGGERS (TWITCH / KICK / YOUTUBE)", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.headline.bold())
+                        .foregroundColor(.cyan)
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Circle().fill(sbColor).frame(width: 8, height: 8)
+                        Text(sbStatus.isEmpty ? store.tr("Not connected", "Bağlı değil") : store.trStatus(sbStatus))
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(sbColor)
+                    }
+                }
+
+                Text(store.tr(
+                    "Viewers can trigger !pad <sound> and !fx <preset> live via SheekBot SSE without opening any router ports.",
+                    "İzleyicilerin port açmadan SheekBot SSE üzerinden canlı olarak !pad <ses> ve !fx <efekt> tetikleyebilir."
+                ))
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    if st.sheekbot_configured {
+                        Toggle(store.tr("Active", "Aktif"), isOn: Binding(
+                            get: { st.sheekbot_enabled },
+                            set: { store.post("sheekbot_config", payload: ["enabled": $0]) }
+                        ))
+                        .toggleStyle(.switch)
+                        .fixedSize()
+
+                        Button(action: { store.post("sheekbot_import_sounds") }) {
+                            Label(store.tr("Import 72 Sounds", "72 Sesi İndir"), systemImage: "arrow.down.circle.fill")
+                                .font(.system(size: 12, weight: .bold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.cyan)
+
+                        Button(store.tr("Verify", "Doğrula")) {
+                            store.post("sheekbot_test")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Spacer()
+
+                    Button(action: {
+                        store.settingsTab = "integrations"
+                        store.showSettings = true
+                    }) {
+                        Label(store.tr("Token & Settings", "Token & Ayarlar"), systemImage: "gearshape.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(16)
+            .background(Color.cyan.opacity(0.07))
+            .cornerRadius(16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.26), lineWidth: 1))
+        }
+    }
+
     private func mainStudioTabBar(_ st: StudioState) -> some View {
         let tabs: [(id: String, en: String, tr: String, icon: String, tint: Color, badge: String)] = [
             ("music", "Music & DJ", "Müzik & DJ", "music.note.list", .green, st.current_track.isEmpty ? "" : "●"),
             ("mic", "Mic Voice FX & Mixer", "Mikrofon FX & Mikser", "mic.badge.plus", .cyan, st.mic_fx_preset == "clean" ? "" : st.mic_fx_preset.uppercased()),
             ("soundboard", "Soundboard", "Soundboard", "square.grid.3x3.fill", .orange, "\(st.sounds.count)"),
+            ("streamer", "Streamer Elements", "Streamer Elements", "tv.and.mediabox", .purple, st.sheekbot_enabled ? "LIVE" : "OBS"),
         ]
         return HStack(spacing: 10) {
             ForEach(tabs, id: \.id) { tab in

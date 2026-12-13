@@ -3764,6 +3764,20 @@ class APIHandler(BaseHTTPRequestHandler):
         req_path = urlparse(self.path).path
         if req_path == "/state":
             self._send_json(build_state())
+        elif req_path == "/overlay":
+            overlay_path = os.path.join(BASE_DIR, "web", "overlay.html")
+            if os.path.exists(overlay_path):
+                with open(overlay_path, "rb") as f:
+                    raw = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._send_error_json(404, "Overlay not found at web/overlay.html")
         elif req_path in ("/", "/index.html"):
             if os.path.exists(WEB_UI_PATH):
                 with open(WEB_UI_PATH, "rb") as f:
