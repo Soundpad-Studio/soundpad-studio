@@ -1154,6 +1154,14 @@ struct ContentView: View {
             .tint(.blue)
 
             Picker("", selection: $store.appLang) { Text("EN").tag("en"); Text("TR").tag("tr") }.pickerStyle(.segmented).frame(width: 84)
+            Button(action: { store.showPatchNotes = true }) {
+                Label(store.tr("What's New", "Yama Notları"), systemImage: "sparkles.rectangle.stack.fill")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .tint(.cyan)
+            .help(store.tr("View Patch Notes", "Yama Notlarını Gör"))
+
             Button(action: {
                 if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new/choose") {
                     NSWorkspace.shared.open(url)
@@ -2605,29 +2613,100 @@ struct PatchNotesSheetView: View {
     @ObservedObject var store: StudioStore
     @Environment(\.dismiss) var dismiss
 
+    private struct ReleaseEntry: Identifiable {
+        let id: String
+        let version: String
+        let date: String
+        let items: [(title: String, detail: String)]
+    }
+
+    private func parseChangelog(_ md: String, lang: String) -> [ReleaseEntry] {
+        let targetHeader = (lang == "tr") ? "### Türkçe" : "### English"
+        let otherHeader = (lang == "tr") ? "### English" : "### Türkçe"
+        var entries: [ReleaseEntry] = []
+        var curVer = ""
+        var curDate = ""
+        var curItems: [(String, String)] = []
+        var inTargetLang = false
+
+        func flush() {
+            if !curVer.isEmpty && !curItems.isEmpty {
+                entries.append(ReleaseEntry(id: curVer, version: curVer, date: curDate, items: curItems))
+            }
+            curItems = []
+        }
+
+        for rawLine in md.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("## ") {
+                flush()
+                let rest = String(line.dropFirst(3))
+                if let lp = rest.firstIndex(of: "("), let rp = rest.firstIndex(of: ")") {
+                    curVer = rest[..<lp].trimmingCharacters(in: .whitespaces)
+                    curDate = String(rest[rest.index(after: lp)..<rp])
+                } else {
+                    curVer = rest
+                    curDate = ""
+                }
+                inTargetLang = false
+            } else if line == targetHeader {
+                inTargetLang = true
+            } else if line == otherHeader || line == "---" {
+                inTargetLang = false
+            } else if inTargetLang && line.hasPrefix("- ") {
+                let cleaned = String(line.dropFirst(2))
+                    .replacingOccurrences(of: "`", with: "")
+                if cleaned.hasPrefix("**"), let endRange = cleaned.range(of: "**", range: cleaned.index(cleaned.startIndex, offsetBy: 2)..<cleaned.endIndex) {
+                    let boldPart = String(cleaned[cleaned.index(cleaned.startIndex, offsetBy: 2)..<endRange.lowerBound])
+                        .trimmingCharacters(in: CharacterSet(charactersIn: ": "))
+                    let afterBold = String(cleaned[endRange.upperBound...])
+                        .trimmingCharacters(in: CharacterSet(charactersIn: ": "))
+                    curItems.append((boldPart, afterBold))
+                } else {
+                    curItems.append(("", cleaned.replacingOccurrences(of: "**", with: "")))
+                }
+            }
+        }
+        flush()
+        return entries
+    }
+
     var body: some View {
-        let raw = store.state?.changelog_md ?? ""
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "doc.text.fill")
-                    .foregroundColor(.cyan)
-                    .font(.title2)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.tr("Patch Notes / Changelog", "Yama Notları / Sürüm Geçmişi"))
+        let entries = parseChangelog(store.state?.changelog_md ?? "", lang: store.appLang)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.cyan.opacity(0.18))
+                        .frame(width: 38, height: 38)
+                    Image(systemName: "sparkles.rectangle.stack.fill")
+                        .foregroundColor(.cyan)
+                        .font(.title3)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.tr("What's New • Patch Notes", "Yenilikler • Yama Notları"))
                         .font(.title3.bold())
                     Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.3.0")")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
                 Spacer()
+                Picker("", selection: $store.appLang) {
+                    Text("EN").tag("en")
+                    Text("TR").tag("tr")
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 82)
+
                 Button(action: {
                     if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/releases") {
                         NSWorkspace.shared.open(url)
                     }
                 }) {
-                    Label("GitHub Releases", systemImage: "arrow.up.right.square")
+                    Label("GitHub", systemImage: "arrow.up.right.square")
                 }
                 .buttonStyle(.bordered)
+
                 Button(store.tr("Done", "Kapat")) { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .tint(.cyan)
@@ -2636,18 +2715,79 @@ struct PatchNotesSheetView: View {
             Divider()
 
             ScrollView {
-                Text(raw.isEmpty ? store.tr("No changelog found.", "Yama notu bulunamadı.") : raw)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(.primary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                VStack(alignment: .leading, spacing: 14) {
+                    if entries.isEmpty {
+                        Text(store.tr("No patch notes loaded yet.", "Yama notları henüz yüklenmedi."))
+                            .foregroundColor(.secondary)
+                            .padding()
+                    } else {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(spacing: 8) {
+                                    Text(entry.version)
+                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 3)
+                                        .background(idx == 0 ? Color.green.opacity(0.24) : Color.cyan.opacity(0.16))
+                                        .foregroundColor(idx == 0 ? .green : .cyan)
+                                        .cornerRadius(99)
+                                    if idx == 0 {
+                                        Text(store.tr("LATEST", "EN YENİ"))
+                                            .font(.system(size: 9, weight: .black))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2)
+                                            .background(Color.green)
+                                            .foregroundColor(.black)
+                                            .cornerRadius(99)
+                                    }
+                                    Spacer()
+                                    if !entry.date.isEmpty {
+                                        Text(entry.date)
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(Array(entry.items.enumerated()), id: \.offset) { _, it in
+                                        HStack(alignment: .top, spacing: 8) {
+                                            Circle()
+                                                .fill(idx == 0 ? Color.green : Color.cyan)
+                                                .frame(width: 6, height: 6)
+                                                .padding(.top, 6)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                if !it.title.isEmpty {
+                                                    Text(it.title)
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundColor(.primary)
+                                                }
+                                                if !it.detail.isEmpty {
+                                                    Text(it.detail)
+                                                        .font(.system(size: 12))
+                                                        .foregroundColor(.secondary)
+                                                        .fixedSize(horizontal: false, vertical: true)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.white.opacity(0.05))
+                            .cornerRadius(14)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14)
+                                    .stroke(idx == 0 ? Color.green.opacity(0.35) : Color.white.opacity(0.08), lineWidth: 1)
+                            )
+                        }
+                    }
+                }
+                .padding(.trailing, 4)
             }
-            .background(Color.black.opacity(0.42))
-            .cornerRadius(10)
         }
-        .padding(18)
-        .frame(width: 660, height: 540)
+        .padding(20)
+        .frame(width: 680, height: 580)
     }
 }
 

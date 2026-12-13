@@ -168,6 +168,7 @@
         <button id="langEn" onclick="setLang('en')">EN</button>
         <button id="langTr" onclick="setLang('tr')">TR</button>
       </div>
+      <button style="border-color:rgba(34,211,238,0.4);color:var(--cyan);" onclick="openPatchNotes()">✨ <span data-i18n="patchNotes">Patch Notes</span></button>
       <button onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new/choose','_blank')" title="Give Feedback / Report a Bug">💬</button>
       <button onclick="openSettings()" title="Settings">⚙</button>
       <button class="primary-red" onclick="api('stop_all')">■ <span id="muteLabel">Mute All (Esc)</span></button>
@@ -448,15 +449,15 @@
 
 <!-- PATCH NOTES MODAL -->
 <div id="patchNotesModal" class="modal-backdrop" onclick="if(event.target===this)closePatchNotes()">
-  <div class="modal" style="max-width:700px;">
+  <div class="modal" style="max-width:720px;">
     <div class="row between">
-      <div class="title" style="font-size:16px;" data-i18n="patchNotesTitle">Patch Notes / Changelog</div>
+      <div class="title" style="font-size:17px;" data-i18n="patchNotesTitle">What's New • Patch Notes</div>
       <div class="row">
         <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/releases','_blank')">↗ GitHub Releases</button>
         <button class="primary-green small" onclick="closePatchNotes()" data-i18n="done">Done</button>
       </div>
     </div>
-    <pre id="patchNotesPre" class="logs" style="max-height:440px;color:var(--text);line-height:1.45;">Loading...</pre>
+    <div id="patchNotesBody" style="display:flex;flex-direction:column;gap:12px;max-height:500px;overflow-y:auto;padding-right:4px;"></div>
   </div>
 </div>
 
@@ -749,7 +750,57 @@ function toggleShuffle() {
 
 function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
 function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); capturingStopHotkey = false; }
-function openPatchNotes() { document.getElementById('patchNotesModal').classList.add('open'); if (state) document.getElementById('patchNotesPre').textContent = state.changelog_md || ''; }
+function renderPatchNotes(md) {
+  const body = document.getElementById('patchNotesBody');
+  if (!body) return;
+  const targetH = lang === 'tr' ? '### Türkçe' : '### English';
+  const otherH = lang === 'tr' ? '### English' : '### Türkçe';
+  const entries = [];
+  let curVer = '', curDate = '', items = [], active = false;
+  const flush = () => { if (curVer && items.length) entries.push({ver: curVer, date: curDate, items}); items = []; };
+  for (const raw of String(md || '').split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('## ')) {
+      flush();
+      const rest = line.slice(3);
+      const m = rest.match(/^([^\(]+)\(([^\)]+)\)/);
+      curVer = m ? m[1].trim() : rest.trim();
+      curDate = m ? m[2].trim() : '';
+      active = false;
+    } else if (line === targetH) active = true;
+    else if (line === otherH || line === '---') active = false;
+    else if (active && line.startsWith('- ')) {
+      const clean = line.slice(2).replaceAll('`', '');
+      const bm = clean.match(/^\*\*(.+?)\*\*:?\s*(.*)$/);
+      if (bm) items.push({t: bm[1].replace(/:$/, ''), d: bm[2]});
+      else items.push({t: '', d: clean.replaceAll('**', '')});
+    }
+  }
+  flush();
+  body.innerHTML = entries.map((e, i) => `
+    <div class="mini-card" style="border-color:${i===0?'rgba(52,211,153,0.4)':'var(--border)'};">
+      <div class="row between" style="margin-bottom:8px;">
+        <div class="row" style="gap:8px;">
+          <span class="badge" style="${i===0?'':'background:rgba(34,211,238,0.16);color:var(--cyan);'}">${esc(e.ver)}</span>
+          ${i===0 ? `<span class="badge" style="background:var(--green);color:#05130a;">${lang==='tr'?'EN YENİ':'LATEST'}</span>` : ''}
+        </div>
+        <span style="font-size:11px;color:var(--muted);">${esc(e.date)}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${e.items.map(it => `
+          <div style="display:flex;gap:8px;align-items:flex-start;">
+            <span style="color:${i===0?'var(--green)':'var(--cyan)'};line-height:1.4;">•</span>
+            <div style="font-size:12.5px;line-height:1.45;">
+              ${it.t ? `<b style="color:var(--text);">${esc(it.t)}</b>${it.d ? ': ' : ''}` : ''}
+              <span style="color:var(--muted);">${esc(it.d)}</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+function openPatchNotes() { document.getElementById('patchNotesModal').classList.add('open'); if (state) renderPatchNotes(state.changelog_md || ''); }
 function closePatchNotes() { document.getElementById('patchNotesModal').classList.remove('open'); }
 function loadDeckB() { const q = document.getElementById('deckBInput').value.trim(); if (q) api('deck_b_play', {query: q}); }
 function toggleCaptureStopKey() { capturingHotkeyFor = null; capturingStopHotkey = !capturingStopHotkey; if (state) renderAll(state); }
@@ -772,7 +823,7 @@ function renderAll(st) {
   const ver = st.version || '1.3.0';
   document.getElementById('verBadge').textContent = 'v' + ver + (lang === 'tr' ? ' • Notlar' : ' • Notes');
   document.getElementById('setVerTxt').textContent = 'v' + ver;
-  document.getElementById('patchNotesPre').textContent = st.changelog_md || '';
+  if (document.getElementById('patchNotesModal').classList.contains('open')) renderPatchNotes(st.changelog_md || '');
 
   // Deck B sync
   document.getElementById('deckBStatus').textContent = trStatus(st.deck_b_status || '');
