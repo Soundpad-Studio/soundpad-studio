@@ -175,23 +175,36 @@
     </div>
   </div>
 
-  <!-- MUSIC PLAYER -->
-  <div class="card green-border" style="display:flex;flex-direction:column;gap:12px;">
+  <!-- MUSIC PLAYER (DECK A) -->
+  <div id="deckACard" class="card green-border" style="display:flex;flex-direction:column;gap:12px;" ondragover="onDeckDragOver(event,'deckACard')" ondragleave="onDeckDragLeave('deckACard')" ondrop="onDeckDrop(event,'play_track','deckACard')">
     <div class="row between" style="align-items:flex-start;">
       <div class="row" style="flex:1;min-width:260px;">
         <img id="curArt" class="art" src="" alt="" />
         <div style="flex:1;min-width:0;">
-          <div class="row" style="gap:8px;margin-bottom:4px;">
-            <span class="badge">BYK1LLA MUSIC CLIENT</span>
+          <div class="row" style="gap:6px;margin-bottom:4px;">
+            <span class="badge">DECK A • MAIN</span>
+            <button id="deckAEarBtn" class="small" onclick="if(state)setSetting('deck_a_ear',!state.deck_a_ear)">🎧</button>
+            <button id="deckASendBtn" class="small" onclick="if(state)setSetting('deck_a_send',!state.deck_a_send)">📡 ON AIR</button>
             <span id="musicStatus" style="font-size:12px;color:var(--muted);">Ready</span>
             <span id="queueBadge" class="badge" style="display:none;background:rgba(251,146,60,0.2);color:var(--orange);cursor:pointer;" onclick="api('queue_clear')" title="Click to clear queue"></span>
           </div>
           <div id="curTrack" class="ellipsis" style="font-size:16px;font-weight:700;">No track playing</div>
           <div id="curArtist" class="ellipsis" style="font-size:12px;color:var(--muted);"></div>
-          <div id="seekRow" class="row" style="margin-top:6px;display:none;">
-            <span id="curPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
-            <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
-            <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+          <div id="seekRow" style="margin-top:6px;display:none;flex-direction:column;gap:6px;">
+            <div class="row">
+              <span id="curPos" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+              <input type="range" id="seekSlider" min="0" max="100" value="0" style="flex:1;" />
+              <span id="curDur" style="font-size:11px;color:var(--muted);min-width:34px;">0:00</span>
+            </div>
+            <div class="row" style="gap:5px;">
+              <button class="small" onclick="api('seek_music',{delta:-10})">-10s</button>
+              <button class="small" onclick="api('seek_music',{delta:-5})">-5s</button>
+              <button class="small" onclick="api('seek_music',{delta:5})">+5s</button>
+              <button class="small" onclick="api('seek_music',{delta:10})">+10s</button>
+              <button class="small" onclick="if(state)setSetting('deck_a_cue',state.current_pos)">SET CUE</button>
+              <button id="deckACueJumpBtn" class="small primary-orange" onclick="if(state)api('seek_music',{seconds:state.deck_a_cue||0})">▶ CUE 0:00</button>
+              <input type="text" id="deckATimeInput" style="width:62px;padding:3px 6px;font-size:11px;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('seek_music','deckATimeInput')" />
+            </div>
           </div>
         </div>
       </div>
@@ -231,10 +244,12 @@
   </div>
 
   <!-- DJ MASHUP / DECK B -->
-  <div class="card" style="border-color:rgba(244,114,182,0.32);display:flex;flex-direction:column;gap:10px;">
+  <div id="deckBCard" class="card" style="border-color:rgba(244,114,182,0.32);display:flex;flex-direction:column;gap:10px;" ondragover="onDeckDragOver(event,'deckBCard')" ondragleave="onDeckDragLeave('deckBCard')" ondrop="onDeckDrop(event,'deck_b_play','deckBCard')">
     <div class="row between">
       <div class="row">
-        <span class="section-title" style="color:var(--pink);" data-i18n="deckBTitle">DJ MASHUP • DECK B (MIX OVER DECK A)</span>
+        <span class="section-title" style="color:var(--pink);" data-i18n="deckBTitle">DJ MASHUP • DECK B (DRAG TRACK HERE)</span>
+        <button id="deckBEarBtn" class="small" onclick="if(state)setSetting('deck_b_ear',!state.deck_b_ear)">🎧</button>
+        <button id="deckBSendBtn" class="small" onclick="if(state)setSetting('deck_b_send',!state.deck_b_send)">🎧 CUE Only</button>
         <span id="deckBStatus" style="font-size:11px;color:var(--pink);">Ready</span>
       </div>
       <div class="row">
@@ -259,6 +274,15 @@
         <input type="range" id="deckBSeekSlider" class="range-pink" min="0" max="100" value="0" style="flex:1;" />
         <span id="deckBDur" style="font-size:11px;color:var(--muted);">0:00</span>
       </div>
+    </div>
+    <div id="deckBCueRow" class="row" style="display:none;gap:5px;">
+      <button class="small" onclick="api('deck_b_seek',{delta:-10})">-10s</button>
+      <button class="small" onclick="api('deck_b_seek',{delta:-5})">-5s</button>
+      <button class="small" onclick="api('deck_b_seek',{delta:5})">+5s</button>
+      <button class="small" onclick="api('deck_b_seek',{delta:10})">+10s</button>
+      <button class="small" onclick="if(state)setSetting('deck_b_cue',state.deck_b_pos)">SET CUE</button>
+      <button id="deckBCueJumpBtn" class="small primary-orange" onclick="if(state)api('deck_b_seek',{seconds:state.deck_b_cue||0})">▶ CUE 0:00</button>
+      <input type="text" id="deckBTimeInput" style="width:62px;padding:3px 6px;font-size:11px;" placeholder="mm:ss" onkeydown="if(event.key==='Enter')jumpDeckTime('deck_b_seek','deckBTimeInput')" />
     </div>
     <div class="grid-4" style="align-items:center;">
       <div>
@@ -825,11 +849,32 @@ function renderAll(st) {
   document.getElementById('setVerTxt').textContent = 'v' + ver;
   if (document.getElementById('patchNotesModal').classList.contains('open')) renderPatchNotes(st.changelog_md || '');
 
+  // Deck A & B CUE / ON AIR buttons
+  const setCueBtn = (earId, sendId, earOn, sendOn) => {
+    const eb = document.getElementById(earId);
+    const sb = document.getElementById(sendId);
+    if (eb) {
+      eb.textContent = '🎧 ' + (lang === 'tr' ? 'Kulaklık' : 'Headphone');
+      eb.style.background = earOn ? 'rgba(34,211,238,0.22)' : '';
+      eb.style.color = earOn ? 'var(--cyan)' : 'var(--muted)';
+    }
+    if (sb) {
+      sb.textContent = sendOn ? '📡 ON AIR (Mic)' : ('🎧 ' + (lang === 'tr' ? 'Sadece Bana (CUE)' : 'CUE Only (Private)'));
+      sb.style.background = sendOn ? 'rgba(220,38,38,0.85)' : 'rgba(251,146,60,0.22)';
+      sb.style.color = sendOn ? '#fff' : 'var(--orange)';
+    }
+  };
+  setCueBtn('deckAEarBtn', 'deckASendBtn', st.deck_a_ear !== false, st.deck_a_send !== false);
+  setCueBtn('deckBEarBtn', 'deckBSendBtn', st.deck_b_ear !== false, !!st.deck_b_send);
+  document.getElementById('deckACueJumpBtn').textContent = '▶ CUE ' + fmtTime(st.deck_a_cue || 0);
+  document.getElementById('deckBCueJumpBtn').textContent = '▶ CUE ' + fmtTime(st.deck_b_cue || 0);
+
   // Deck B sync
   document.getElementById('deckBStatus').textContent = trStatus(st.deck_b_status || '');
   document.getElementById('deckBPauseBtn').textContent = st.deck_b_paused ? '▶' : '⏸';
   if (st.deck_b_title) {
     document.getElementById('deckBNowRow').style.display = 'flex';
+    document.getElementById('deckBCueRow').style.display = 'flex';
     document.getElementById('deckBTrack').textContent = st.deck_b_title;
     document.getElementById('deckBArtist').textContent = st.deck_b_artist || '';
     document.getElementById('deckBArt').src = st.deck_b_art || '';
@@ -847,6 +892,7 @@ function renderAll(st) {
     }
   } else {
     document.getElementById('deckBNowRow').style.display = 'none';
+    document.getElementById('deckBCueRow').style.display = 'none';
   }
   ['full','vocal','beat'].forEach(m => {
     const id = m === 'full' ? 'modeFullBtn' : (m === 'vocal' ? 'modeVocalBtn' : 'modeBeatBtn');
@@ -1031,7 +1077,7 @@ function renderAll(st) {
       lastListSig = sig;
       grid.innerHTML = filtered.map((tr, i) => {
         const isCur = st.current_track && tr.title === st.current_track;
-        return `<div class="track-card ${isCur?'playing':''}" onclick='api("play_track", ${JSON.stringify(tr)})' oncontextmenu='openTrackCtx(event, ${JSON.stringify(tr)})'>
+        return `<div class="track-card ${isCur?'playing':''}" draggable="true" ondragstart='onTrackDragStart(event, ${JSON.stringify(tr)})' onclick='api("play_track", ${JSON.stringify(tr)})' oncontextmenu='openTrackCtx(event, ${JSON.stringify(tr)})'>
           <span style="font-size:11px;color:var(--muted);width:18px;text-align:right;">${i+1}</span>
           <img class="track-art" src="${tr.art || ''}" alt="" />
           <div style="flex:1;min-width:0;">
@@ -1174,6 +1220,42 @@ window.addEventListener('keydown', e => {
     }
   }
 });
+
+let draggedTrack = null;
+function onTrackDragStart(e, tr) {
+  draggedTrack = tr;
+  e.dataTransfer?.setData('text/plain', JSON.stringify(tr));
+}
+function onDeckDragOver(e, cardId) {
+  e.preventDefault();
+  const el = document.getElementById(cardId);
+  if (el) el.style.boxShadow = cardId === 'deckACard' ? '0 0 0 2px var(--green)' : '0 0 0 2px var(--pink)';
+}
+function onDeckDragLeave(cardId) {
+  const el = document.getElementById(cardId);
+  if (el) el.style.boxShadow = '';
+}
+function onDeckDrop(e, endpoint, cardId) {
+  e.preventDefault();
+  onDeckDragLeave(cardId);
+  let tr = draggedTrack;
+  try { const raw = e.dataTransfer?.getData('text/plain'); if (raw) tr = JSON.parse(raw); } catch (_) {}
+  if (tr) api(endpoint, tr);
+  draggedTrack = null;
+}
+function jumpDeckTime(endpoint, inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const s = inp.value.trim();
+  let sec = NaN;
+  if (s.includes(':')) {
+    const parts = s.split(':').map(Number);
+    if (parts.length === 2 && !parts.some(isNaN)) sec = parts[0] * 60 + parts[1];
+  } else {
+    sec = Number(s);
+  }
+  if (!isNaN(sec) && sec >= 0) { api(endpoint, {seconds: sec}); inp.value = ''; }
+}
 
 let ctxTrack = null;
 function openTrackCtx(e, tr) {

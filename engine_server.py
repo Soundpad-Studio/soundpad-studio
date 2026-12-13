@@ -60,7 +60,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 GITHUB_REPO = "byk1lla/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
@@ -139,6 +139,12 @@ config = {
     "deck_b_pitch_semi": 0.0,
     "deck_b_mode": "full",
     "crossfader": 0.5,
+    "deck_a_ear": True,
+    "deck_a_send": True,
+    "deck_b_ear": True,
+    "deck_b_send": False,
+    "deck_a_cue": 0.0,
+    "deck_b_cue": 0.0,
     "noise_gate": 0.0,
     "limiter_enabled": True,
 }
@@ -1873,8 +1879,21 @@ def mixer_worker():
                 cf = max(0.0, min(1.0, float(config.get("crossfader", 0.5))))
                 a_cf = min(1.0, (1.0 - cf) * 2.0)
                 b_cf = min(1.0, cf * 2.0)
-                if deck_b_proc is not None or not deck_b_pcm_queue.empty():
-                    raw_music = raw_music * a_cf + raw_deck_b * b_cf
+                deck_a_ear = bool(config.get("deck_a_ear", True))
+                deck_a_send = bool(config.get("deck_a_send", True))
+                deck_b_ear = bool(config.get("deck_b_ear", True))
+                deck_b_send = bool(config.get("deck_b_send", False))
+
+                deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty())
+                # Deck B CUE-only (deck_b_send=False) ise crossfader'dan bağımsız kulaklığa tam gelsin, Discord'a 0 gitsin!
+                a_ear_mult = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_ear else 0.0
+                b_ear_mult = (b_cf if deck_b_send else 1.0) if deck_b_ear else 0.0
+                a_send_mult = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_send else 0.0
+                b_send_mult = b_cf if deck_b_send else 0.0
+
+                ear_music = (raw_music * a_ear_mult + raw_deck_b * b_ear_mult) * music_gain
+                dc_music = (raw_music * a_send_mult + raw_deck_b * b_send_mult) * dc_music_gain
+                raw_music = raw_music * a_ear_mult + raw_deck_b * b_ear_mult
 
                 with audio_lock:
                     still = []
@@ -1936,9 +1955,6 @@ def mixer_worker():
                             still.append(item)
 
                     active_sounds[:] = still
-
-                ear_music = raw_music * music_gain
-                dc_music = raw_music * dc_music_gain
 
                 ear_mix = bh_stereo + pad_stereo + ear_music + (mic_stereo if mic_monitor else 0.0)
                 send_mix = mic_stereo + bh_stereo + pad_stereo + dc_music
@@ -2075,6 +2091,12 @@ def build_state():
         "deck_b_pitch_semi": float(config.get("deck_b_pitch_semi", 0.0)),
         "deck_b_mode": str(config.get("deck_b_mode", "full")),
         "crossfader": float(config.get("crossfader", 0.5)),
+        "deck_a_ear": bool(config.get("deck_a_ear", True)),
+        "deck_a_send": bool(config.get("deck_a_send", True)),
+        "deck_b_ear": bool(config.get("deck_b_ear", True)),
+        "deck_b_send": bool(config.get("deck_b_send", False)),
+        "deck_a_cue": float(config.get("deck_a_cue", 0.0)),
+        "deck_b_cue": float(config.get("deck_b_cue", 0.0)),
         "deck_b_title": deck_b_title,
         "deck_b_artist": deck_b_artist,
         "deck_b_art": deck_b_art,
@@ -2155,6 +2177,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 "mic_echo", "mic_chorus", "mic_monitor",
                 "music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d",
                 "deck_b_gain", "deck_b_pitch_semi", "deck_b_mode", "crossfader",
+                "deck_a_ear", "deck_a_send", "deck_b_ear", "deck_b_send", "deck_a_cue", "deck_b_cue",
                 "noise_gate", "limiter_enabled", "stop_hotkey",
             ):
                 if k in body:
@@ -2252,7 +2275,10 @@ class APIHandler(BaseHTTPRequestHandler):
                 else:
                     music_paused = not music_paused
         elif path == "/seek_music":
-            sec = max(0.0, float(body.get("seconds") or 0.0))
+            if "delta" in body:
+                sec = max(0.0, current_music_pos + float(body.get("delta") or 0.0))
+            else:
+                sec = max(0.0, float(body.get("seconds") or 0.0))
             if current_music_title:
                 is_direct = current_music_query.startswith("http")
                 start_music_stream(
@@ -2298,7 +2324,10 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/deck_b_stop":
             stop_deck_b_stream(clear_info=True)
         elif path == "/deck_b_seek":
-            sec = max(0.0, float(body.get("seconds") or 0.0))
+            if "delta" in body:
+                sec = max(0.0, deck_b_pos + float(body.get("delta") or 0.0))
+            else:
+                sec = max(0.0, float(body.get("seconds") or 0.0))
             if deck_b_title:
                 is_direct = deck_b_query.startswith("http")
                 start_deck_b_stream(

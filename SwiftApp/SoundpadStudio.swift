@@ -187,6 +187,12 @@ struct StudioState: Codable {
     var deck_b_pitch_semi: Double
     var deck_b_mode: String
     var crossfader: Double
+    var deck_a_ear: Bool
+    var deck_a_send: Bool
+    var deck_b_ear: Bool
+    var deck_b_send: Bool
+    var deck_a_cue: Double
+    var deck_b_cue: Double
     var deck_b_title: String
     var deck_b_artist: String
     var deck_b_art: String
@@ -265,6 +271,12 @@ struct StudioState: Codable {
         deck_b_pitch_semi = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_pitch_semi)) ?? 0.0
         deck_b_mode = (try? c.decodeIfPresent(String.self, forKey: .deck_b_mode)) ?? "full"
         crossfader = (try? c.decodeIfPresent(Double.self, forKey: .crossfader)) ?? 0.5
+        deck_a_ear = (try? c.decodeIfPresent(Bool.self, forKey: .deck_a_ear)) ?? true
+        deck_a_send = (try? c.decodeIfPresent(Bool.self, forKey: .deck_a_send)) ?? true
+        deck_b_ear = (try? c.decodeIfPresent(Bool.self, forKey: .deck_b_ear)) ?? true
+        deck_b_send = (try? c.decodeIfPresent(Bool.self, forKey: .deck_b_send)) ?? false
+        deck_a_cue = (try? c.decodeIfPresent(Double.self, forKey: .deck_a_cue)) ?? 0.0
+        deck_b_cue = (try? c.decodeIfPresent(Double.self, forKey: .deck_b_cue)) ?? 0.0
         deck_b_title = (try? c.decodeIfPresent(String.self, forKey: .deck_b_title)) ?? ""
         deck_b_artist = (try? c.decodeIfPresent(String.self, forKey: .deck_b_artist)) ?? ""
         deck_b_art = (try? c.decodeIfPresent(String.self, forKey: .deck_b_art)) ?? ""
@@ -306,6 +318,36 @@ final class StudioStore: ObservableObject {
     @Published var deckBPitchSemi: Double = 0.0
     @Published var crossfader: Double = 0.5
     @Published var deckBSeekDraft: Double = 0.0
+    @Published var deckATimeJump: String = ""
+    @Published var deckBTimeJump: String = ""
+    @Published var isDeckADropTargeted: Bool = false
+    @Published var isDeckBDropTargeted: Bool = false
+
+    func parseTimestamp(_ raw: String) -> Double? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return nil }
+        if s.contains(":") {
+            let parts = s.split(separator: ":").compactMap { Double($0) }
+            if parts.count == 2 { return max(0, parts[0] * 60 + parts[1]) }
+            if parts.count == 3 { return max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]) }
+            return nil
+        }
+        return Double(s).map { max(0, $0) }
+    }
+
+    func handleTrackDrop(_ providers: [NSItemProvider], endpoint: String) -> Bool {
+        guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return false }
+        _ = provider.loadObject(ofClass: NSString.self) { [weak self] obj, _ in
+            guard let self = self,
+                  let str = obj as? String,
+                  let data = str.data(using: .utf8),
+                  let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            DispatchQueue.main.async {
+                self.post(endpoint, payload: dict)
+            }
+        }
+        return true
+    }
     @AppStorage("app_lang") var appLang: String = "en"
     func tr(_ en: String, _ tr: String) -> String { appLang == "tr" ? tr : en }
     func trPreset(_ id: String, _ fallback: String) -> String {
@@ -1218,13 +1260,35 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Text("BYK1LLA MUSIC CLIENT")
+                        Text("DECK A • MAIN")
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Color.green.opacity(0.2))
                             .foregroundColor(.green)
                             .cornerRadius(99)
+
+                        Button(action: { store.post("settings", payload: ["deck_a_ear": !st.deck_a_ear]) }) {
+                            Label(store.tr("Headphone", "Kulaklık"), systemImage: "headphones")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(st.deck_a_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
+                                .foregroundColor(st.deck_a_ear ? .cyan : .secondary)
+                                .cornerRadius(99)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: { store.post("settings", payload: ["deck_a_send": !st.deck_a_send]) }) {
+                            Label(st.deck_a_send ? "ON AIR (Mic)" : store.tr("CUE Only", "Sadece Bana"), systemImage: st.deck_a_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(st.deck_a_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.22))
+                                .foregroundColor(st.deck_a_send ? .white : .orange)
+                                .cornerRadius(99)
+                        }
+                        .buttonStyle(.plain)
                         Text(store.trStatus(st.music_status))
                             .font(.caption)
                             .foregroundColor(.secondary)
@@ -1278,6 +1342,40 @@ struct ContentView: View {
                             Text(formatTime(st.current_duration))
                                 .font(.caption2.monospacedDigit())
                                 .foregroundColor(.secondary)
+                        }
+
+                        HStack(spacing: 5) {
+                            ForEach([-10, -5, 5, 10], id: \.self) { delta in
+                                Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
+                                    store.post("seek_music", payload: ["delta": delta])
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                            }
+                            Button(store.tr("SET CUE", "CUE KAYDET")) {
+                                store.post("settings", payload: ["deck_a_cue": st.current_pos])
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.orange)
+                            .controlSize(.mini)
+
+                            Button("▶ CUE \(formatTime(st.deck_a_cue))") {
+                                store.post("seek_music", payload: ["seconds": st.deck_a_cue])
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.orange)
+                            .controlSize(.mini)
+
+                            TextField("mm:ss", text: $store.deckATimeJump)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.caption2.monospaced())
+                                .frame(width: 56)
+                                .onSubmit {
+                                    if let sec = store.parseTimestamp(store.deckATimeJump) {
+                                        store.post("seek_music", payload: ["seconds": sec])
+                                        store.deckATimeJump = ""
+                                    }
+                                }
                         }
                     }
                 }
@@ -1630,6 +1728,14 @@ struct ContentView: View {
                                     RoundedRectangle(cornerRadius: 12)
                                         .stroke(isCurrent ? Color.green.opacity(0.65) : Color.white.opacity(0.08), lineWidth: 1)
                                 )
+                                .onDrag {
+                                    let dict: [String: Any] = [
+                                        "id": item.id, "uri": item.uri ?? "", "title": item.title,
+                                        "artist": item.artist, "art": item.art, "duration": item.duration, "url": item.url,
+                                    ]
+                                    let jsonStr = (try? JSONSerialization.data(withJSONObject: dict)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                                    return NSItemProvider(object: jsonStr as NSString)
+                                }
                                 .contextMenu {
                                     Button {
                                         store.post("play_track", payload: [
@@ -1686,9 +1792,12 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.05))
+        .background(store.isDeckADropTargeted ? Color.green.opacity(0.14) : Color.white.opacity(0.05))
         .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.green.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(store.isDeckADropTargeted ? Color.green : Color.green.opacity(0.25), lineWidth: store.isDeckADropTargeted ? 2.5 : 1))
+        .onDrop(of: [.plainText], isTargeted: $store.isDeckADropTargeted) { providers in
+            store.handleTrackDrop(providers, endpoint: "play_track")
+        }
     }
 
     private func mixerGrid(_ st: StudioState) -> some View {
@@ -1733,9 +1842,31 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "dial.medium.fill")
                         .foregroundColor(.pink)
-                    Text(store.tr("DJ MASHUP • DECK B (MIX OVER DECK A)", "DJ MASHUP • DECK B (ŞARKI MİXLEME)"))
+                    Text(store.tr("DJ MASHUP • DECK B (DRAG TRACK HERE)", "DJ MASHUP • DECK B (ŞARKIYI BURAYA SÜRÜKLE)"))
                         .font(.caption.weight(.bold))
                         .foregroundColor(.secondary)
+
+                    Button(action: { store.post("settings", payload: ["deck_b_ear": !st.deck_b_ear]) }) {
+                        Label(store.tr("Headphone", "Kulaklık"), systemImage: "headphones")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(st.deck_b_ear ? Color.cyan.opacity(0.25) : Color.white.opacity(0.06))
+                            .foregroundColor(st.deck_b_ear ? .cyan : .secondary)
+                            .cornerRadius(99)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: { store.post("settings", payload: ["deck_b_send": !st.deck_b_send]) }) {
+                        Label(st.deck_b_send ? "ON AIR (Mic)" : store.tr("CUE Only (Private)", "Sadece Bana (CUE)"), systemImage: st.deck_b_send ? "antenna.radiowaves.left.and.right" : "ear.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(st.deck_b_send ? Color.red.opacity(0.85) : Color.orange.opacity(0.25))
+                            .foregroundColor(st.deck_b_send ? .white : .orange)
+                            .cornerRadius(99)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 Text(store.trStatus(st.deck_b_status))
@@ -1819,6 +1950,41 @@ struct ContentView: View {
                         }
                     }
                 }
+
+                HStack(spacing: 5) {
+                    ForEach([-10, -5, 5, 10], id: \.self) { delta in
+                        Button(delta > 0 ? "+\(delta)s" : "\(delta)s") {
+                            store.post("deck_b_seek", payload: ["delta": delta])
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
+                    Button(store.tr("SET CUE", "CUE KAYDET")) {
+                        store.post("settings", payload: ["deck_b_cue": st.deck_b_pos])
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .controlSize(.mini)
+
+                    Button("▶ CUE \(formatTime(st.deck_b_cue))") {
+                        store.post("deck_b_seek", payload: ["seconds": st.deck_b_cue])
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .controlSize(.mini)
+
+                    TextField("mm:ss", text: $store.deckBTimeJump)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption2.monospaced())
+                        .frame(width: 56)
+                        .onSubmit {
+                            if let sec = store.parseTimestamp(store.deckBTimeJump) {
+                                store.post("deck_b_seek", payload: ["seconds": sec])
+                                store.deckBTimeJump = ""
+                            }
+                        }
+                    Spacer()
+                }
             }
 
             HStack(spacing: 12) {
@@ -1893,9 +2059,12 @@ struct ContentView: View {
             }
         }
         .padding(14)
-        .background(Color.white.opacity(0.05))
+        .background(store.isDeckBDropTargeted ? Color.pink.opacity(0.16) : Color.white.opacity(0.05))
         .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.pink.opacity(0.30), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(store.isDeckBDropTargeted ? Color.pink : Color.pink.opacity(0.30), lineWidth: store.isDeckBDropTargeted ? 2.5 : 1))
+        .onDrop(of: [.plainText], isTargeted: $store.isDeckBDropTargeted) { providers in
+            store.handleTrackDrop(providers, endpoint: "deck_b_play")
+        }
     }
 
     private func fxSlider(

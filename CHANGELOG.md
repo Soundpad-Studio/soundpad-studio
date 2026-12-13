@@ -2,6 +2,22 @@
 
 ---
 
+## v1.4.0 (2026-12-13)
+
+### English
+- **Pro DJ CUE (Headphone Preview) vs ON AIR (Mic / Discord) Routing:** Independently toggle **Headphone** and **ON AIR (Mic)** on both Deck A and Deck B! Cue up Deck B privately in your headphones while Deck A plays live to Discord/Roblox, then switch Deck B **ON AIR** when your drop is ready.
+- **Drag & Drop Tracks to Deck A or Deck B:** Grab any search/playlist track and drop it directly onto **Deck A** or **Deck B** (works on macOS SwiftUI and Windows/Linux Web UI).
+- **DJ Timestamp & CUE Point Controls:** Jump `-10s`, `-5s`, `+5s`, `+10s`, type any exact `mm:ss` timestamp, and save/jump to a **CUE point (`SET CUE` / `▶ CUE`)** on both Deck A and Deck B.
+- **Prominent Card-Based Patch Notes:** Added a top-bar **What's New** button with clean, language-filtered release cards.
+
+### Türkçe
+- **Gerçek DJ Mikseri — Kulaklık CUE (Sadece Bana) & ON AIR (Discord/Mic) Yönlendirme:** Deck A ve Deck B için ayrı ayrı **Kulaklık** ve **ON AIR (Mic)** butonları! Deck A Discord/Roblox'ta canlı çalarken, Deck B'yi **Sadece Bana (CUE)** modunda kulaklığında dinleyip hazırlayabilir, tam zamanı gelince **ON AIR** açıp yayına verebilirsin.
+- **Sürükle-Bırak ile Deck A / Deck B'ye Şarkı Atma:** Arama veya playlist sonuçlarından herhangi bir şarkıyı tutup doğrudan **Deck A** veya **Deck B** üzerine sürükleyip bırakabilirsin (macOS + Windows/Linux).
+- **DJ Dakika/Saniye & CUE Noktası Kontrolleri:** Her iki deck'te **`-10s` `-5s` `+5s` `+10s`** atlama, **`mm:ss`** ile tam dakikaya gitme ve **`CUE KAYDET` / `▶ CUE`** ile anında drop noktasına dönme eklendi.
+- **Göz Önünde Kartlı Yama Notları:** Üst bara **`✨ Yama Notları`** butonu ve dile göre filtrelenmiş okunaklı sürüm kartları eklendi.
+
+---
+
 ## v1.3.0 (2026-12-13)
 
 ### English
