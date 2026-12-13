@@ -428,9 +428,9 @@ class LiveMicDSP:
 
         p1 = phases
         p2 = (phases + 0.5) % 1.0
-        # Üçgen pencere (Hann/Triangle crossfade) ile tıkırtısız geçiş
-        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
-        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+        # Pürüzsüz Hann kosinüs penceresi (köşesiz sıfır cızırtı!)
+        g1 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p1))
+        g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
 
         half_L = float(L // 2)
         r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
@@ -449,31 +449,38 @@ class LiveMicDSP:
     def _get_pb_board(self, reverb_amt, drive_amt, radio_mode, echo_amt=0.0, chorus_amt=0.0, phaser_mode=False, podcast_mode=False):
         if not HAS_PEDALBOARD:
             return None
-        sig = (round(reverb_amt, 2), round(drive_amt, 2), radio_mode, round(echo_amt, 2), round(chorus_amt, 2), phaser_mode, podcast_mode)
-        if sig == self._pb_sig and self._pb_board is not None:
-            return self._pb_board
-        chain = []
-        if podcast_mode:
-            chain.append(HighpassFilter(cutoff_frequency_hz=85.0))
-            chain.append(LowShelfFilter(cutoff_frequency_hz=140.0, gain_db=3.5, q=0.7))
-            chain.append(HighShelfFilter(cutoff_frequency_hz=6500.0, gain_db=3.0, q=0.7))
-            chain.append(PBCompressor(threshold_db=-18.0, ratio=3.5, attack_ms=8.0, release_ms=120.0))
-        if radio_mode:
-            chain.append(HighpassFilter(cutoff_frequency_hz=380.0))
-            chain.append(LowpassFilter(cutoff_frequency_hz=3100.0))
-        if phaser_mode:
-            chain.append(PBPhaser(rate_hz=0.8, depth=0.65, feedback=0.45, mix=0.55))
-        if chorus_amt > 0.02:
-            chain.append(PBChorus(rate_hz=1.4 + chorus_amt * 1.8, depth=min(0.9, 0.25 + chorus_amt * 0.65), mix=min(0.75, chorus_amt * 0.75)))
-        if drive_amt > 0.02:
-            chain.append(PBDistortion(drive_db=float(drive_amt * 24.0)))
-        if echo_amt > 0.02:
-            chain.append(PBDelay(delay_seconds=0.22 + echo_amt * 0.16, feedback=min(0.75, 0.25 + echo_amt * 0.45), mix=min(0.65, echo_amt * 0.6)))
-        if reverb_amt > 0.02:
-            room = min(0.96, 0.35 + reverb_amt * 0.6)
-            chain.append(PBReverb(room_size=room, damping=0.45, wet_level=min(0.85, reverb_amt * 0.75), dry_level=1.0))
-        self._pb_board = Pedalboard(chain) if chain else None
-        self._pb_sig = sig
+        # Sadece boolean topoloji değiştiğinde board'u yeniden kur; knob dönerken parametreleri yerinde (in-place) güncelle!
+        topo = (radio_mode, phaser_mode, podcast_mode)
+        if topo != self._pb_sig or self._pb_board is None:
+            chain = []
+            if podcast_mode:
+                chain.append(HighpassFilter(cutoff_frequency_hz=85.0))
+                chain.append(LowShelfFilter(cutoff_frequency_hz=140.0, gain_db=3.5, q=0.7))
+                chain.append(HighShelfFilter(cutoff_frequency_hz=6500.0, gain_db=3.0, q=0.7))
+                chain.append(PBCompressor(threshold_db=-18.0, ratio=3.5, attack_ms=8.0, release_ms=120.0))
+            if radio_mode:
+                chain.append(HighpassFilter(cutoff_frequency_hz=380.0))
+                chain.append(LowpassFilter(cutoff_frequency_hz=3100.0))
+            if phaser_mode:
+                chain.append(PBPhaser(rate_hz=0.8, depth=0.65, feedback=0.45, mix=0.55))
+            self._pb_chorus = PBChorus(rate_hz=1.4, depth=0.25, mix=0.0)
+            self._pb_drive = PBDistortion(drive_db=0.0)
+            self._pb_delay = PBDelay(delay_seconds=0.24, feedback=0.25, mix=0.0)
+            self._pb_reverb = PBReverb(room_size=0.4, damping=0.45, wet_level=0.0, dry_level=0.92)
+            chain.extend([self._pb_chorus, self._pb_drive, self._pb_delay, self._pb_reverb])
+            self._pb_board = Pedalboard(chain)
+            self._pb_sig = topo
+
+        # Yerinde (in-place) pürüzsüz parametre güncelleme — sıfır cızırtı!
+        self._pb_chorus.rate_hz = float(1.4 + chorus_amt * 1.8)
+        self._pb_chorus.depth = float(min(0.85, 0.25 + chorus_amt * 0.60))
+        self._pb_chorus.mix = float(min(0.70, chorus_amt * 0.70)) if chorus_amt > 0.01 else 0.0
+        self._pb_drive.drive_db = float(drive_amt * 20.0) if drive_amt > 0.01 else 0.0
+        self._pb_delay.feedback = float(min(0.70, 0.22 + echo_amt * 0.42))
+        self._pb_delay.mix = float(min(0.60, echo_amt * 0.55)) if echo_amt > 0.01 else 0.0
+        self._pb_reverb.room_size = float(min(0.95, 0.35 + reverb_amt * 0.58))
+        self._pb_reverb.wet_level = float(min(0.78, reverb_amt * 0.68)) if reverb_amt > 0.01 else 0.0
+        self._pb_reverb.dry_level = float(max(0.72, 1.0 - reverb_amt * 0.22))
         return self._pb_board
 
     def process(self, block: np.ndarray) -> np.ndarray:
@@ -558,7 +565,8 @@ class LiveMicDSP:
             crushed = np.repeat(crushed, step_hold, axis=0)[:n]
             x = np.round(crushed * levels_q) / levels_q
 
-        return np.clip(x, -1.0, 1.0).astype(np.float32)
+        # Yumuşak soft-knee limiter — hard clip cızırtısını tamamen önler!
+        return (np.tanh(x * 0.90) / 0.7163).astype(np.float32)
 
 
 mic_dsp = LiveMicDSP(SAMPLE_RATE)
@@ -589,8 +597,8 @@ class LiveMusicDSP:
 
         p1 = phases
         p2 = (phases + 0.5) % 1.0
-        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
-        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+        g1 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p1))
+        g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
 
         half_L = float(L // 2)
         r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
@@ -609,29 +617,31 @@ class LiveMusicDSP:
     def _get_pb_board(self, reverb_amt, bass_amt, lowpass_amt, lofi_mode, phaser_mode=False, drive_mode=False, phone_mode=False):
         if not HAS_PEDALBOARD:
             return None
-        sig = (round(reverb_amt, 2), round(bass_amt, 2), round(lowpass_amt, 2), lofi_mode, phaser_mode, drive_mode, phone_mode)
-        if sig == self._pb_sig and self._pb_board is not None:
-            return self._pb_board
-        chain = []
-        if lofi_mode or phone_mode:
-            chain.append(HighpassFilter(cutoff_frequency_hz=360.0 if phone_mode else 320.0))
-        if phone_mode:
-            chain.append(LowpassFilter(cutoff_frequency_hz=3000.0))
-            chain.append(PBDistortion(drive_db=5.5))
-        if bass_amt > 0.02:
-            chain.append(LowShelfFilter(cutoff_frequency_hz=125.0, gain_db=float(bass_amt * (18.0 if drive_mode else 14.0)), q=0.8))
-        if drive_mode:
-            chain.append(PBDistortion(drive_db=14.0))
-        if phaser_mode:
-            chain.append(PBPhaser(rate_hz=0.45, depth=0.72, feedback=0.5, mix=0.55))
-        if lowpass_amt > 0.02:
-            cutoff = 18000.0 * ((380.0 / 18000.0) ** lowpass_amt)
-            chain.append(LowpassFilter(cutoff_frequency_hz=float(cutoff)))
-        if reverb_amt > 0.02:
-            room = min(0.97, 0.35 + reverb_amt * 0.60)
-            chain.append(PBReverb(room_size=room, damping=0.38, wet_level=min(0.85, reverb_amt * 0.68), dry_level=1.0))
-        self._pb_board = Pedalboard(chain) if chain else None
-        self._pb_sig = sig
+        topo = (lofi_mode, phaser_mode, drive_mode, phone_mode)
+        if topo != self._pb_sig or self._pb_board is None:
+            chain = []
+            if lofi_mode or phone_mode:
+                chain.append(HighpassFilter(cutoff_frequency_hz=360.0 if phone_mode else 320.0))
+            if phone_mode:
+                chain.append(LowpassFilter(cutoff_frequency_hz=3000.0))
+                chain.append(PBDistortion(drive_db=5.0))
+            if drive_mode:
+                chain.append(PBDistortion(drive_db=10.5))
+            if phaser_mode:
+                chain.append(PBPhaser(rate_hz=0.45, depth=0.72, feedback=0.5, mix=0.55))
+            self._pb_bass = LowShelfFilter(cutoff_frequency_hz=125.0, gain_db=0.0, q=0.75)
+            self._pb_lp = LowpassFilter(cutoff_frequency_hz=19500.0)
+            self._pb_reverb = PBReverb(room_size=0.4, damping=0.40, wet_level=0.0, dry_level=0.92)
+            chain.extend([self._pb_bass, self._pb_lp, self._pb_reverb])
+            self._pb_board = Pedalboard(chain)
+            self._pb_sig = topo
+
+        self._pb_bass.gain_db = float(min(12.0, bass_amt * (12.0 if drive_mode else 10.5))) if bass_amt > 0.01 else 0.0
+        cutoff = 19500.0 * ((380.0 / 19500.0) ** lowpass_amt) if lowpass_amt > 0.01 else 19500.0
+        self._pb_lp.cutoff_frequency_hz = float(cutoff)
+        self._pb_reverb.room_size = float(min(0.95, 0.35 + reverb_amt * 0.58))
+        self._pb_reverb.wet_level = float(min(0.75, reverb_amt * 0.62)) if reverb_amt > 0.01 else 0.0
+        self._pb_reverb.dry_level = float(max(0.72, 1.0 - reverb_amt * 0.22))
         return self._pb_board
 
     def process(self, block: np.ndarray) -> np.ndarray:
@@ -678,7 +688,8 @@ class LiveMusicDSP:
             x[:, 0] *= left_gain
             x[:, 1] *= right_gain
 
-        return x
+        # Soft-knee headroom koruması — bass + reverb üst üste gelince cızırtı/clipping yapmaz!
+        return (np.tanh(x * 0.88) / 0.7064).astype(np.float32)
 
 
 music_dsp = LiveMusicDSP(SAMPLE_RATE)
@@ -706,8 +717,8 @@ class LiveDeckBDSP:
         self.ps_phase = float((self.ps_phase + n * step) % 1.0)
         p1 = phases
         p2 = (phases + 0.5) % 1.0
-        g1 = 1.0 - np.abs(2.0 * p1 - 1.0)
-        g2 = 1.0 - np.abs(2.0 * p2 - 1.0)
+        g1 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p1))
+        g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
         half_L = float(L // 2)
         r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
         r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
@@ -752,7 +763,8 @@ class LiveDeckBDSP:
                 x = board(x, self.sr, reset=False)
             except Exception:
                 pass
-        return x
+        # Soft-knee headroom koruması — bass + reverb üst üste gelince cızırtı/clipping yapmaz!
+        return (np.tanh(x * 0.88) / 0.7064).astype(np.float32)
 
 
 deck_b_dsp = LiveDeckBDSP(SAMPLE_RATE)
