@@ -490,10 +490,12 @@
 
     <div class="mini-card">
       <div class="section-title" style="margin-bottom:8px;" data-i18n="feedbackTitle">FEEDBACK & BUG REPORTS</div>
-      <div class="row">
-        <button class="primary-red small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md','_blank')">🐞 <span data-i18n="reportBug">Report a Bug</span></button>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="primary-red small" onclick="openPrefilledBugReport()">🐞 <span data-i18n="reportBug">Report Bug (With Logs)</span></button>
+        <button class="small" onclick="api('open_bug_log')">📄 Bug Log (.txt)</button>
+        <button class="small" onclick="copyEngineLogs()">📋 Copy Logs</button>
         <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md','_blank')">✨ <span data-i18n="giveFeedback">Give Feedback / Feature</span></button>
-        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio','_blank')">↗ GitHub</button>
+        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues','_blank')">↗ GitHub Issues</button>
       </div>
     </div>
 
@@ -1371,6 +1373,22 @@ function toggleMixRecording() {
 function toggleAutoMix() {
   if (state && !state.automix_active) setMixMode(true);
   api('playlist_automix');
+}
+
+function copyEngineLogs() {
+  const ver = (state && state.version) || '1.6.0';
+  const plat = (state && state.platform) || navigator.platform;
+  const logs = (state && state.engine_logs) || 'No error logs.';
+  navigator.clipboard?.writeText(`Soundpad Studio v${ver} | ${plat}\n\n${logs}`);
+}
+
+function openPrefilledBugReport() {
+  const ver = (state && state.version) || '1.6.0';
+  const plat = (state && state.platform) || navigator.platform;
+  const logs = ((state && state.engine_logs) || 'No error logs').slice(-1200);
+  const body = `### Describe the bug\n(Please describe what happened)\n\n### Environment\n- **OS:** ${plat}\n- **App Version:** v${ver}\n\n### Engine Logs\n\`\`\`text\n${logs}\n\`\`\``;
+  const url = `https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md&title=${encodeURIComponent('[Bug] ')}&body=${encodeURIComponent(body)}`;
+  window.open(url, '_blank');
 }
 
 let isMixMode = localStorage.getItem('sp_mix_mode') === '1';

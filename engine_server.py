@@ -2495,6 +2495,38 @@ def stop_mix_recording():
         t.join(timeout=8.0)
 
 
+def open_bug_log_file():
+    """Write a clean, secret-free diagnostic bug_report.txt and open it in the OS default text viewer."""
+    report_path = os.path.join(tempfile.gettempdir(), "soundpad_studio_bug_report.txt")
+    lines = [
+        f"Soundpad Studio Diagnostic Bug Report",
+        f"=====================================",
+        f"Version:   v{APP_VERSION}",
+        f"Platform:  {PLATFORM_NAME} ({sys.platform})",
+        f"Python:    {sys.version.split()[0]}",
+        f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}",
+        f"Mixer:     {last_mixer_status}",
+        f"Audio Dev: out={config.get('out_device')} send={config.get('send_device')} mic={config.get('mic_device')} send_enabled={config.get('send_enabled')}",
+        "",
+        "--- Recent Engine Logs (last 120 lines) ---",
+        _get_engine_logs(120) or "(no engine logs recorded yet)",
+        "",
+    ]
+    try:
+        with open(report_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", report_path])
+        elif os.name == "nt":
+            subprocess.Popen(["notepad", report_path])
+        else:
+            subprocess.Popen(["xdg-open", report_path])
+        return report_path
+    except Exception as e:
+        log_engine(f"Bug log açılamadı: {e}")
+        return ""
+
+
 def open_recordings_folder():
     os.makedirs(RECORDINGS_DIR, exist_ok=True)
     try:
@@ -3387,6 +3419,8 @@ class APIHandler(BaseHTTPRequestHandler):
             stop_mix_recording()
         elif path == "/open_recordings":
             open_recordings_folder()
+        elif path == "/open_bug_log":
+            open_bug_log_file()
         elif path == "/playlist_automix":
             if body.get("enabled") is False or (body.get("enabled") is None and automix_active):
                 stop_playlist_automix()

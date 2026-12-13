@@ -3446,17 +3446,57 @@ struct SettingsSheetView: View {
                     .font(.caption.bold())
                     .foregroundColor(.secondary)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Button(action: {
-                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md") {
+                        let rawLogs = (cur.engine_logs ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let snippet = String(rawLogs.suffix(1200))
+                        let osVer = ProcessInfo.processInfo.operatingSystemVersionString
+                        let body = """
+                        ### Describe the bug
+                        (Please describe what happened)
+
+                        ### Environment
+                        - **OS:** macOS \(osVer)
+                        - **App Version:** v\(cur.version)
+
+                        ### Engine Logs
+                        ```text
+                        \(snippet.isEmpty ? "No error logs" : snippet)
+                        ```
+                        """
+                        var comps = URLComponents(string: "https://github.com/byk1lla/soundpad-studio/issues/new")
+                        comps?.queryItems = [
+                            URLQueryItem(name: "template", value: "bug_report.md"),
+                            URLQueryItem(name: "title", value: "[Bug] "),
+                            URLQueryItem(name: "body", value: body),
+                        ]
+                        if let url = comps?.url {
                             NSWorkspace.shared.open(url)
                         }
                     }) {
-                        Label(store.tr("Report a Bug", "Hata Bildir"), systemImage: "ladybug.fill")
+                        Label(store.tr("Report Bug (With Logs)", "Hata Bildir (Loglu)"), systemImage: "ladybug.fill")
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
 
+                    Button(action: { store.post("open_bug_log") }) {
+                        Label(store.tr("Open bug_report.txt", "Bug Logunu Aç (.txt)"), systemImage: "doc.text.magnifyingglass")
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(action: {
+                        let osVer = ProcessInfo.processInfo.operatingSystemVersionString
+                        let rawLogs = (cur.engine_logs ?? "").isEmpty ? "No error logs." : (cur.engine_logs ?? "")
+                        let report = "Soundpad Studio v\(cur.version) | macOS \(osVer)\n\n\(rawLogs)"
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(report, forType: .string)
+                    }) {
+                        Label(store.tr("Copy Logs", "Logları Kopyala"), systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                HStack(spacing: 8) {
                     Button(action: {
                         if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md") {
                             NSWorkspace.shared.open(url)
@@ -3467,11 +3507,11 @@ struct SettingsSheetView: View {
                     .buttonStyle(.bordered)
 
                     Button(action: {
-                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio") {
+                        if let url = URL(string: "https://github.com/byk1lla/soundpad-studio/issues") {
                             NSWorkspace.shared.open(url)
                         }
                     }) {
-                        Label("GitHub", systemImage: "arrow.up.right.square")
+                        Label(store.tr("All GitHub Issues", "Tüm GitHub Issues"), systemImage: "arrow.up.right.square")
                     }
                     .buttonStyle(.bordered)
                 }
