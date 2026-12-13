@@ -9,6 +9,8 @@
     --accent: #22d38a;
     --accent-b: #f43f5e;
     --amber: #f59e0b;
+    --card-alpha: 0.78;
+    --card-radius: 22px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -23,6 +25,9 @@
     align-items: flex-start;
     justify-content: flex-start;
   }
+  body.font-mono, body.font-mono * { font-family: "SF Mono", "JetBrains Mono", Menlo, monospace !important; }
+  body.font-rounded, body.font-rounded * { font-family: "SF Pro Rounded", "Arial Rounded MT Bold", ui-rounded, sans-serif !important; }
+  body.font-serif, body.font-serif * { font-family: "New York", Georgia, "Times New Roman", serif !important; }
   body.bg-dark {
     background: radial-gradient(circle at 20% 20%, #111827, #05070d);
   }
@@ -130,12 +135,12 @@
     letter-spacing: -1px;
   }
 
-  /* Glassmorphism Now-Playing HUD */
+  /* Glassmorphism Now-Playing HUD + Themes & Patterns */
   .hud {
     width: 390px;
     padding: 16px 20px;
-    border-radius: 22px;
-    background: rgba(10, 12, 22, 0.78);
+    border-radius: var(--card-radius);
+    background: rgba(10, 12, 22, var(--card-alpha));
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border: 1px solid rgba(255, 255, 255, 0.14);
@@ -143,6 +148,27 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  body.theme-neon .hud, body.theme-neon .el-fx, body.theme-neon .el-pad, body.theme-neon .el-vis {
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 42%, transparent), 0 14px 34px rgba(0,0,0,0.6);
+  }
+  body.theme-gradient .hud, body.theme-gradient .el-fx, body.theme-gradient .el-pad {
+    background: linear-gradient(135deg, rgba(12, 16, 30, var(--card-alpha)), color-mix(in srgb, var(--accent) 26%, rgba(12, 16, 30, var(--card-alpha))));
+    border-color: color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.2));
+  }
+  body.theme-dots .hud, body.theme-dots .el-fx, body.theme-dots .el-pad {
+    background-color: rgba(10, 12, 22, var(--card-alpha));
+    background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1.2px, transparent 1.2px);
+    background-size: 12px 12px;
+  }
+  body.theme-stripes .hud, body.theme-stripes .el-fx, body.theme-stripes .el-pad {
+    background-color: rgba(10, 12, 22, var(--card-alpha));
+    background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 0 6px, transparent 6px 14px);
+  }
+  body.theme-solid .hud {
+    background: rgba(10, 12, 18, 0.98);
+    backdrop-filter: none;
   }
   .hud-top {
     display: flex;
@@ -361,13 +387,25 @@
   const alwaysShow = params.get('always') === '1';
   const layoutMode = (params.get('layout') || 'card').toLowerCase();
   const accentOverride = (params.get('accent') || 'auto').toLowerCase();
+  const themeMode = (params.get('theme') || 'glass').toLowerCase();
+  const fontMode = (params.get('font') || 'system').toLowerCase();
+  const alphaVal = Math.max(0.35, Math.min(1.0, parseFloat(params.get('alpha') || '0.78') || 0.78));
+  const radiusVal = Math.max(6, Math.min(28, parseFloat(params.get('radius') || '22') || 22));
+  document.body.classList.add('theme-' + themeMode);
+  document.body.classList.add('font-' + fontMode);
+  document.documentElement.style.setProperty('--card-alpha', String(alphaVal));
+  document.documentElement.style.setProperty('--card-radius', `${radiusVal}px`);
   const accentMap = {
     green: '#22d38a',
     purple: '#c084fc',
     cyan: '#22d3ee',
     rose: '#fb7185',
     amber: '#fbbf24',
+    white: '#f8fafc',
   };
+  if (accentMap[accentOverride]) {
+    document.documentElement.style.setProperty('--accent', accentMap[accentOverride]);
+  }
 
   const stage = document.getElementById('stage');
   if (!showNp) stage.style.display = 'none';

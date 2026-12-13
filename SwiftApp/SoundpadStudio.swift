@@ -382,6 +382,10 @@ final class StudioStore: ObservableObject {
     @Published var overlayScale: Double = 1.0
     @Published var overlayLayout: String = "card"
     @Published var overlayAccent: String = "auto"
+    @Published var overlayTheme: String = "glass"
+    @Published var overlayFont: String = "system"
+    @Published var overlayAlpha: Double = 0.78
+    @Published var overlayRadius: Double = 22.0
     @Published var overlayShowVinyl: Bool = true
     @Published var overlayShowSpec: Bool = true
     @Published var overlayShowProg: Bool = true
@@ -422,6 +426,10 @@ final class StudioStore: ObservableObject {
         if abs(overlayScale - 1.0) > 0.04 { qs.append(String(format: "scale=%.2f", overlayScale)) }
         if overlayLayout != "card" { qs.append("layout=\(overlayLayout)") }
         if overlayAccent != "auto" { qs.append("accent=\(overlayAccent)") }
+        if overlayTheme != "glass" { qs.append("theme=\(overlayTheme)") }
+        if overlayFont != "system" { qs.append("font=\(overlayFont)") }
+        if abs(overlayAlpha - 0.78) > 0.03 { qs.append(String(format: "alpha=%.2f", overlayAlpha)) }
+        if abs(overlayRadius - 22.0) > 0.5 { qs.append("radius=\(Int(round(overlayRadius)))") }
         if !overlayShowVinyl { qs.append("vinyl=0") }
         if !overlayShowSpec { qs.append("spec=0") }
         if !overlayShowProg { qs.append("prog=0") }
@@ -1769,6 +1777,16 @@ struct ContentView: View {
         let artistTxt = st.current_artist.isEmpty ? "Sade" : st.current_artist
         let dur = max(1.0, st.current_duration)
         let pct = st.current_duration > 0 ? min(1.0, max(0.0, st.current_pos / dur)) : 0.42
+        let cardDesign: Font.Design = {
+            switch store.overlayFont {
+            case "mono": return .monospaced
+            case "rounded": return .rounded
+            case "serif": return .serif
+            default: return .default
+            }
+        }()
+        let cardAlpha = store.overlayTheme == "solid" ? 0.98 : store.overlayAlpha
+        let cardCorner = CGFloat(max(4.0, store.overlayRadius * 0.5))
         return HStack(spacing: 8) {
             ZStack(alignment: .leading) {
                 if store.overlayShowVinyl {
@@ -1815,11 +1833,11 @@ struct ContentView: View {
                         .foregroundColor(.white.opacity(0.5))
                 }
                 Text(titleTxt)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .bold, design: cardDesign))
                     .foregroundColor(.white)
                     .lineLimit(1)
                 Text(artistTxt)
-                    .font(.system(size: 7, weight: .medium))
+                    .font(.system(size: 7, weight: .medium, design: cardDesign))
                     .foregroundColor(.white.opacity(0.75))
                     .lineLimit(1)
 
@@ -1847,10 +1865,21 @@ struct ContentView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 7)
-        .background(Color(red: 0.05, green: 0.06, blue: 0.11).opacity(0.86))
-        .cornerRadius(11)
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.white.opacity(0.18), lineWidth: 1))
-        .shadow(color: .black.opacity(0.65), radius: 8, y: 4)
+        .background(
+            Group {
+                if store.overlayTheme == "gradient" {
+                    LinearGradient(colors: [Color(red: 0.05, green: 0.06, blue: 0.12).opacity(cardAlpha), accent.opacity(0.32 * cardAlpha)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                } else {
+                    Color(red: 0.05, green: 0.06, blue: 0.11).opacity(cardAlpha)
+                }
+            }
+        )
+        .cornerRadius(cardCorner)
+        .overlay(
+            RoundedRectangle(cornerRadius: cardCorner)
+                .stroke(store.overlayTheme == "neon" ? accent : Color.white.opacity(0.18), lineWidth: store.overlayTheme == "neon" ? 1.5 : 1)
+        )
+        .shadow(color: store.overlayTheme == "neon" ? accent.opacity(0.45) : .black.opacity(0.65), radius: store.overlayTheme == "neon" ? 10 : 8, y: 4)
     }
 
     private func streamerElementsView(_ st: StudioState) -> some View {
@@ -1869,6 +1898,7 @@ struct ContentView: View {
             case "cyan": return .cyan
             case "rose": return .pink
             case "amber": return .orange
+            case "white": return .white
             default: return .green
             }
         }()
@@ -2072,9 +2102,10 @@ struct ContentView: View {
                                     Text("Cyan").tag("cyan")
                                     Text("Rose").tag("rose")
                                     Text("Amber").tag("amber")
+                                    Text("White").tag("white")
                                 }
                                 .labelsHidden()
-                                .frame(width: 105)
+                                .frame(width: 95)
                             }
 
                             VStack(alignment: .leading, spacing: 3) {
@@ -2082,7 +2113,51 @@ struct ContentView: View {
                                     .font(.caption2.bold())
                                     .foregroundColor(.secondary)
                                 Slider(value: $store.overlayScale, in: 0.6...1.8, step: 0.05)
-                                    .frame(width: 110)
+                                    .frame(width: 100)
+                            }
+                        }
+
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Pattern", "Desen / Stil")).font(.caption2.bold()).foregroundColor(.secondary)
+                                Picker("", selection: $store.overlayTheme) {
+                                    Text(store.tr("Glass", "Buzlu Cam")).tag("glass")
+                                    Text("Cyber Neon").tag("neon")
+                                    Text(store.tr("Gradient", "Gradyan")).tag("gradient")
+                                    Text(store.tr("Dot Matrix", "Noktalı")).tag("dots")
+                                    Text(store.tr("Stripes", "Çizgili")).tag("stripes")
+                                    Text(store.tr("Matte", "Mat Siyah")).tag("solid")
+                                }
+                                .labelsHidden()
+                                .frame(width: 105)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Font", "Yazı Tipi")).font(.caption2.bold()).foregroundColor(.secondary)
+                                Picker("", selection: $store.overlayFont) {
+                                    Text("Modern").tag("system")
+                                    Text("Mono").tag("mono")
+                                    Text("Rounded").tag("rounded")
+                                    Text("Serif").tag("serif")
+                                }
+                                .labelsHidden()
+                                .frame(width: 95)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Alpha (\(Int(round(store.overlayAlpha * 100)))%)", "Saydamlık (%\(Int(round(store.overlayAlpha * 100))))"))
+                                    .font(.caption2.bold())
+                                    .foregroundColor(.secondary)
+                                Slider(value: $store.overlayAlpha, in: 0.35...1.0, step: 0.05)
+                                    .frame(width: 95)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(store.tr("Radius (\(Int(round(store.overlayRadius))))", "Köşe (\(Int(round(store.overlayRadius))))"))
+                                    .font(.caption2.bold())
+                                    .foregroundColor(.secondary)
+                                Slider(value: $store.overlayRadius, in: 6...28, step: 2)
+                                    .frame(width: 85)
                             }
                         }
 
