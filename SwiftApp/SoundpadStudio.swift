@@ -1083,12 +1083,20 @@ struct RotaryKnob: View {
                     .rotationEffect(.degrees(-135 + norm * 270))
             }
             .contentShape(Circle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.openHand.set()
+                } else if anchor.startVal == nil {
+                    NSCursor.arrow.set()
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { g in
                         if anchor.startVal == nil {
                             anchor.startVal = value
                             onDragState(true)
+                            NSCursor.closedHand.set()
                         }
                         let span = range.upperBound - range.lowerBound
                         let delta = Double(-g.translation.height) / 110.0 * span
@@ -1099,6 +1107,7 @@ struct RotaryKnob: View {
                     .onEnded { _ in
                         anchor.startVal = nil
                         onDragState(false)
+                        NSCursor.openHand.set()
                         onCommit(value)
                     }
             )
@@ -2395,9 +2404,13 @@ struct ContentView: View {
                         Text("A").font(.caption2.weight(.black)).foregroundColor(.green)
                         Slider(value: $store.crossfader, in: 0...1, step: 0.02) { editing in
                             store.setDragging(editing)
+                            if editing { NSCursor.closedHand.set() } else { NSCursor.openHand.set() }
                             store.post("settings", payload: ["crossfader": store.crossfader])
                         }
                         .tint(.pink)
+                        .onHover { hovering in
+                            if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+                        }
                         .onChange(of: store.crossfader) { _, v in
                             store.post("settings", payload: ["crossfader": v])
                         }
@@ -2457,9 +2470,10 @@ struct ContentView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.pink.opacity(0.24), lineWidth: 1))
             }
 
-            HStack(spacing: 10) {
-                // AUTO-DJ BUTTON (ALWAYS VISIBLE IN MIX MODE)
-                HStack(spacing: 6) {
+            // STUDIO BOTTOM STRIP: AUTO-DJ + MIX RECORDER (CLEAN GLASS CARDS)
+            HStack(spacing: 12) {
+                // AUTO-DJ CARD
+                HStack(spacing: 8) {
                     Button(action: { store.post("playlist_automix") }) {
                         Label(
                             st.automix_active
@@ -2467,58 +2481,66 @@ struct ContentView: View {
                                 : store.tr("Auto-DJ (BPM Mix)", "Auto-DJ (BPM Mix)"),
                             systemImage: st.automix_active ? "stop.fill" : "sparkles"
                         )
-                        .font(.caption2.bold())
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 4)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(st.automix_active ? .red : .purple)
-                    .controlSize(.small)
+                    .controlSize(.regular)
 
                     if st.automix_active {
                         Button(action: { store.post("playlist_automix_next") }) {
                             Label(store.tr("Mix Next", "Şimdi Geç"), systemImage: "forward.end.fill")
-                                .font(.caption2.bold())
+                                .font(.system(size: 12, weight: .bold))
                         }
                         .buttonStyle(.bordered)
                         .tint(.pink)
-                        .controlSize(.small)
+                        .controlSize(.regular)
                     }
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.purple.opacity(0.10))
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.purple.opacity(0.32), lineWidth: 1))
 
-                Divider().frame(height: 18)
-
-                // MIX RECORDER (CLEAN COMPACT PILLS — NO OVERLAP)
-                HStack(spacing: 6) {
+                // MIX RECORDER CARD
+                HStack(spacing: 10) {
                     Image(systemName: st.recording_active ? "record.circle.fill" : "waveform.badge.mic")
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundColor(st.recording_active ? .red : .pink)
-                    Text(store.tr("Rec", "Kayıt"))
-                        .font(.caption2.bold())
-                        .foregroundColor(.secondary)
+                    Text(store.tr("Mix Recorder", "Mix Kayıt"))
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.primary)
 
-                    HStack(spacing: 2) {
+                    HStack(spacing: 3) {
                         Button("MP3") { store.recordFormat = "mp3" }
                             .buttonStyle(.plain)
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .font(.system(size: 11, weight: .bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
                             .background(store.recordFormat == "mp3" ? Color.blue : Color.white.opacity(0.08))
                             .foregroundColor(store.recordFormat == "mp3" ? .white : .secondary)
-                            .cornerRadius(6)
+                            .cornerRadius(7)
                             .disabled(st.recording_active)
 
                         Button("WAV") { store.recordFormat = "wav" }
                             .buttonStyle(.plain)
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .font(.system(size: 11, weight: .bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
                             .background(store.recordFormat == "wav" ? Color.blue : Color.white.opacity(0.08))
                             .foregroundColor(store.recordFormat == "wav" ? .white : .secondary)
-                            .cornerRadius(6)
+                            .cornerRadius(7)
                             .disabled(st.recording_active)
                     }
+                    .padding(2)
+                    .background(Color.black.opacity(0.35))
+                    .cornerRadius(8)
 
                     Button(action: { store.recordIncludeMic.toggle() }) {
-                        Label(store.tr("Mic", "Mik"), systemImage: store.recordIncludeMic ? "checkmark.square.fill" : "square")
-                            .font(.system(size: 10, weight: .semibold))
+                        Label(store.tr("+ Mic", "+ Mik"), systemImage: store.recordIncludeMic ? "checkmark.square.fill" : "square")
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundColor(store.recordIncludeMic ? .cyan : .secondary)
                     }
                     .buttonStyle(.plain)
@@ -2540,68 +2562,80 @@ struct ContentView: View {
                                 : store.tr("REC MIX", "MİXİ KAYDET"),
                             systemImage: st.recording_active ? "stop.fill" : "record.circle"
                         )
-                        .font(.caption2.bold())
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 4)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(st.recording_active ? .red : .pink)
-                    .controlSize(.small)
+                    .controlSize(.regular)
 
                     Button(action: { store.post("open_recordings") }) {
                         Label(store.tr("Folder", "Klasör"), systemImage: "folder.fill")
-                            .font(.caption2)
+                            .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.regular)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.pink.opacity(0.08))
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.pink.opacity(0.28), lineWidth: 1))
 
                 Spacer(minLength: 4)
 
                 if !st.automix_status.isEmpty {
                     Text(st.automix_status)
-                        .font(.caption2.bold())
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundColor(.purple)
                         .lineLimit(1)
                 } else if !st.recording_status.isEmpty {
                     Text(st.recording_status)
-                        .font(.caption2)
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundColor(st.recording_active ? .red : .green)
                         .lineLimit(1)
                 }
             }
 
-            // SMART TIMESTAMP MIX BAR (A mm:ss -> B mm:ss + Fade + BPM Sync)
-            HStack(spacing: 8) {
-                Label(store.tr("Smart Mix:", "Akıllı Mix:"), systemImage: "bolt.fill")
-                    .font(.caption2.bold())
+            // SMART TIMESTAMP MIX STUDIO CARD (A mm:ss -> B mm:ss + Fade + BPM Sync)
+            HStack(spacing: 12) {
+                Label(store.tr("Smart Mix", "Akıllı Mix"), systemImage: "bolt.fill")
+                    .font(.system(size: 12, weight: .black))
                     .foregroundColor(.yellow)
 
-                Text(store.tr("Deck A at", "Deck A dk:"))
-                    .font(.caption2)
-                    .foregroundColor(.green)
-                TextField("1:20", text: $store.smartMixA)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption2.monospaced())
-                    .frame(width: 56)
+                HStack(spacing: 6) {
+                    Text(store.tr("Deck A", "Deck A dk"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.green)
+                    TextField("1:20", text: $store.smartMixA)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .frame(width: 68)
+                }
 
-                Text("→")
-                    .font(.caption2.bold())
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.secondary)
 
-                Text(store.tr("Deck B from", "Deck B dk:"))
-                    .font(.caption2)
-                    .foregroundColor(.pink)
-                TextField("0:15", text: $store.smartMixB)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption2.monospaced())
-                    .frame(width: 56)
+                HStack(spacing: 6) {
+                    Text(store.tr("Deck B", "Deck B dk"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.pink)
+                    TextField("0:15", text: $store.smartMixB)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .frame(width: 68)
+                }
 
-                Text(store.tr("Fade(s):", "Geçiş(sn):"))
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                TextField("6", text: $store.smartMixFade)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption2.monospaced())
-                    .frame(width: 38)
+                HStack(spacing: 6) {
+                    Text(store.tr("Fade (s)", "Geçiş (sn)"))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.secondary)
+                    TextField("6", text: $store.smartMixFade)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .frame(width: 48)
+                }
 
                 Button(action: {
                     let fadeVal = Double(store.smartMixFade.trimmingCharacters(in: .whitespaces)) ?? 6.0
@@ -2612,15 +2646,21 @@ struct ContentView: View {
                     ])
                 }) {
                     Label(store.tr("Run Smart Mix", "Akıllı Mixle"), systemImage: "wand.and.stars")
-                        .font(.caption2.bold())
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.orange)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .disabled(st.current_track.isEmpty || st.deck_b_title.isEmpty)
 
                 Spacer()
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.orange.opacity(0.08))
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.orange.opacity(0.28), lineWidth: 1))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
