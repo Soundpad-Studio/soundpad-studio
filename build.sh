@@ -18,7 +18,9 @@ echo "==> [2/4] Verifying engine_server.py syntax..."
 echo "==> [3/4] Creating macOS .app bundle at ${APP_BUNDLE}..."
 mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 
-cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
+APP_VERSION="$(python3 -c 'import re; m=re.search(r"APP_VERSION\s*=\s*\"([^\"]+)\"", open("engine_server.py").read()); print(m.group(1) if m else "1.5.0")')"
+
+cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -32,7 +34,7 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>

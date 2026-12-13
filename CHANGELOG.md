@@ -2,6 +2,22 @@
 
 ---
 
+## v1.5.0 (2026-12-13)
+
+### English
+- **Localhost API Security Hardening:** Added per-installation random API token (`~/.byk1lla_api_token`, `0600`), `X-Studio-Token` + `HttpOnly; SameSite=Strict` session cookie authentication on all POST endpoints, strict Host/Origin/Referer validation (DNS rebinding & CSRF protection), `Content-Type: application/json` enforcement, body size limits (`1 MiB` JSON / `32 MiB` upload), and strict numeric/boolean/range validation.
+- **Safe Media & File Management:** Added magic-byte format verification for audio/video uploads & imports, path traversal blocking (`realpath` containment), non-overwriting unique filenames, atomic file/config writes (`0600`), and guaranteed temporary file cleanup.
+- **Safer Auto-Updater & Shell-Free Restart:** Replaced shell string interpolation in restart with `shell=False` process spawning, added `py_compile` & `swiftc` verification with binary `.bak` backup and automatic `git reset --hard` rollback on failed updates, and synchronized versions across all files (`1.5.0`).
+- **Automated Security & Concurrency Test Suite:** Added `tests/test_engine.py` covering auth, CSRF/Host checks, malformed/oversized payloads, traversal, upload format validation, queue/Deck A+B/crossfader state, config persistence, update rollback, and concurrent stress tests.
+
+### Türkçe
+- **Localhost API Güvenlik Sertleştirmesi:** Kurulum başına rastgele API token (`~/.byk1lla_api_token`, `0600`), tüm POST uç noktalarında `X-Studio-Token` + `HttpOnly; SameSite=Strict` oturum çerezi doğrulaması, Host/Origin/Referer kontrolü (DNS rebinding ve CSRF koruması), `Content-Type: application/json` zorunluluğu, boyut limitleri ve kesin tip/aralık doğrulaması eklendi.
+- **Güvenli Medya ve Dosya Yönetimi:** Ses/video yüklemelerinde gerçek format (magic-byte) doğrulaması, path traversal engeli, üzerine yazmayı önleyen benzersiz dosya isimlendirme, atomik dosya/ayar yazımı (`0600`) ve kesin geçici dosya temizliği eklendi.
+- **Güvenli Güncelleme & Shell'siz Yeniden Başlatma:** `shell=False` yeniden başlatma, başarısız Python/Swift derlemesinde otomatik `.bak` yedek ve `git reset --hard` geri alma (rollback) eklendi, tüm dosyalarda sürüm `1.5.0` olarak eşitlendi.
+- **Otomatik Güvenlik & Eşzamanlılık Test Paketi:** `tests/test_engine.py` eklendi ve tüm güvenlik, dosya, kuyruk, Deck A/B ve stres testleri çalıştırıldı.
+
+---
+
 ## v1.4.0 (2026-12-13)
 
 ### English

@@ -1,16 +1,21 @@
 import base64
 import glob
+import hmac
 import json
 import math
 import os
 import queue
+import re
+import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import urllib.request
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -54,16 +59,70 @@ WEB_UI_PATH = os.path.join(BASE_DIR, "web", "index.html")
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 LOG_PATH = os.path.join(tempfile.gettempdir(), "byk1lla_engine.log")
 SPOTIFY_CACHE_PATH = os.path.expanduser("~/.byk1lla_spotify_cache")
+API_TOKEN_PATH = os.path.expanduser("~/.byk1lla_api_token")
 
 SPOTIFY_CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 GITHUB_REPO = "byk1lla/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
+
+MAX_JSON_BODY = 1 * 1024 * 1024        # 1 MiB for standard API calls
+MAX_UPLOAD_BODY = 32 * 1024 * 1024     # 32 MiB for /upload_sound
+MAX_UPLOAD_DECODED = 24 * 1024 * 1024  # 24 MiB decoded media ceiling
+ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a"}
+ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm"}
+ALLOWED_MEDIA_EXTS = ALLOWED_AUDIO_EXTS | ALLOWED_VIDEO_EXTS
+ALLOWED_HOSTS = {"127.0.0.1:18492", "localhost:18492", "127.0.0.1", "localhost"}
+ALLOWED_ORIGINS = {"http://127.0.0.1:18492", "http://localhost:18492"}
+
+state_lock = threading.RLock()
+
+
+def load_or_create_api_token(token_path=None) -> str:
+    path = token_path or API_TOKEN_PATH
+    try:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+            if len(tok) >= 24:
+                try:
+                    os.chmod(path, 0o600)
+                except OSError:
+                    pass
+                return tok
+    except OSError:
+        pass
+    tok = secrets.token_urlsafe(32)
+    try:
+        parent = os.path.dirname(path) or "."
+        os.makedirs(parent, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".sp_tok_", dir=parent)
+        try:
+            os.chmod(tmp, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(tok)
+            os.replace(tmp, path)
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    except OSError:
+        pass
+    return tok
+
+
+API_TOKEN = load_or_create_api_token()
 
 
 def get_platform_name():
@@ -158,11 +217,181 @@ if os.path.exists(CONFIG_PATH):
 
 
 def save_config():
+    """Atomic, thread-safe config persistence with restricted 0600 permissions."""
+    with state_lock:
+        snapshot = json.loads(json.dumps(config))
     try:
-        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-            json.dump(config, f, indent=2, ensure_ascii=False)
+        parent = os.path.dirname(CONFIG_PATH) or "."
+        os.makedirs(parent, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".config_", suffix=".tmp", dir=parent)
+        try:
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(snapshot, f, indent=2, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, CONFIG_PATH)
+            try:
+                os.chmod(CONFIG_PATH, 0o600)
+            except OSError:
+                pass
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    except Exception as e:
+        print(f"[config] kaydetme hatası: {e}", flush=True)
+
+
+SETTING_FLOAT_RANGES = {
+    "mic_gain": (0.0, 2.0),
+    "bh_gain": (0.0, 2.0),
+    "pad_gain": (0.0, 2.0),
+    "pad_pitch": (0.5, 2.0),
+    "music_gain": (0.0, 2.0),
+    "dc_music_gain": (0.0, 2.0),
+    "mic_reverb": (0.0, 1.0),
+    "mic_pitch_semi": (-12.0, 12.0),
+    "mic_drive": (0.0, 1.0),
+    "mic_robot": (0.0, 1.0),
+    "mic_bitcrush": (0.0, 1.0),
+    "mic_echo": (0.0, 1.0),
+    "mic_chorus": (0.0, 1.0),
+    "music_pitch_semi": (-12.0, 12.0),
+    "music_reverb": (0.0, 1.0),
+    "music_bass": (0.0, 1.0),
+    "music_lowpass": (0.0, 1.0),
+    "music_8d": (0.0, 1.0),
+    "deck_b_gain": (0.0, 2.0),
+    "deck_b_pitch_semi": (-12.0, 12.0),
+    "crossfader": (0.0, 1.0),
+    "deck_a_cue": (0.0, 86400.0),
+    "deck_b_cue": (0.0, 86400.0),
+    "noise_gate": (0.0, 0.5),
+}
+SETTING_BOOL_KEYS = {
+    "live_follow", "autoplay_next", "shuffle_mode", "overlap",
+    "mic_monitor", "limiter_enabled", "deck_a_ear", "deck_a_send",
+    "deck_b_ear", "deck_b_send",
+}
+VALID_DECK_B_MODES = {"full", "vocal", "beat"}
+
+
+def validate_setting(key: str, raw_val):
+    if key in SETTING_FLOAT_RANGES:
+        if isinstance(raw_val, bool) or not isinstance(raw_val, (int, float)):
+            return False, None, f"Invalid numeric value for '{key}'"
+        v = float(raw_val)
+        if not math.isfinite(v):
+            return False, None, f"Non-finite value for '{key}'"
+        lo, hi = SETTING_FLOAT_RANGES[key]
+        return True, max(lo, min(hi, v)), None
+    if key in SETTING_BOOL_KEYS:
+        if not isinstance(raw_val, bool):
+            return False, None, f"Invalid boolean value for '{key}'"
+        return True, raw_val, None
+    if key == "deck_b_mode":
+        s = str(raw_val or "").strip().lower()
+        if s not in VALID_DECK_B_MODES:
+            return False, None, f"Invalid deck_b_mode '{s}'"
+        return True, s, None
+    if key == "stop_hotkey":
+        if not isinstance(raw_val, str):
+            return False, None, "Invalid stop_hotkey"
+        hk = raw_val.strip().lower()[:1]
+        return True, hk, None
+    return False, None, f"Unknown setting '{key}'"
+
+
+def _sanitize_filename(name: str):
+    """Reject traversal/control chars and produce a safe single-segment filename."""
+    if not isinstance(name, str):
+        return None
+    if "\x00" in name or "/" in name or "\\" in name or ".." in name:
+        return None
+    cleaned = re.sub(r"[\x00-\x1f\x7f<>:\"|?*]", "", name).strip().strip(".")
+    if not cleaned or len(cleaned) > 180:
+        return None
+    return cleaned
+
+
+def _resolve_sound_path(fn: str):
+    """Return canonical path strictly inside SOUNDS_DIR, or None if invalid/traversal."""
+    safe = _sanitize_filename(fn)
+    if not safe:
+        return None, None
+    root = os.path.realpath(SOUNDS_DIR)
+    candidate = os.path.realpath(os.path.join(root, safe))
+    if os.path.commonpath([root, candidate]) != root or candidate == root:
+        return None, None
+    return safe, candidate
+
+
+def _unique_sound_path(filename: str):
+    """Return a non-colliding path inside SOUNDS_DIR so uploads never overwrite existing clips."""
+    safe, target = _resolve_sound_path(filename)
+    if not safe or not target:
+        return None, None
+    if not os.path.exists(target):
+        return safe, target
+    stem, ext = os.path.splitext(safe)
+    for i in range(1, 1000):
+        cand_name = f"{stem}_{i}{ext}"
+        s2, t2 = _resolve_sound_path(cand_name)
+        if s2 and t2 and not os.path.exists(t2):
+            return s2, t2
+    return None, None
+
+
+def _verify_media_bytes(raw: bytes, ext: str) -> bool:
+    """Verify magic bytes match a supported audio/video container format."""
+    if not raw or len(raw) < 12:
+        return False
+    ext = (ext or "").lower()
+    if ext not in ALLOWED_MEDIA_EXTS:
+        return False
+    head = raw[:16]
+    if ext == ".wav":
+        return head[:4] == b"RIFF" and head[8:12] == b"WAVE"
+    if ext == ".ogg":
+        return head[:4] == b"OggS"
+    if ext == ".flac":
+        return head[:4] == b"fLaC"
+    if ext == ".mp3":
+        if head[:3] == b"ID3":
+            return True
+        # MPEG audio frame sync (11 set bits: 0xFF 0xE0..0xFF)
+        if head[0] == 0xFF and (head[1] & 0xE0) == 0xE0:
+            return True
+        return False
+    if ext in (".m4a", ".mp4", ".mov"):
+        return b"ftyp" in raw[:32]
+    if ext in (".webm", ".mkv"):
+        return head[:4] == b"\x1a\x45\xdf\xa3"
+    return False
+
+
+def _atomic_write_bytes(dest_path: str, data: bytes):
+    parent = os.path.dirname(dest_path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".sp_media_", dir=parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, dest_path)
     except Exception:
-        pass
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 class LiveMicDSP:
@@ -1343,29 +1572,88 @@ def check_github_update(async_mode=True):
 
 def apply_github_update():
     def _worker():
-        update_info["updating"] = True
+        with state_lock:
+            update_info["updating"] = True
+        prev_head = None
         try:
-            if os.path.isdir(os.path.join(BASE_DIR, ".git")) and shutil.which("git"):
+            git_bin = shutil.which("git")
+            if not (os.path.isdir(os.path.join(BASE_DIR, ".git")) and git_bin):
+                with state_lock:
+                    update_info["message"] = "Open GitHub Releases to download latest ZIP."
+                return
+
+            head_res = subprocess.run([git_bin, "rev-parse", "HEAD"], cwd=BASE_DIR, capture_output=True, text=True, timeout=10)
+            if head_res.returncode == 0:
+                prev_head = (head_res.stdout or "").strip()
+
+            with state_lock:
                 update_info["message"] = "Pulling latest code from GitHub..."
-                res = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], cwd=BASE_DIR, capture_output=True, text=True, timeout=30)
-                if res.returncode != 0:
-                    update_info["message"] = f"Git pull failed: {(res.stderr or res.stdout).strip()[:120]}"
-                    update_info["updating"] = False
-                    return
-                if PLATFORM_NAME == "macos" and shutil.which("swiftc"):
-                    app_bin = os.path.expanduser("~/Applications/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio")
-                    swift_src = os.path.join(BASE_DIR, "SwiftApp", "SoundpadStudio.swift")
-                    if os.path.exists(swift_src) and os.path.isdir(os.path.dirname(app_bin)):
+            res = subprocess.run([git_bin, "pull", "--ff-only", "origin", "main"], cwd=BASE_DIR, capture_output=True, text=True, timeout=30)
+            if res.returncode != 0:
+                with state_lock:
+                    update_info["message"] = f"Git pull failed: {(res.stderr or res.stdout).strip()[:140]}"
+                return
+
+            # Verify pulled engine_server.py compiles before restarting
+            py_chk = subprocess.run([sys.executable, "-m", "py_compile", os.path.abspath(__file__)], capture_output=True, text=True, timeout=15)
+            if py_chk.returncode != 0:
+                if prev_head:
+                    subprocess.run([git_bin, "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                with state_lock:
+                    update_info["message"] = "Update rolled back: Python syntax check failed."
+                return
+
+            if PLATFORM_NAME == "macos" and shutil.which("swiftc"):
+                app_bin = os.path.expanduser("~/Applications/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio")
+                swift_src = os.path.join(BASE_DIR, "SwiftApp", "SoundpadStudio.swift")
+                if os.path.exists(swift_src) and os.path.isdir(os.path.dirname(app_bin)):
+                    with state_lock:
                         update_info["message"] = "Recompiling macOS app..."
-                        subprocess.run(["swiftc", "-O", "-framework", "MediaPlayer", swift_src, "-o", app_bin], timeout=90)
+                    new_bin = app_bin + ".new"
+                    bak_bin = app_bin + ".bak"
+                    comp = subprocess.run(
+                        ["swiftc", "-O", "-framework", "MediaPlayer", swift_src, "-o", new_bin],
+                        capture_output=True, text=True, timeout=120,
+                    )
+                    if comp.returncode != 0 or not os.path.exists(new_bin):
+                        try:
+                            if os.path.exists(new_bin):
+                                os.unlink(new_bin)
+                        except OSError:
+                            pass
+                        if prev_head:
+                            subprocess.run([git_bin, "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                        with state_lock:
+                            update_info["message"] = "Update rolled back: Swift compilation failed."
+                        return
+                    try:
+                        if os.path.exists(app_bin):
+                            shutil.copy2(app_bin, bak_bin)
+                        os.replace(new_bin, app_bin)
+                    except Exception as e:
+                        if os.path.exists(bak_bin):
+                            try:
+                                os.replace(bak_bin, app_bin)
+                            except OSError:
+                                pass
+                        with state_lock:
+                            update_info["message"] = f"Binary swap failed: {e}"
+                        return
+
+            with state_lock:
                 update_info["message"] = "Updated! Restarting engine..."
-                _restart_engine_process()
-            else:
-                update_info["message"] = "Open GitHub Releases to download latest ZIP."
+            _restart_engine_process()
         except Exception as e:
-            update_info["message"] = f"Update error: {e}"
+            if prev_head and shutil.which("git"):
+                try:
+                    subprocess.run([shutil.which("git"), "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                except Exception:
+                    pass
+            with state_lock:
+                update_info["message"] = f"Update error: {e}"
         finally:
-            update_info["updating"] = False
+            with state_lock:
+                update_info["updating"] = False
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -1378,17 +1666,35 @@ def _get_engine_logs(nlines=25):
         return str(e)
 
 
+_http_server = None
+
+
 def _restart_engine_process():
+    """Safe, shell-free engine restart: closes streams and spawns a fresh detached process."""
     def _run():
         time.sleep(0.35)
         py_bin = sys.executable or os.path.expanduser("~/soundpad/.venv/bin/python3")
         script = os.path.abspath(__file__)
+        stop_event.set()
+        stop_music_stream(clear_track_id=False)
+        stop_deck_b_stream(clear_info=False)
+        if _http_server is not None:
+            try:
+                _http_server.shutdown()
+                _http_server.server_close()
+            except Exception:
+                pass
+        try:
+            log_f = open(LOG_PATH, "a", encoding="utf-8")
+        except OSError:
+            log_f = subprocess.DEVNULL
+        kwargs = {"stdout": log_f, "stderr": log_f, "stdin": subprocess.DEVNULL, "cwd": BASE_DIR}
         if os.name == "nt":
-            subprocess.Popen([py_bin, "-u", script], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-            os._exit(0)
+            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
         else:
-            cmd = f"pkill -9 -f engine_server.py >/dev/null 2>&1; nohup '{py_bin}' -u '{script}' >'{LOG_PATH}' 2>&1 &"
-            subprocess.Popen(["/bin/bash", "-c", cmd], start_new_session=True)
+            kwargs["start_new_session"] = True
+        subprocess.Popen([py_bin, "-u", script], **kwargs)
+        os._exit(0)
     threading.Thread(target=_run, daemon=True).start()
 
 
@@ -1650,8 +1956,8 @@ def load_audio(filename):
 
 def trigger_sound(fn):
     global _sound_seq
-    name = os.path.basename(fn or "")
-    if not name:
+    name, target_path = _resolve_sound_path(fn)
+    if not name or not target_path:
         return False
     now = time.monotonic()
     with audio_lock:
@@ -1662,9 +1968,11 @@ def trigger_sound(fn):
     data = load_audio(name)
     if data is None or len(data) == 0:
         return False
-    is_loop = bool(config.get("loops", {}).get(name, False))
+    with state_lock:
+        is_loop = bool(config.get("loops", {}).get(name, False))
+        allow_overlap = bool(config.get("overlap", True))
     with audio_lock:
-        if not config.get("overlap", True):
+        if not allow_overlap:
             active_sounds[:] = [s for s in active_sounds if s["name"] != name]
         _sound_seq += 1
         active_sounds.append({
@@ -2131,18 +2439,65 @@ def build_state():
 
 
 class APIHandler(BaseHTTPRequestHandler):
-    def _send_json(self, payload, code=200):
+    def _send_json(self, payload, code=200, extra_headers=None):
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for hk, hv in extra_headers.items():
+                self.send_header(hk, hv)
         self.end_headers()
         self.wfile.write(raw)
+
+    def _send_error_json(self, code, message):
+        self._send_json({"ok": False, "error": message}, code=code)
+
+    def _validate_host_and_origin(self):
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host:
+            # Allow test servers on 127.0.0.1:<port> / localhost:<port>
+            host_only = host.split(":")[0]
+            if host_only not in ("127.0.0.1", "localhost"):
+                return False, "Invalid Host header"
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin:
+            parsed = urlparse(origin)
+            if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost"):
+                return False, "Forbidden Origin"
+        referer = (self.headers.get("Referer") or "").strip().lower()
+        if referer:
+            parsed = urlparse(referer)
+            if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost"):
+                return False, "Forbidden Referer"
+        return True, None
+
+    def _is_authenticated(self) -> bool:
+        tok_hdr = (self.headers.get("X-Studio-Token") or "").strip()
+        if tok_hdr and hmac.compare_digest(tok_hdr, API_TOKEN):
+            return True
+        cookie_hdr = self.headers.get("Cookie") or ""
+        if cookie_hdr:
+            jar = SimpleCookie()
+            try:
+                jar.load(cookie_hdr)
+                m = jar.get("sp_session")
+                if m and m.value and hmac.compare_digest(m.value.strip(), API_TOKEN):
+                    return True
+            except Exception:
+                pass
+        return False
 
     def log_message(self, fmt, *args):
         return
 
     def do_GET(self):
+        ok_ho, err_ho = self._validate_host_and_origin()
+        if not ok_ho:
+            self._send_error_json(403, err_ho)
+            return
         req_path = urlparse(self.path).path
         if req_path == "/state":
             self._send_json(build_state())
@@ -2153,52 +2508,104 @@ class APIHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Set-Cookie", f"sp_session={API_TOKEN}; HttpOnly; SameSite=Strict; Path=/")
                 self.end_headers()
                 self.wfile.write(raw)
             else:
-                self._send_json({"ok": True, "message": "Web UI not found at web/index.html"}, code=404)
+                self._send_error_json(404, "Web UI not found at web/index.html")
         else:
             self._send_json({"ok": True})
 
     def do_POST(self):
-        global music_paused, deck_b_paused, view_mode, _spotify_client
+        global music_paused, deck_b_paused, view_mode, _spotify_client, music_status_text
+        ok_ho, err_ho = self._validate_host_and_origin()
+        if not ok_ho:
+            self._send_error_json(403, err_ho)
+            return
+        if not self._is_authenticated():
+            self._send_error_json(401, "Unauthorized: missing or invalid API token")
+            return
+
         path = urlparse(self.path).path
-        length = int(self.headers.get("Content-Length", 0))
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            self._send_error_json(415, "Content-Type must be application/json")
+            return
+
         try:
-            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
-        except Exception:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_error_json(400, "Invalid Content-Length")
+            return
+        max_len = MAX_UPLOAD_BODY if path == "/upload_sound" else MAX_JSON_BODY
+        if length < 0 or length > max_len:
+            self._send_error_json(413, f"Request body exceeds limit ({max_len} bytes)")
+            return
+
+        if length > 0:
+            try:
+                raw_body = self.rfile.read(length)
+                body = json.loads(raw_body.decode("utf-8"))
+            except Exception:
+                self._send_error_json(400, "Invalid JSON payload")
+                return
+            if not isinstance(body, dict):
+                self._send_error_json(400, "JSON body must be an object")
+                return
+        else:
             body = {}
 
         if path == "/settings":
-            for k in (
-                "mic_gain", "bh_gain", "pad_gain", "pad_pitch", "music_gain", "dc_music_gain",
-                "live_follow", "autoplay_next", "shuffle_mode", "overlap",
-                "mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush",
-                "mic_echo", "mic_chorus", "mic_monitor",
-                "music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d",
-                "deck_b_gain", "deck_b_pitch_semi", "deck_b_mode", "crossfader",
-                "deck_a_ear", "deck_a_send", "deck_b_ear", "deck_b_send", "deck_a_cue", "deck_b_cue",
-                "noise_gate", "limiter_enabled", "stop_hotkey",
-            ):
-                if k in body:
-                    config[k] = body[k]
-            if any(k in body for k in ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")):
-                config["mic_fx_preset"] = "custom"
-            if any(k in body for k in ("music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d")):
-                config["music_fx_preset"] = "custom"
+            updates = {}
+            for k, v in body.items():
+                ok, coerced, err = validate_setting(k, v)
+                if not ok:
+                    self._send_error_json(400, err)
+                    return
+                updates[k] = coerced
+            with state_lock:
+                config.update(updates)
+                if any(k in updates for k in ("mic_reverb", "mic_pitch_semi", "mic_drive", "mic_robot", "mic_bitcrush", "mic_echo", "mic_chorus")):
+                    config["mic_fx_preset"] = "custom"
+                if any(k in updates for k in ("music_pitch_semi", "music_reverb", "music_bass", "music_lowpass", "music_8d")):
+                    config["music_fx_preset"] = "custom"
             save_config()
         elif path == "/mic_preset":
-            apply_mic_preset(body.get("preset", "clean"))
+            preset = body.get("preset", "clean")
+            if not isinstance(preset, str) or len(preset) > 40:
+                self._send_error_json(400, "Invalid preset")
+                return
+            apply_mic_preset(preset)
         elif path == "/music_preset":
-            apply_music_preset(body.get("preset", "clean"))
+            preset = body.get("preset", "clean")
+            if not isinstance(preset, str) or len(preset) > 40:
+                self._send_error_json(400, "Invalid preset")
+                return
+            apply_music_preset(preset)
         elif path == "/devices":
-            for k in ("mic_device", "bh_device", "out_device", "send_device", "send_enabled"):
-                if k in body:
-                    config[k] = body[k]
+            with state_lock:
+                for k in ("mic_device", "bh_device", "out_device", "send_device"):
+                    if k in body:
+                        val = body[k]
+                        if isinstance(val, bool) or not isinstance(val, int) or val < -1 or val > 1024:
+                            self._send_error_json(400, f"Invalid device index for '{k}'")
+                            return
+                        config[k] = val
+                if "send_enabled" in body:
+                    if not isinstance(body["send_enabled"], bool):
+                        self._send_error_json(400, "Invalid boolean for 'send_enabled'")
+                        return
+                    config["send_enabled"] = body["send_enabled"]
             save_config()
             stream_reset_event.set()
         elif path == "/search":
-            search_tracks(body.get("query", ""))
+            q = body.get("query", "")
+            if not isinstance(q, str) or len(q) > 250:
+                self._send_error_json(400, "Invalid search query")
+                return
+            search_tracks(q)
         elif path == "/spotify_liked":
             load_spotify_liked()
         elif path == "/spotify_playlists":
@@ -2206,37 +2613,43 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/show_playlists":
             view_mode = "playlists"
         elif path == "/spotify_playlist_tracks":
-            load_playlist_tracks(body.get("id", ""), body.get("name", "Playlist"), body.get("art", ""))
+            load_playlist_tracks(str(body.get("id", "")), str(body.get("name", "Playlist")), str(body.get("art", "")))
         elif path == "/spotify_config":
-            if body.get("clear"):
-                config["spotify_client_id"] = ""
-                config["spotify_client_secret"] = ""
-            else:
-                cid = (body.get("client_id") or "").strip()
-                csec = (body.get("client_secret") or "").strip()
-                redir = (body.get("redirect_uri") or "").strip()
-                if cid:
-                    config["spotify_client_id"] = cid
-                if csec:
-                    config["spotify_client_secret"] = csec
-                if redir:
-                    config["spotify_redirect_uri"] = redir
+            with state_lock:
+                if body.get("clear"):
+                    config["spotify_client_id"] = ""
+                    config["spotify_client_secret"] = ""
+                else:
+                    cid = str(body.get("client_id") or "").strip()
+                    csec = str(body.get("client_secret") or "").strip()
+                    redir = str(body.get("redirect_uri") or "").strip()
+                    if cid:
+                        config["spotify_client_id"] = cid
+                    if csec:
+                        config["spotify_client_secret"] = csec
+                    if redir:
+                        parsed_r = urlparse(redir)
+                        if parsed_r.scheme not in ("http", "https"):
+                            self._send_error_json(400, "Invalid redirect_uri")
+                            return
+                        config["spotify_redirect_uri"] = redir
             _spotify_client = None
             save_config()
-            try:
-                os.chmod(CONFIG_PATH, 0o600)
-            except Exception:
-                pass
         elif path == "/play_track":
-            title = body.get("title", "")
-            artist = body.get("artist", "")
-            art = body.get("art", "")
-            dur = float(body.get("duration") or 0.0)
-            url = body.get("url", "")
+            title = str(body.get("title", ""))[:200]
+            artist = str(body.get("artist", ""))[:200]
+            art = str(body.get("art", ""))[:500]
+            try:
+                dur = max(0.0, float(body.get("duration") or 0.0))
+                if not math.isfinite(dur):
+                    dur = 0.0
+            except (TypeError, ValueError):
+                dur = 0.0
+            url = str(body.get("url", ""))[:500]
             q = f"{artist} - {title} audio".strip(" -")
             start_music_stream(
                 q,
-                track_key=body.get("id") or url or q,
+                track_key=str(body.get("id") or url or q)[:200],
                 initial_pos_sec=0.0,
                 title=title,
                 artist=artist,
@@ -2245,29 +2658,46 @@ class APIHandler(BaseHTTPRequestHandler):
                 direct_url=url,
             )
         elif path == "/next_track":
-            play_next_in_list(int(body.get("step") or 1))
+            try:
+                step = int(body.get("step") or 1)
+            except (TypeError, ValueError):
+                step = 1
+            play_next_in_list(max(-50, min(50, step)))
         elif path == "/queue_add":
+            try:
+                dur = max(0.0, float(body.get("duration") or 0.0))
+                if not math.isfinite(dur):
+                    dur = 0.0
+            except (TypeError, ValueError):
+                dur = 0.0
             tr = {
-                "id": body.get("id") or body.get("title") or "",
-                "uri": body.get("uri") or "",
-                "title": body.get("title") or "",
-                "artist": body.get("artist") or "",
-                "art": body.get("art") or "",
-                "duration": float(body.get("duration") or 0.0),
-                "url": body.get("url") or "",
+                "id": str(body.get("id") or body.get("title") or "")[:200],
+                "uri": str(body.get("uri") or "")[:200],
+                "title": str(body.get("title") or "")[:200],
+                "artist": str(body.get("artist") or "")[:200],
+                "art": str(body.get("art") or "")[:500],
+                "duration": dur,
+                "url": str(body.get("url") or "")[:500],
             }
             if tr["title"]:
-                if body.get("front"):
-                    play_queue.insert(0, tr)
-                else:
-                    play_queue.append(tr)
-                music_status_text = f"Sıraya eklendi ({len(play_queue)}): {tr['title']}"
+                with state_lock:
+                    if len(play_queue) < 500:
+                        if body.get("front"):
+                            play_queue.insert(0, tr)
+                        else:
+                            play_queue.append(tr)
+                    music_status_text = f"Sıraya eklendi ({len(play_queue)}): {tr['title']}"
         elif path == "/queue_clear":
-            play_queue.clear()
+            with state_lock:
+                play_queue.clear()
         elif path == "/queue_remove":
-            idx = int(body.get("index", -1))
-            if 0 <= idx < len(play_queue):
-                play_queue.pop(idx)
+            try:
+                idx = int(body.get("index", -1))
+            except (TypeError, ValueError):
+                idx = -1
+            with state_lock:
+                if 0 <= idx < len(play_queue):
+                    play_queue.pop(idx)
         elif path == "/toggle_pause":
             if current_music_proc is not None:
                 if "paused" in body:
@@ -2275,10 +2705,20 @@ class APIHandler(BaseHTTPRequestHandler):
                 else:
                     music_paused = not music_paused
         elif path == "/seek_music":
-            if "delta" in body:
-                sec = max(0.0, current_music_pos + float(body.get("delta") or 0.0))
-            else:
-                sec = max(0.0, float(body.get("seconds") or 0.0))
+            try:
+                if "delta" in body:
+                    d = float(body.get("delta") or 0.0)
+                    if not math.isfinite(d):
+                        raise ValueError()
+                    sec = max(0.0, current_music_pos + d)
+                else:
+                    s = float(body.get("seconds") or 0.0)
+                    if not math.isfinite(s):
+                        raise ValueError()
+                    sec = max(0.0, s)
+            except (TypeError, ValueError):
+                self._send_error_json(400, "Invalid seek value")
+                return
             if current_music_title:
                 is_direct = current_music_query.startswith("http")
                 start_music_stream(
@@ -2292,11 +2732,16 @@ class APIHandler(BaseHTTPRequestHandler):
                     direct_url=current_music_query if is_direct else "",
                 )
         elif path == "/play":
-            trigger_sound(body.get("filename", ""))
+            safe, _ = _resolve_sound_path(body.get("filename", ""))
+            if not safe:
+                self._send_error_json(400, "Invalid filename")
+                return
+            trigger_sound(safe)
         elif path == "/stop_sound":
-            fn = body.get("filename", "")
-            with audio_lock:
-                active_sounds[:] = [s for s in active_sounds if s["name"] != fn]
+            safe, _ = _resolve_sound_path(body.get("filename", ""))
+            if safe:
+                with audio_lock:
+                    active_sounds[:] = [s for s in active_sounds if s["name"] != safe]
         elif path == "/stop_all":
             with audio_lock:
                 active_sounds.clear()
@@ -2305,12 +2750,17 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/stop_music":
             stop_music_stream(clear_track_id=True)
         elif path == "/deck_b_play":
-            title = body.get("title", "")
-            artist = body.get("artist", "")
-            art = body.get("art", "")
-            dur = float(body.get("duration") or 0.0)
-            url = body.get("url", "")
-            q_raw = (body.get("query") or "").strip()
+            title = str(body.get("title", ""))[:200]
+            artist = str(body.get("artist", ""))[:200]
+            art = str(body.get("art", ""))[:500]
+            try:
+                dur = max(0.0, float(body.get("duration") or 0.0))
+                if not math.isfinite(dur):
+                    dur = 0.0
+            except (TypeError, ValueError):
+                dur = 0.0
+            url = str(body.get("url", ""))[:500]
+            q_raw = str(body.get("query") or "").strip()[:250]
             q = q_raw if q_raw else f"{artist} - {title} audio".strip(" -")
             if q_raw and not title:
                 title = q_raw
@@ -2324,10 +2774,20 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/deck_b_stop":
             stop_deck_b_stream(clear_info=True)
         elif path == "/deck_b_seek":
-            if "delta" in body:
-                sec = max(0.0, deck_b_pos + float(body.get("delta") or 0.0))
-            else:
-                sec = max(0.0, float(body.get("seconds") or 0.0))
+            try:
+                if "delta" in body:
+                    d = float(body.get("delta") or 0.0)
+                    if not math.isfinite(d):
+                        raise ValueError()
+                    sec = max(0.0, deck_b_pos + d)
+                else:
+                    s = float(body.get("seconds") or 0.0)
+                    if not math.isfinite(s):
+                        raise ValueError()
+                    sec = max(0.0, s)
+            except (TypeError, ValueError):
+                self._send_error_json(400, "Invalid seek value")
+                return
             if deck_b_title:
                 is_direct = deck_b_query.startswith("http")
                 start_deck_b_stream(
@@ -2340,39 +2800,57 @@ class APIHandler(BaseHTTPRequestHandler):
                     direct_url=deck_b_query if is_direct else "",
                 )
         elif path == "/loop":
-            config.setdefault("loops", {})[body.get("filename", "")] = bool(body.get("enabled", False))
+            safe, _ = _resolve_sound_path(body.get("filename", ""))
+            if not safe:
+                self._send_error_json(400, "Invalid filename")
+                return
+            with state_lock:
+                config.setdefault("loops", {})[safe] = bool(body.get("enabled", False))
             save_config()
         elif path == "/hotkey":
-            fn = body.get("filename", "")
-            hk = (body.get("hotkey") or "").strip().lower()
-            if fn:
+            safe, _ = _resolve_sound_path(body.get("filename", ""))
+            if not safe:
+                self._send_error_json(400, "Invalid filename")
+                return
+            hk = str(body.get("hotkey") or "").strip().lower()[:1]
+            with state_lock:
                 if hk:
-                    config.setdefault("hotkeys", {})[fn] = hk
+                    config.setdefault("hotkeys", {})[safe] = hk
                 else:
-                    config.setdefault("hotkeys", {}).pop(fn, None)
-                save_config()
+                    config.setdefault("hotkeys", {}).pop(safe, None)
+            save_config()
         elif path == "/rename":
-            fn = os.path.basename(body.get("filename", ""))
-            lbl = (body.get("label") or "").strip()
-            if fn:
+            safe, _ = _resolve_sound_path(body.get("filename", ""))
+            if not safe:
+                self._send_error_json(400, "Invalid filename")
+                return
+            lbl = str(body.get("label") or "").strip()[:120]
+            with state_lock:
                 if lbl:
-                    config.setdefault("labels", {})[fn] = lbl
+                    config.setdefault("labels", {})[safe] = lbl
                 else:
-                    config.setdefault("labels", {}).pop(fn, None)
-                save_config()
+                    config.setdefault("labels", {}).pop(safe, None)
+            save_config()
         elif path == "/delete":
-            fn = os.path.basename(body.get("filename", ""))
-            target = os.path.join(SOUNDS_DIR, fn)
-            if fn and os.path.exists(target):
+            safe, target = _resolve_sound_path(body.get("filename", ""))
+            if not safe or not target:
+                self._send_error_json(400, "Invalid filename")
+                return
+            if os.path.exists(target) and os.path.isfile(target):
                 with audio_lock:
-                    active_sounds[:] = [s for s in active_sounds if s["name"] != fn]
-                audio_cache.pop(fn, None)
-                config.setdefault("labels", {}).pop(fn, None)
-                config.setdefault("hotkeys", {}).pop(fn, None)
-                config.setdefault("loops", {}).pop(fn, None)
+                    active_sounds[:] = [s for s in active_sounds if s["name"] != safe]
+                audio_cache.pop(safe, None)
+                with state_lock:
+                    config.setdefault("labels", {}).pop(safe, None)
+                    config.setdefault("hotkeys", {}).pop(safe, None)
+                    config.setdefault("loops", {}).pop(safe, None)
                 save_config()
                 _durations_cache["sig"] = None
-                os.remove(target)
+                try:
+                    os.remove(target)
+                except OSError as e:
+                    self._send_error_json(500, f"Delete failed: {e}")
+                    return
         elif path == "/clear_cache":
             audio_cache.clear()
             _durations_cache["sig"] = None
@@ -2390,60 +2868,145 @@ class APIHandler(BaseHTTPRequestHandler):
             return
         elif path == "/upload_sound":
             os.makedirs(SOUNDS_DIR, exist_ok=True)
-            fn = os.path.basename(body.get("filename") or "")
+            safe_in = _sanitize_filename(body.get("filename") or "")
             b64 = body.get("data_b64") or ""
-            if fn and b64:
+            if not safe_in or not isinstance(b64, str) or not b64:
+                self._send_error_json(400, "Invalid filename or empty data")
+                return
+            ext = os.path.splitext(safe_in)[1].lower()
+            if ext not in ALLOWED_MEDIA_EXTS:
+                self._send_error_json(400, f"Unsupported media extension '{ext}'")
+                return
+            try:
+                raw_bytes = base64.b64decode(b64, validate=True)
+            except Exception:
+                self._send_error_json(400, "Invalid base64 payload")
+                return
+            if len(raw_bytes) > MAX_UPLOAD_DECODED:
+                self._send_error_json(413, "Decoded media exceeds maximum allowed size")
+                return
+            if not _verify_media_bytes(raw_bytes, ext):
+                self._send_error_json(400, "File content does not match declared media format")
+                return
+            if ext in ALLOWED_VIDEO_EXTS:
+                tmp_fd, tmp_in = tempfile.mkstemp(prefix="sp_up_", suffix=ext)
+                out_name, out_p = _unique_sound_path(os.path.splitext(safe_in)[0] + ".mp3")
+                if not out_name or not out_p:
+                    os.close(tmp_fd)
+                    os.unlink(tmp_in)
+                    self._send_error_json(400, "Could not allocate safe output filename")
+                    return
+                tmp_out = out_p + ".tmp.mp3"
                 try:
-                    raw_bytes = base64.b64decode(b64)
-                    ext = os.path.splitext(fn)[1].lower()
-                    if ext in (".mp4", ".mov", ".mkv", ".webm"):
-                        tmp_in = os.path.join(tempfile.gettempdir(), f"sp_upload_{int(time.time()*1000)}{ext}")
-                        with open(tmp_in, "wb") as tf:
-                            tf.write(raw_bytes)
-                        out_p = os.path.join(SOUNDS_DIR, os.path.splitext(fn)[0] + ".mp3")
-                        subprocess.run(
-                            [FFMPEG_BIN, "-y", "-i", tmp_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", out_p],
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                        )
-                        try:
-                            os.remove(tmp_in)
-                        except OSError:
-                            pass
-                    else:
-                        with open(os.path.join(SOUNDS_DIR, fn), "wb") as out_f:
-                            out_f.write(raw_bytes)
-                    _durations_cache["sig"] = None
-                except Exception as e:
-                    print(f"[upload_sound] hata: {e}", flush=True)
+                    with os.fdopen(tmp_fd, "wb") as tf:
+                        tf.write(raw_bytes)
+                    conv = subprocess.run(
+                        [FFMPEG_BIN, "-y", "-i", tmp_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", tmp_out],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=60,
+                    )
+                    if conv.returncode != 0 or not os.path.exists(tmp_out):
+                        self._send_error_json(400, "Video audio extraction failed")
+                        return
+                    os.replace(tmp_out, out_p)
+                finally:
+                    for p_clean in (tmp_in, tmp_out):
+                        if os.path.exists(p_clean):
+                            try:
+                                os.unlink(p_clean)
+                            except OSError:
+                                pass
+            else:
+                out_name, out_p = _unique_sound_path(safe_in)
+                if not out_name or not out_p:
+                    self._send_error_json(400, "Could not allocate safe output filename")
+                    return
+                _atomic_write_bytes(out_p, raw_bytes)
+            _durations_cache["sig"] = None
         elif path == "/import":
             os.makedirs(SOUNDS_DIR, exist_ok=True)
-            for p_in in body.get("paths", []):
-                if os.path.exists(p_in):
-                    ext = os.path.splitext(p_in)[1].lower()
-                    if ext in (".mp4", ".mov", ".mkv", ".webm"):
-                        out_p = os.path.join(SOUNDS_DIR, os.path.splitext(os.path.basename(p_in))[0] + ".mp3")
-                        subprocess.run(
-                            [FFMPEG_BIN, "-y", "-i", p_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", out_p],
+            paths = body.get("paths", [])
+            if not isinstance(paths, list) or len(paths) > 50:
+                self._send_error_json(400, "Invalid paths list")
+                return
+            for p_in in paths:
+                if not isinstance(p_in, str) or not os.path.isfile(p_in):
+                    continue
+                if os.path.getsize(p_in) > MAX_UPLOAD_DECODED:
+                    continue
+                safe_in = _sanitize_filename(os.path.basename(p_in))
+                if not safe_in:
+                    continue
+                ext = os.path.splitext(safe_in)[1].lower()
+                if ext not in ALLOWED_MEDIA_EXTS:
+                    continue
+                try:
+                    with open(p_in, "rb") as rf:
+                        head = rf.read(64)
+                except OSError:
+                    continue
+                if not _verify_media_bytes(head, ext):
+                    continue
+                if ext in ALLOWED_VIDEO_EXTS:
+                    out_name, out_p = _unique_sound_path(os.path.splitext(safe_in)[0] + ".mp3")
+                    if not out_name or not out_p:
+                        continue
+                    tmp_out = out_p + ".tmp.mp3"
+                    try:
+                        conv = subprocess.run(
+                            [FFMPEG_BIN, "-y", "-i", p_in, "-vn", "-ac", "2", "-ar", str(SAMPLE_RATE), "-b:a", "192k", tmp_out],
                             stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL,
+                            timeout=60,
                         )
-                    else:
-                        shutil.copy2(p_in, os.path.join(SOUNDS_DIR, os.path.basename(p_in)))
+                        if conv.returncode == 0 and os.path.exists(tmp_out):
+                            os.replace(tmp_out, out_p)
+                    finally:
+                        if os.path.exists(tmp_out):
+                            try:
+                                os.unlink(tmp_out)
+                            except OSError:
+                                pass
+                else:
+                    out_name, out_p = _unique_sound_path(safe_in)
+                    if not out_name or not out_p:
+                        continue
+                    with open(p_in, "rb") as rf:
+                        _atomic_write_bytes(out_p, rf.read())
             _durations_cache["sig"] = None
+        else:
+            self._send_error_json(404, f"Unknown endpoint '{path}'")
+            return
 
         self._send_json(build_state())
 
 
+def _graceful_shutdown(signum=None, frame=None):
+    stop_event.set()
+    stop_music_stream(clear_track_id=False)
+    stop_deck_b_stream(clear_info=False)
+    if _http_server is not None:
+        threading.Thread(target=_http_server.shutdown, daemon=True).start()
+
+
 if __name__ == "__main__":
     os.makedirs(SOUNDS_DIR, exist_ok=True)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, _graceful_shutdown)
+        except Exception:
+            pass
     check_github_update(async_mode=True)
     threading.Thread(target=mixer_worker, daemon=True).start()
     threading.Thread(target=spotify_watcher_worker, daemon=True).start()
-    server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)
+    _http_server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)
     print("byk1lla Audio Engine 127.0.0.1:18492 aktif", flush=True)
     try:
-        server.serve_forever()
+        _http_server.serve_forever()
     except KeyboardInterrupt:
+        _graceful_shutdown()
+    finally:
         stop_event.set()
         stop_music_stream(clear_track_id=True)
+        stop_deck_b_stream(clear_info=True)
