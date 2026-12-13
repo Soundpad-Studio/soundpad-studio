@@ -2517,14 +2517,21 @@ def _save_mix_sidecar(audio_path: str):
 
 
 def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
-    global recording_status, last_recording_path
+    global recording_status, last_recording_path, recording_start_ts
     try:
         os.makedirs(RECORDINGS_DIR, exist_ok=True)
+        got_audio = False
         with sf.SoundFile(temp_wav, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="PCM_16") as wf:
             while True:
                 blk = recording_queue.get()
                 if blk is None:
                     break
+                if not got_audio:
+                    if float(np.max(np.abs(blk))) < 1e-4:
+                        continue
+                    got_audio = True
+                    recording_start_ts = time.time()
+                    recording_keyframes.clear()
                 wf.write(blk)
         if fmt == "mp3":
             recording_status = "MP3 dönüştürülüyor..."

@@ -270,6 +270,15 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
         raise RuntimeError(f"Audio decode failed: {res.stderr.decode('utf-8', errors='replace')[:200]}")
 
     samples = np.frombuffer(res.stdout, dtype=np.float32)
+    # Trim leading silence (>= 0.25s) so video audio & spectrum start immediately on the first beat
+    trim_start_sec = 0.0
+    nz = np.where(np.abs(samples) > 0.002)[0]
+    if len(nz) > 0:
+        first_idx = max(0, int(nz[0]) - int(0.05 * sr))
+        if first_idx / float(sr) >= 0.25 and (len(samples) - first_idx) > sr * 0.3:
+            trim_start_sec = round(first_idx / float(sr), 4)
+            samples = samples[first_idx:]
+
     duration = len(samples) / float(sr)
     if duration < 0.2:
         raise RuntimeError("Audio file is too short to export video")
@@ -310,7 +319,7 @@ def _analyze_audio(audio_path: str, ffmpeg_bin: str, fps: int = 30, num_bars: in
     for f_idx in range(1, total_frames):
         bass[f_idx] = max(bass[f_idx], bass[f_idx - 1] * 0.72)
 
-    return duration, total_frames, bars, bass
+    return duration, total_frames, bars, bass, trim_start_sec
 
 
 def _sample_timeline(
@@ -451,9 +460,16 @@ def render_mix_video(
     if progress_cb:
         progress_cb(0.05, "Ses analiz ediliyor (FFT)...")
 
-    duration, total_frames, bars, bass_arr = _analyze_audio(audio_path, ffmpeg_bin, fps=fps, num_bars=num_bars)
+    duration, total_frames, bars, bass_arr, trim_start_sec = _analyze_audio(audio_path, ffmpeg_bin, fps=fps, num_bars=num_bars)
 
-    keyframes = meta.get("keyframes") or []
+    raw_kfs = meta.get("keyframes") or []
+    keyframes = []
+    for kf in raw_kfs:
+        nk = dict(kf)
+        nk["t"] = max(0.0, float(kf.get("t", 0.0)) - trim_start_sec)
+        keyframes.append(nk)
+    if transition_sec is not None and transition_sec > 0.0:
+        transition_sec = max(0.5, float(transition_sec) - trim_start_sec)
     fallback_a = meta.get("deck_a") or {}
     fallback_b = meta.get("deck_b") or {}
 
@@ -518,12 +534,16 @@ def render_mix_video(
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-s", f"{width}x{height}", "-pix_fmt", "rgb24", "-r", str(fps),
         "-i", "-",
+    ]
+    if trim_start_sec > 0.0:
+        ff_cmd.extend(["-ss", f"{trim_start_sec:.3f}"])
+    ff_cmd.extend([
         "-i", audio_path,
         "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "320k",
         "-shortest", "-movflags", "+faststart",
         tmp_out,
-    ]
+    ])
     proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     center_x = width * 0.5
