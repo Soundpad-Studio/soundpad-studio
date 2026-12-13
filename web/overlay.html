@@ -337,6 +337,9 @@
   let state = null;
   let lastArtA = '';
   let lastArtB = '';
+  let lastTrackA = '';
+  let trackSpinDeg = 0;
+  let trackSpinTarget = 0;
   let smoothLvl = 0;
   let smoothCf = 0;
   let vinylAngle = 0;
@@ -363,6 +366,11 @@
         state = await r.json();
         const artA = state.current_art || '';
         const artB = state.deck_b_art || '';
+        const trA = (state.current_track || '').trim();
+        if (trA && lastTrackA && trA !== lastTrackA) {
+          trackSpinTarget += 360;
+        }
+        if (trA) lastTrackA = trA;
         if (artA !== lastArtA) {
           lastArtA = artA;
           setFace(faceA, artA, 'A');
@@ -398,9 +406,10 @@
         vinylAngle = (vinylAngle + dt * 48) % 360;
       }
 
-      // Beat-reactive bounce + 3D Y-axis coin flip
+      // Beat-reactive bounce + 3D Y-axis coin flip (Deck A <-> B 180deg + Track Change 360deg)
+      trackSpinDeg += (trackSpinTarget - trackSpinDeg) * Math.min(1, dt * 8);
       const bounce = doBounce ? (1 + smoothLvl * 0.085) : 1.0;
-      const rotY = smoothCf * 180;
+      const rotY = smoothCf * 180 + trackSpinDeg;
       coin.style.transform = `scale(${bounce.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
       if (showVinyl) {
         const vinylScale = doBounce ? (0.96 + smoothLvl * 0.05) : 1.0;
