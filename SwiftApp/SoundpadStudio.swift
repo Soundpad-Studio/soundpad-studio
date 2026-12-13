@@ -1967,6 +1967,61 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.26), lineWidth: 1))
     }
 
+    private func musicVolumeStrip() -> some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 6) {
+                Image(systemName: "headphones")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.green)
+                Text(store.tr("Ear", "Kulaklık"))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.secondary)
+                Slider(value: $store.earMusicGain, in: 0...1.5, step: 0.02) { editing in
+                    store.setDragging(editing)
+                    if !editing { store.post("settings", payload: ["music_gain": store.earMusicGain]) }
+                }
+                .tint(.green)
+                .frame(width: 110)
+                .onChange(of: store.earMusicGain) { _, v in
+                    store.post("settings", payload: ["music_gain": v])
+                }
+                Text("\(Int(store.earMusicGain * 100))%")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(.green)
+                    .frame(width: 36, alignment: .trailing)
+            }
+
+            Divider().frame(height: 16)
+
+            HStack(spacing: 6) {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.indigo)
+                Text("Discord")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.secondary)
+                Slider(value: $store.dcMusicGain, in: 0...1.5, step: 0.02) { editing in
+                    store.setDragging(editing)
+                    if !editing { store.post("settings", payload: ["dc_music_gain": store.dcMusicGain]) }
+                }
+                .tint(.indigo)
+                .frame(width: 110)
+                .onChange(of: store.dcMusicGain) { _, v in
+                    store.post("settings", payload: ["dc_music_gain": v])
+                }
+                Text("\(Int(store.dcMusicGain * 100))%")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(.indigo)
+                    .frame(width: 36, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(Color.black.opacity(0.32))
+        .cornerRadius(10)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
     private func musicPlayerDeck(_ st: StudioState) -> some View {
         return VStack(spacing: 12) {
             // MODE SWITCHER: NORMAL PLAYBACK vs DJ MIX MODE
@@ -2009,14 +2064,7 @@ struct ContentView: View {
 
                 Spacer()
 
-                Text(
-                    store.isMixMode
-                        ? store.tr("Dual DJ Console • Drag tracks to Deck A or Deck B", "Çift DJ Masası • Şarkıları Deck A veya Deck B'ye sürükle")
-                        : store.tr("Clean Player • Switch to DJ Mix Mode for 2-track mashups", "Sade Oynatıcı • 2 şarkı mixlemek için DJ Mix Modu'na geç")
-                )
-                .font(.caption2)
-                .foregroundColor(store.isMixMode ? .pink : .secondary)
-                .lineLimit(1)
+                musicVolumeStrip()
             }
 
             HStack(spacing: 8) {
