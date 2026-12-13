@@ -4304,6 +4304,14 @@ struct SettingsSheetView: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
 
+                        Button(action: { store.post("sheekbot_import_sounds") }) {
+                            Label(store.tr("Import Sounds", "Sesleri İndir"), systemImage: "arrow.down.circle.fill")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.cyan)
+                        .controlSize(.small)
+
                         Button(store.tr("Clear", "Temizle")) {
                             store.post("sheekbot_config", payload: ["clear": true])
                         }

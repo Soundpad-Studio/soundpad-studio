@@ -9,6 +9,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -3145,6 +3146,12 @@ def _close_sheekbot_resp():
         _sheekbot_active_resp = None
     if r is not None:
         try:
+            sock = getattr(getattr(getattr(r, "fp", None), "raw", None), "_sock", None)
+            if sock is not None:
+                sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        try:
             r.close()
         except Exception:
             pass
@@ -3212,6 +3219,7 @@ def _handle_sheekbot_trigger(payload: dict) -> bool:
     if name in ("fx", "mic_fx", "voice"):
         preset = resolve_mic_preset_name(args)
         if not preset:
+            sheekbot_status = f"SSE Canlı • FX eşleşmedi: {args[:24] or '?'}"
             log_engine(f"SheekBot {tag}unmatched fx arg: {args!r}")
             return False
         dur = float(config.get("sheekbot_fx_duration", 15.0))
@@ -3225,6 +3233,7 @@ def _handle_sheekbot_trigger(payload: dict) -> bool:
     if name in ("pad", "sound", "clip"):
         matched = _match_local_sound_allowlist(args)
         if not matched:
+            sheekbot_status = f"SSE Canlı • Ses eşleşmedi: {args[:24] or '?'}"
             log_engine(f"SheekBot {tag}unmatched pad arg: {args!r}")
             return False
         ok = trigger_sound(matched, skip_repeat_stop=True)
@@ -3435,6 +3444,104 @@ def _verify_sheekbot_token(token: str) -> str:
     return sheekbot_status
 
 
+_sheekbot_import_lock = threading.Lock()
+_sheekbot_importing = False
+
+
+def import_sheekbot_sounds():
+    """Download and cache SheekBot built-in sounds (/api/app/v1/sounds) into SOUNDS_DIR."""
+    global sheekbot_status, _sheekbot_importing
+    with _sheekbot_import_lock:
+        if _sheekbot_importing:
+            return
+        _sheekbot_importing = True
+
+    def _run():
+        global sheekbot_status, _sheekbot_importing
+        try:
+            tok = str(config.get("sheekbot_token") or "").strip()
+            if not tok:
+                sheekbot_status = "Önce SheekBot app token gir"
+                return
+            base_url = _normalize_sheekbot_base_url(config.get("sheekbot_base_url", "https://sheekbot.com"))
+            base_host = (urlparse(base_url).hostname or "").lower()
+            req = urllib.request.Request(
+                f"{base_url}/api/app/v1/sounds",
+                headers={
+                    "Authorization": f"Bearer {tok}",
+                    "User-Agent": f"SoundpadStudio/{APP_VERSION}",
+                    "Accept": "application/json",
+                },
+                method="GET",
+            )
+            sheekbot_status = "SheekBot ses listesi alınıyor..."
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            items = data.get("sounds", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+            if not items:
+                sheekbot_status = "SheekBot ses listesi boş"
+                return
+            os.makedirs(SOUNDS_DIR, exist_ok=True)
+            added = 0
+            cached = 0
+            total = len(items)
+            for idx, item in enumerate(items, 1):
+                if stop_event.is_set():
+                    break
+                if not isinstance(item, dict):
+                    continue
+                sid = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(item.get("id") or item.get("name") or f"sound_{idx}")).strip("_")
+                if not sid:
+                    continue
+                surl = str(item.get("url") or "").strip()
+                parsed = urlparse(surl)
+                if parsed.scheme not in ("http", "https") or ((parsed.hostname or "").lower() not in (base_host, "sheekbot.com")):
+                    continue
+                ext = os.path.splitext(parsed.path)[1].lower()
+                if ext not in (".mp3", ".wav", ".ogg", ".m4a"):
+                    ext = ".mp3"
+                fn = f"sheekbot_{sid}{ext}"
+                dest = os.path.join(SOUNDS_DIR, fn)
+                lbl = str(item.get("name") or sid).strip()[:60]
+                if os.path.exists(dest) and os.path.getsize(dest) > 0:
+                    cached += 1
+                    with state_lock:
+                        config.setdefault("labels", {}).setdefault(fn, lbl)
+                    continue
+                tmp_p = dest + ".tmp"
+                try:
+                    dreq = urllib.request.Request(surl, headers={"User-Agent": f"SoundpadStudio/{APP_VERSION}"})
+                    with urllib.request.urlopen(dreq, timeout=10) as dr:
+                        raw = dr.read(5 * 1024 * 1024 + 1)
+                    if len(raw) > 5 * 1024 * 1024 or len(raw) == 0:
+                        continue
+                    with open(tmp_p, "wb") as f:
+                        f.write(raw)
+                    os.replace(tmp_p, dest)
+                    added += 1
+                    with state_lock:
+                        config.setdefault("labels", {})[fn] = lbl
+                except Exception:
+                    if os.path.exists(tmp_p):
+                        try:
+                            os.remove(tmp_p)
+                        except OSError:
+                            pass
+                if idx % 8 == 0 or idx == total:
+                    sheekbot_status = f"SheekBot sesleri indiriliyor ({idx}/{total})..."
+            save_config()
+            sheekbot_status = f"SheekBot: {added} yeni, {cached} hazır ({total} ses)"
+            log_engine(sheekbot_status)
+        except urllib.error.HTTPError as he:
+            sheekbot_status = f"SheekBot ses indirme HTTP {he.code}"
+        except Exception as e:
+            sheekbot_status = f"SheekBot ses indirme hatası: {e}"
+        finally:
+            _sheekbot_importing = False
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 def build_state():
     devs = enumerate_devices()
     sounds = list_sound_files()
@@ -3642,7 +3749,7 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True})
 
     def do_POST(self):
-        global music_paused, deck_b_paused, view_mode, _spotify_client, music_status_text
+        global music_paused, deck_b_paused, view_mode, _spotify_client, music_status_text, sheekbot_status
         ok_ho, err_ho = self._validate_host_and_origin()
         if not ok_ho:
             self._send_error_json(403, err_ho)
@@ -3772,7 +3879,8 @@ class APIHandler(BaseHTTPRequestHandler):
                             pass
                 save_config()
                 cur_tok = str(config.get("sheekbot_token") or "").strip()
-                if need_reconnect:
+                worker_dead = (_sheekbot_sse_thread is None or not _sheekbot_sse_thread.is_alive())
+                if need_reconnect or (cur_tok and bool(config.get("sheekbot_enabled", False)) and worker_dead):
                     if cur_tok and bool(config.get("sheekbot_enabled", False)):
                         def _verify_and_connect():
                             _verify_sheekbot_token(cur_tok)
@@ -3785,6 +3893,8 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/sheekbot_test":
             cur_tok = str(config.get("sheekbot_token") or "").strip()
             threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
+        elif path == "/sheekbot_import_sounds":
+            import_sheekbot_sounds()
         elif path == "/spotify_config":
             with state_lock:
                 if body.get("clear"):

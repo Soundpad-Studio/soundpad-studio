@@ -495,6 +495,7 @@
       <div class="row">
         <button class="small" style="background:#9333ea;border-color:#c084fc;color:#fff;" onclick="saveSheekbotConfig()">✓ Save &amp; Verify</button>
         <button id="sbTestBtn" class="small" style="display:none;" onclick="api('sheekbot_test')">Test</button>
+        <button id="sbImportBtn" class="small" style="display:none;background:#0891b2;border-color:#22d3ee;color:#fff;" onclick="api('sheekbot_import_sounds')">⬇ Import Sounds</button>
         <button id="sbClearBtn" class="primary-red small" style="display:none;" onclick="api('sheekbot_config',{clear:true})">Clear</button>
       </div>
     </div>
@@ -1026,12 +1027,19 @@ function renderAll(st) {
   }
   const sbBadge = document.getElementById('sheekbotStatusBadge');
   if (sbBadge) {
-    sbBadge.textContent = st.sheekbot_status || (st.sheekbot_configured ? 'Saved' : 'Not connected');
-    sbBadge.style.color = st.sheekbot_configured ? 'var(--green)' : 'var(--orange)';
+    const s = st.sheekbot_status || '';
+    sbBadge.textContent = s || (st.sheekbot_configured ? 'Saved' : 'Not connected');
+    sbBadge.style.color = (s.includes('SSE Canlı') || s.includes('Bağlandı'))
+      ? 'var(--green)'
+      : (s.includes('401') || s.includes('403') || s.includes('Geçersiz') || s.includes('hatası'))
+        ? 'var(--red)'
+        : (!s || s === 'Bağlı değil') ? 'var(--muted)' : 'var(--orange)';
   }
   const sbTest = document.getElementById('sbTestBtn');
+  const sbImp = document.getElementById('sbImportBtn');
   const sbClear = document.getElementById('sbClearBtn');
   if (sbTest) sbTest.style.display = st.sheekbot_configured ? 'inline-flex' : 'none';
+  if (sbImp) sbImp.style.display = st.sheekbot_configured ? 'inline-flex' : 'none';
   if (sbClear) sbClear.style.display = st.sheekbot_configured ? 'inline-flex' : 'none';
   const upd = st.update_info || {};
   const updBadge = document.getElementById('updBadge');
