@@ -1909,6 +1909,49 @@ struct ContentView: View {
         .shadow(color: store.overlayTheme == "neon" ? accent.opacity(0.45) : .black.opacity(0.65), radius: store.overlayTheme == "neon" ? 10 : 8, y: 4)
     }
 
+    private func overlayLayerChip(id: String, icon: String, title: String, tint: Color, onRemove: @escaping () -> Void) -> some View {
+        let selected = (store.overlaySelectedEl == id)
+        return HStack(spacing: 5) {
+            Button(action: { store.overlaySelectedEl = id }) {
+                HStack(spacing: 4) {
+                    Image(systemName: icon)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(tint)
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white)
+                }
+            }
+            .buttonStyle(.plain)
+            Button(action: onRemove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .black))
+                    .foregroundColor(.white.opacity(0.72))
+                    .padding(3)
+                    .background(Color.white.opacity(0.12))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(store.tr("Remove element", "Elementi kaldır"))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(selected ? tint.opacity(0.24) : Color.white.opacity(0.07))
+        .cornerRadius(8)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? tint : Color.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func overlayRemoveBadge(onRemove: @escaping () -> Void) -> some View {
+        Button(action: onRemove) {
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+                .background(Circle().fill(Color.red))
+        }
+        .buttonStyle(.plain)
+        .help(store.tr("Remove element", "Elementi kaldır"))
+    }
+
     private func streamerElementsView(_ st: StudioState) -> some View {
         let overlayURL = store.buildOverlayURL(previewDark: false)
         let previewURL = store.buildOverlayURL(previewDark: true)
@@ -1941,23 +1984,23 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Menu {
                         Button(action: { store.overlayElNp.toggle(); store.overlaySelectedEl = "np" }) {
-                            Label(store.tr("Now Playing Card", "Çalan Şarkı Kartı"), systemImage: store.overlayElNp ? "checkmark.circle.fill" : "music.note")
+                            Label(store.tr("Now Playing Card", "Çalan Şarkı Kartı"), systemImage: store.overlayElNp ? "checkmark.circle.fill" : "plus.circle")
                         }
                         Button(action: { store.overlayElFx.toggle(); store.overlaySelectedEl = "fx" }) {
-                            Label(store.tr("Mic FX Badge", "Mikrofon FX Rozeti"), systemImage: store.overlayElFx ? "checkmark.circle.fill" : "mic.fill")
+                            Label(store.tr("Mic FX Badge", "Mikrofon FX Rozeti"), systemImage: store.overlayElFx ? "checkmark.circle.fill" : "plus.circle")
                         }
                         Button(action: { store.overlayElPad.toggle(); store.overlaySelectedEl = "pad" }) {
-                            Label(store.tr("Soundpad Alert Popup", "Soundpad Ses Bildirimi"), systemImage: store.overlayElPad ? "checkmark.circle.fill" : "speaker.wave.2.fill")
+                            Label(store.tr("Soundpad Alert Popup", "Soundpad Ses Bildirimi"), systemImage: store.overlayElPad ? "checkmark.circle.fill" : "plus.circle")
                         }
                         Button(action: { store.overlayElVis.toggle(); store.overlaySelectedEl = "vis" }) {
-                            Label(store.tr("Audio Visualizer Bar", "Ekolayzır Çubuğu"), systemImage: store.overlayElVis ? "checkmark.circle.fill" : "waveform")
+                            Label(store.tr("Audio Visualizer Bar", "Ekolayzır Çubuğu"), systemImage: store.overlayElVis ? "checkmark.circle.fill" : "plus.circle")
                         }
                     } label: {
                         Label(store.tr("Add Element", "Element Ekle"), systemImage: "plus.circle.fill")
                             .font(.system(size: 12, weight: .bold))
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 11)
                             .padding(.vertical, 6)
-                            .background(Color.purple)
+                            .background(LinearGradient(colors: [.purple, .indigo], startPoint: .leading, endPoint: .trailing))
                             .foregroundColor(.white)
                             .cornerRadius(9)
                     }
@@ -2017,11 +2060,72 @@ struct ContentView: View {
                     .buttonStyle(.bordered)
                 }
 
+                // Active Elements Layer Bar (Select or Remove with ×)
+                HStack(spacing: 6) {
+                    Text(store.tr("ACTIVE LAYERS", "AKTİF ELEMENTLER"))
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+                    if store.overlayElNp {
+                        overlayLayerChip(id: "np", icon: "music.note", title: store.tr("Now Playing", "Şarkı Kartı"), tint: .green) {
+                            store.overlayElNp = false
+                        }
+                    }
+                    if store.overlayElFx {
+                        overlayLayerChip(id: "fx", icon: "mic.fill", title: store.tr("Mic FX", "Mikrofon FX"), tint: .cyan) {
+                            store.overlayElFx = false
+                        }
+                    }
+                    if store.overlayElPad {
+                        overlayLayerChip(id: "pad", icon: "speaker.wave.2.fill", title: "Soundpad", tint: .orange) {
+                            store.overlayElPad = false
+                        }
+                    }
+                    if store.overlayElVis {
+                        overlayLayerChip(id: "vis", icon: "waveform", title: store.tr("Visualizer", "Ekolayzır"), tint: .purple) {
+                            store.overlayElVis = false
+                        }
+                    }
+                    if !store.overlayElNp && !store.overlayElFx && !store.overlayElPad && !store.overlayElVis {
+                        Text(store.tr("Canvas is empty — click + Add Element", "Sahne boş — + Element Ekle ile ekle"))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button(action: {
+                        store.overlayElNp = true
+                        store.overlayX = 22.0; store.overlayY = 82.0
+                        store.overlayFxX = 82.0; store.overlayFxY = 12.0
+                        store.overlayPadX = 50.0; store.overlayPadY = 16.0
+                        store.overlayVisX = 50.0; store.overlayVisY = 92.0
+                        store.overlaySelectedEl = "np"
+                    }) {
+                        Label(store.tr("Reset Layout", "Sıfırla"), systemImage: "arrow.counterclockwise")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.28))
+                .cornerRadius(10)
+
                 // BIG FULL-WIDTH INTERACTIVE STREAM SCREEN
                 ZStack {
                     RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.black.opacity(0.62))
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(red: 0.05, green: 0.05, blue: 0.09), Color(red: 0.02, green: 0.02, blue: 0.05)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.purple.opacity(0.45), lineWidth: 1.5))
+
+                    // Subtle Safe-Zone + Rule-of-Thirds Studio Grid
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.white.opacity(0.06), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .padding(18)
 
                     Path { p in
                         p.move(to: CGPoint(x: stageW / 3, y: 0))
@@ -2033,7 +2137,23 @@ struct ContentView: View {
                         p.move(to: CGPoint(x: 0, y: stageH * 2 / 3))
                         p.addLine(to: CGPoint(x: stageW, y: stageH * 2 / 3))
                     }
-                    .stroke(Color.white.opacity(0.07), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                    .stroke(Color.white.opacity(0.05), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+
+                    // Bottom-right Resolution & Live Coordinate Watermark
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            Text("\(Int(resW)) × \(Int(resH))")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.28))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.black.opacity(0.35))
+                                .cornerRadius(6)
+                                .padding(10)
+                        }
+                    }
 
                     // 1. Now Playing Card
                     if store.overlayElNp {
@@ -2044,7 +2164,18 @@ struct ContentView: View {
                                     .stroke(store.overlaySelectedEl == "np" ? Color.purple : Color.clear, lineWidth: 2)
                                     .scaleEffect(CGFloat(max(0.6, min(1.5, store.overlayScale))))
                             )
+                            .overlay(alignment: .topTrailing) {
+                                if store.overlaySelectedEl == "np" {
+                                    overlayRemoveBadge { store.overlayElNp = false }
+                                        .offset(x: 8, y: -8)
+                                }
+                            }
                             .position(x: stageW * CGFloat(store.overlayX / 100.0), y: stageH * CGFloat(store.overlayY / 100.0))
+                            .contextMenu {
+                                Button(role: .destructive) { store.overlayElNp = false } label: {
+                                    Label(store.tr("Remove Element", "Elementi Kaldır"), systemImage: "trash")
+                                }
+                            }
                             .gesture(
                                 DragGesture(minimumDistance: 0)
                                     .onChanged { g in
@@ -2067,7 +2198,18 @@ struct ContentView: View {
                         .background(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.90))
                         .cornerRadius(99)
                         .overlay(RoundedRectangle(cornerRadius: 99).stroke(store.overlaySelectedEl == "fx" ? Color.purple : Color.cyan.opacity(0.8), lineWidth: 1.5))
+                        .overlay(alignment: .topTrailing) {
+                            if store.overlaySelectedEl == "fx" {
+                                overlayRemoveBadge { store.overlayElFx = false }
+                                    .offset(x: 6, y: -8)
+                            }
+                        }
                         .position(x: stageW * CGFloat(store.overlayFxX / 100.0), y: stageH * CGFloat(store.overlayFxY / 100.0))
+                        .contextMenu {
+                            Button(role: .destructive) { store.overlayElFx = false } label: {
+                                Label(store.tr("Remove Element", "Elementi Kaldır"), systemImage: "trash")
+                            }
+                        }
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { g in
@@ -2089,7 +2231,18 @@ struct ContentView: View {
                         .background(Color(red: 0.08, green: 0.05, blue: 0.14).opacity(0.92))
                         .cornerRadius(12)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(store.overlaySelectedEl == "pad" ? Color.purple : Color.orange.opacity(0.8), lineWidth: 1.5))
+                        .overlay(alignment: .topTrailing) {
+                            if store.overlaySelectedEl == "pad" {
+                                overlayRemoveBadge { store.overlayElPad = false }
+                                    .offset(x: 6, y: -8)
+                            }
+                        }
                         .position(x: stageW * CGFloat(store.overlayPadX / 100.0), y: stageH * CGFloat(store.overlayPadY / 100.0))
+                        .contextMenu {
+                            Button(role: .destructive) { store.overlayElPad = false } label: {
+                                Label(store.tr("Remove Element", "Elementi Kaldır"), systemImage: "trash")
+                            }
+                        }
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { g in
@@ -2114,7 +2267,18 @@ struct ContentView: View {
                         .background(Color.black.opacity(0.70))
                         .cornerRadius(10)
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(store.overlaySelectedEl == "vis" ? Color.purple : Color.white.opacity(0.24), lineWidth: 1.5))
+                        .overlay(alignment: .topTrailing) {
+                            if store.overlaySelectedEl == "vis" {
+                                overlayRemoveBadge { store.overlayElVis = false }
+                                    .offset(x: 6, y: -8)
+                            }
+                        }
                         .position(x: stageW * CGFloat(store.overlayVisX / 100.0), y: stageH * CGFloat(store.overlayVisY / 100.0))
+                        .contextMenu {
+                            Button(role: .destructive) { store.overlayElVis = false } label: {
+                                Label(store.tr("Remove Element", "Elementi Kaldır"), systemImage: "trash")
+                            }
+                        }
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { g in
