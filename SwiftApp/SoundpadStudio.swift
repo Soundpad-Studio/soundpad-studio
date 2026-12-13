@@ -1159,12 +1159,14 @@ struct DeckWaveformBackView: View {
             seed = ((seed << 5) &+ seed) &+ UInt64(u)
         }
         var out: [CGFloat] = []
-        out.reserveCapacity(56)
-        for i in 0..<56 {
+        out.reserveCapacity(120)
+        for i in 0..<120 {
             seed = seed &* 6364136223846793005 &+ 1442695040888963407
             let r = Double((seed >> 33) & 0xFFFF) / 65535.0
-            let env = 0.35 + 0.65 * abs(sin(Double(i) * 0.27 + r * 1.4))
-            out.append(CGFloat(max(0.16, min(1.0, env * (0.55 + 0.45 * r)))))
+            let phrase = 0.45 + 0.55 * abs(sin(Double(i) * 0.09 + 0.4))
+            let beat = (i % 8 == 0) ? 1.0 : ((i % 4 == 0) ? 0.82 : 0.62)
+            let detail = 0.35 + 0.65 * r
+            out.append(CGFloat(max(0.10, min(1.0, phrase * beat * detail))))
         }
         return out
     }
@@ -1174,17 +1176,6 @@ struct DeckWaveformBackView: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    private func waveformBar(idx: Int, count: Int, val: CGFloat, progress: Double, h: CGFloat) -> some View {
-        let denom = Double(max(1, count - 1))
-        let frac = Double(idx) / denom
-        let barColor: Color = frac <= progress ? tint : Color.white.opacity(0.22)
-        let barHeight = max(6.0, val * (h - 4.0))
-        return RoundedRectangle(cornerRadius: 2)
-            .fill(barColor)
-            .frame(maxWidth: .infinity)
-            .frame(height: barHeight)
-    }
-
     var body: some View {
         let progress = duration > 0 ? max(0.0, min(1.0, position / duration)) : 0.0
         let cueFrac = duration > 0 ? max(0.0, min(1.0, cuePoint / duration)) : 0.0
@@ -1192,7 +1183,7 @@ struct DeckWaveformBackView: View {
 
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label(title.isEmpty ? "Waveform" : title, systemImage: "waveform")
+                Label(title.isEmpty ? "DJ Waveform" : title, systemImage: "waveform")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(tint)
                     .lineLimit(1)
@@ -1209,9 +1200,36 @@ struct DeckWaveformBackView: View {
                 let w = max(1, geo.size.width)
                 let h = max(1, geo.size.height)
                 ZStack(alignment: .leading) {
-                    HStack(alignment: .center, spacing: 2) {
-                        ForEach(0..<vals.count, id: \.self) { idx in
-                            waveformBar(idx: idx, count: vals.count, val: vals[idx], progress: progress, h: h)
+                    // Ultra-fast high-res Rekordbox/Serato-style 120-line Canvas waveform (zero SwiftUI view overhead!)
+                    Canvas { ctx, size in
+                        let midY = size.height * 0.5
+                        // Subtle center axis line
+                        var axis = Path()
+                        axis.move(to: CGPoint(x: 0, y: midY))
+                        axis.addLine(to: CGPoint(x: size.width, y: midY))
+                        ctx.stroke(axis, with: .color(.white.opacity(0.10)), lineWidth: 0.7)
+
+                        let n = vals.count
+                        let step = size.width / CGFloat(max(1, n))
+                        let barW = max(1.0, step * 0.58)
+                        for idx in 0..<n {
+                            let x = CGFloat(idx) * step
+                            let frac = Double(idx) / Double(max(1, n - 1))
+                            // Beat-grid faint tick every 16 lines
+                            if idx % 16 == 0 && idx > 0 {
+                                var grid = Path()
+                                grid.move(to: CGPoint(x: x, y: 0))
+                                grid.addLine(to: CGPoint(x: x, y: size.height))
+                                ctx.stroke(grid, with: .color(.white.opacity(0.07)), lineWidth: 0.6)
+                            }
+                            let amp = vals[idx] * (size.height * 0.46)
+                            let rect = CGRect(x: x, y: midY - amp, width: barW, height: max(2.0, amp * 2.0))
+                            let isPlayed = frac <= progress
+                            ctx.fill(Path(roundedRect: rect, cornerRadius: 0.8), with: .color(isPlayed ? tint : .white.opacity(0.24)))
+                            // Inner bright core line for pro DJ look
+                            let coreAmp = amp * 0.48
+                            let coreRect = CGRect(x: x, y: midY - coreAmp, width: barW, height: max(1.2, coreAmp * 2.0))
+                            ctx.fill(Path(roundedRect: coreRect, cornerRadius: 0.6), with: .color(isPlayed ? .white.opacity(0.55) : .white.opacity(0.12)))
                         }
                     }
 
@@ -1219,16 +1237,16 @@ struct DeckWaveformBackView: View {
                     if cuePoint > 0.2 && duration > 0 {
                         Rectangle()
                             .fill(Color.orange)
-                            .frame(width: 2, height: h)
+                            .frame(width: 1.8, height: h)
                             .offset(x: CGFloat(cueFrac) * w)
                     }
 
                     // Live playhead needle (white glow)
                     Rectangle()
                         .fill(Color.white)
-                        .frame(width: 2.5, height: h)
-                        .shadow(color: tint.opacity(0.9), radius: 4)
-                        .offset(x: CGFloat(progress) * (w - 3))
+                        .frame(width: 2.0, height: h)
+                        .shadow(color: tint.opacity(0.95), radius: 4)
+                        .offset(x: CGFloat(progress) * (w - 2))
                 }
                 .contentShape(Rectangle())
                 .onHover { inside in
