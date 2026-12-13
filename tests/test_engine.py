@@ -369,6 +369,44 @@ class SoundpadEngineAuditTests(unittest.TestCase):
             self.assertEqual(eng.resolve_mic_preset_name(alias), target)
         eng.apply_mic_preset("clean")
 
+    def test_17_sheekbot_sse_trigger_dispatch_dedup_and_stale(self):
+        import datetime as _dt
+        eng._sheekbot_seen_ids.clear()
+        with eng.state_lock:
+            eng.config["mic_fx_preset"] = "clean"
+            eng.config["sheekbot_fx_duration"] = 0.15
+        now_iso = _dt.datetime.now(_dt.timezone.utc).isoformat().replace("+00:00", "Z")
+        old_iso = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(seconds=25)).isoformat().replace("+00:00", "Z")
+
+        # 1. Valid test fx trigger (alias 'vader' -> 'darth_vader')
+        ok = eng._handle_sheekbot_trigger({
+            "id": "evt_1", "name": "fx", "args": "vader",
+            "user": "tester", "platform": "sheekbot", "test": True, "createdAt": now_iso,
+        })
+        self.assertTrue(ok)
+        self.assertEqual(eng.config["mic_fx_preset"], "darth_vader")
+
+        # 2. Duplicate event ID is ignored
+        self.assertFalse(eng._handle_sheekbot_trigger({
+            "id": "evt_1", "name": "fx", "args": "robot",
+            "user": "tester", "platform": "sheekbot", "test": True, "createdAt": now_iso,
+        }))
+
+        # 3. Stale event (>8s old) is ignored
+        self.assertFalse(eng._handle_sheekbot_trigger({
+            "id": "evt_old", "name": "fx", "args": "robot",
+            "user": "tester", "platform": "sheekbot", "test": True, "createdAt": old_iso,
+        }))
+
+        # 4. Unsafe path traversal pad arg is rejected
+        self.assertFalse(eng._handle_sheekbot_trigger({
+            "id": "evt_bad", "name": "pad", "args": "../../etc/passwd",
+            "user": "tester", "platform": "sheekbot", "createdAt": now_iso,
+        }))
+
+        time.sleep(0.28)
+        self.assertEqual(eng.config["mic_fx_preset"], "clean")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

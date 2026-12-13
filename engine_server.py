@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import datetime
 import urllib.error
 import urllib.request
 from http.cookies import SimpleCookie
@@ -2934,6 +2935,208 @@ def spotify_watcher_worker():
 
 
 sheekbot_status = "Bağlı değil"
+_sheekbot_sse_stop = threading.Event()
+_sheekbot_sse_thread: Optional[threading.Thread] = None
+_sheekbot_seen_ids: list = []
+_sheekbot_last_event_id: str = ""
+_sheekbot_last_trigger: str = ""
+
+
+def _parse_iso_utc(ts_str: str) -> Optional[float]:
+    s = str(ts_str or "").strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return None
+
+
+def _match_local_sound_allowlist(raw_arg: str) -> Optional[str]:
+    """Match raw viewer text strictly against local soundboard filenames or custom labels (allowlist only)."""
+    q = str(raw_arg or "").strip().lower().lstrip("!")
+    if not q or "/" in q or "\\" in q or ".." in q:
+        return None
+    sounds = list_sound_files()
+    labels = config.get("labels", {})
+    # 1. Exact custom label or filename stem match
+    for fn in sounds:
+        stem = os.path.splitext(fn)[0].lower()
+        lbl = str(labels.get(fn, "")).strip().lower()
+        if q == fn.lower() or q == stem or (lbl and q == lbl):
+            return fn
+    return None
+
+
+def _handle_sheekbot_trigger(payload: dict) -> bool:
+    """Process one SheekBot SSE trigger safely (dedup + stale drop + strict allowlist)."""
+    global _sheekbot_last_trigger, sheekbot_status
+    if not isinstance(payload, dict):
+        return False
+    ev_id = str(payload.get("id") or "").strip()
+    if ev_id:
+        if ev_id in _sheekbot_seen_ids:
+            return False
+        _sheekbot_seen_ids.append(ev_id)
+        if len(_sheekbot_seen_ids) > 200:
+            del _sheekbot_seen_ids[:50]
+
+    # Drop triggers older than 8 seconds (prevents reconnect bursts)
+    created_ts = _parse_iso_utc(payload.get("createdAt", ""))
+    if created_ts is not None:
+        age = time.time() - created_ts
+        if age > 8.0:
+            log_engine(f"SheekBot stale trigger skipped (age={age:.1f}s): {ev_id}")
+            return False
+
+    name = str(payload.get("name") or "").strip().lower().lstrip("!")
+    args = str(payload.get("args") or "").strip()
+    user = str(payload.get("user") or "viewer")[:40]
+    platform = str(payload.get("platform") or "sheekbot")[:20]
+    is_test = bool(payload.get("test", False))
+    tag = "[TEST] " if is_test else ""
+
+    if name in ("fx", "mic_fx", "voice"):
+        preset = resolve_mic_preset_name(args)
+        if not preset:
+            log_engine(f"SheekBot {tag}unmatched fx arg: {args!r}")
+            return False
+        dur = float(config.get("sheekbot_fx_duration", 15.0))
+        ok = apply_temp_mic_preset(preset, duration_sec=dur)
+        if ok:
+            _sheekbot_last_trigger = f"{tag}fx:{preset} ({user}@{platform})"
+            sheekbot_status = f"SSE Canlı • {_sheekbot_last_trigger}"
+            log_engine(f"SheekBot trigger fired: {_sheekbot_last_trigger} ({int(dur)}s)")
+        return ok
+
+    if name in ("pad", "sound", "clip"):
+        matched = _match_local_sound_allowlist(args)
+        if not matched:
+            log_engine(f"SheekBot {tag}unmatched pad arg: {args!r}")
+            return False
+        ok = trigger_sound(matched, skip_repeat_stop=True)
+        if ok:
+            _sheekbot_last_trigger = f"{tag}pad:{matched} ({user}@{platform})"
+            sheekbot_status = f"SSE Canlı • {_sheekbot_last_trigger}"
+            log_engine(f"SheekBot trigger fired: {_sheekbot_last_trigger}")
+        return ok
+
+    log_engine(f"SheekBot {tag}ignored unknown trigger name={name!r}")
+    return False
+
+
+def _sheekbot_sse_worker():
+    global sheekbot_status, _sheekbot_last_event_id
+    backoff = 2.0
+    while not _sheekbot_sse_stop.is_set() and not stop_event.is_set():
+        tok = str(config.get("sheekbot_token") or "").strip()
+        enabled = bool(config.get("sheekbot_enabled", False))
+        if not tok or not enabled:
+            return
+        base_url = _normalize_sheekbot_base_url(config.get("sheekbot_base_url", "https://sheekbot.com"))
+        stream_url = f"{base_url}/api/app/v1/events"
+        headers = {
+            "Authorization": f"Bearer {tok}",
+            "Accept": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "User-Agent": f"SoundpadStudio/{APP_VERSION}",
+        }
+        if _sheekbot_last_event_id:
+            headers["Last-Event-ID"] = _sheekbot_last_event_id
+        try:
+            sheekbot_status = "SSE bağlanıyor..."
+            req = urllib.request.Request(stream_url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=65) as resp:
+                backoff = 2.0
+                sheekbot_status = "SSE Canlı Bağlı"
+                log_engine(f"SheekBot SSE bağlandı: {stream_url}")
+                ev_type = "message"
+                ev_id = ""
+                data_lines = []
+                while not _sheekbot_sse_stop.is_set() and not stop_event.is_set():
+                    raw_line = resp.readline()
+                    if not raw_line:
+                        break
+                    line = raw_line.decode("utf-8", errors="ignore").rstrip("\r\n")
+                    if not line:
+                        # End of SSE frame
+                        if data_lines:
+                            raw_data = "\n".join(data_lines)
+                            if ev_id:
+                                _sheekbot_last_event_id = ev_id
+                            if ev_type == "replaced":
+                                sheekbot_status = "Başka bağlantı devraldı (replaced)"
+                                log_engine("SheekBot SSE replaced by newer connection — stopping.")
+                                with state_lock:
+                                    config["sheekbot_enabled"] = False
+                                save_config()
+                                return
+                            try:
+                                parsed = json.loads(raw_data)
+                            except Exception:
+                                parsed = None
+                            if isinstance(parsed, dict):
+                                if ev_id and not parsed.get("id"):
+                                    parsed["id"] = ev_id
+                                if parsed.get("type") == "replaced":
+                                    sheekbot_status = "Başka bağlantı devraldı (replaced)"
+                                    with state_lock:
+                                        config["sheekbot_enabled"] = False
+                                    save_config()
+                                    return
+                                if ev_type in ("trigger", "message") and parsed.get("name"):
+                                    _handle_sheekbot_trigger(parsed)
+                        ev_type = "message"
+                        ev_id = ""
+                        data_lines = []
+                        continue
+                    if line.startswith(":"):
+                        continue
+                    if line.startswith("event:"):
+                        ev_type = line[6:].strip()
+                    elif line.startswith("id:"):
+                        ev_id = line[3:].strip()
+                    elif line.startswith("data:"):
+                        data_lines.append(line[5:].lstrip())
+        except urllib.error.HTTPError as he:
+            if he.code in (401, 403):
+                sheekbot_status = f"Geçersiz veya iptal edilmiş app token ({he.code})"
+                log_engine(f"SheekBot SSE auth error {he.code} — stopping.")
+                return
+            if he.code == 429:
+                ra = he.headers.get("Retry-After") if he.headers else None
+                try:
+                    wait_s = max(2.0, min(60.0, float(ra))) if ra else backoff
+                except Exception:
+                    wait_s = backoff
+                sheekbot_status = f"Rate limit (429) — {int(wait_s)}s bekleniyor"
+                _sheekbot_sse_stop.wait(wait_s)
+                backoff = min(30.0, backoff * 2.0)
+                continue
+            sheekbot_status = f"SSE HTTP {he.code} — yeniden bağlanıyor"
+        except Exception as e:
+            if not _sheekbot_sse_stop.is_set():
+                sheekbot_status = f"SSE yeniden bağlanıyor ({type(e).__name__})"
+        _sheekbot_sse_stop.wait(backoff)
+        backoff = min(30.0, backoff * 2.0)
+
+
+def restart_sheekbot_sse():
+    global _sheekbot_sse_thread
+    _sheekbot_sse_stop.set()
+    t = _sheekbot_sse_thread
+    if t is not None and t.is_alive():
+        t.join(timeout=1.5)
+    _sheekbot_sse_thread = None
+    if config.get("sheekbot_enabled", False) and str(config.get("sheekbot_token") or "").strip():
+        _sheekbot_sse_stop.clear()
+        _sheekbot_sse_thread = threading.Thread(target=_sheekbot_sse_worker, daemon=True)
+        _sheekbot_sse_thread.start()
 
 
 def _normalize_sheekbot_base_url(raw: str) -> str:
@@ -3293,6 +3496,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     config["sheekbot_token"] = ""
                     config["sheekbot_enabled"] = False
                 save_config()
+                restart_sheekbot_sse()
                 _verify_sheekbot_token("")
             else:
                 tok = str(body.get("token") or "").strip()
@@ -3314,7 +3518,12 @@ class APIHandler(BaseHTTPRequestHandler):
                 save_config()
                 cur_tok = str(config.get("sheekbot_token") or "").strip()
                 if cur_tok:
-                    threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
+                    def _verify_and_connect():
+                        _verify_sheekbot_token(cur_tok)
+                        restart_sheekbot_sse()
+                    threading.Thread(target=_verify_and_connect, daemon=True).start()
+                else:
+                    restart_sheekbot_sse()
         elif path == "/sheekbot_test":
             cur_tok = str(config.get("sheekbot_token") or "").strip()
             threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()
@@ -3753,6 +3962,7 @@ if __name__ == "__main__":
     check_github_update(async_mode=True)
     threading.Thread(target=mixer_worker, daemon=True).start()
     threading.Thread(target=spotify_watcher_worker, daemon=True).start()
+    restart_sheekbot_sse()
     _http_server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)
     print("byk1lla Audio Engine 127.0.0.1:18492 aktif", flush=True)
     try:
