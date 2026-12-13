@@ -19,10 +19,20 @@
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
     color: #f8fafc;
     -webkit-font-smoothing: antialiased;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
   }
   body.bg-dark {
     background: radial-gradient(circle at 20% 20%, #111827, #05070d);
   }
+  body.pos-tl { align-items: flex-start; justify-content: flex-start; }
+  body.pos-tc { align-items: flex-start; justify-content: center; }
+  body.pos-tr { align-items: flex-start; justify-content: flex-end; }
+  body.pos-bl { align-items: flex-end; justify-content: flex-start; }
+  body.pos-bc { align-items: flex-end; justify-content: center; }
+  body.pos-br { align-items: flex-end; justify-content: flex-end; }
+  body.pos-center { align-items: center; justify-content: center; }
 
   .stage {
     padding: 20px;
@@ -30,6 +40,13 @@
     align-items: center;
     gap: 22px;
     transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stage.minimal .hud {
+    width: auto;
+    min-width: 260px;
+    max-width: 360px;
+    padding: 12px 16px;
+    border-radius: 16px;
   }
   .stage.hidden {
     opacity: 0;
@@ -272,11 +289,38 @@
 (() => {
   const params = new URLSearchParams(window.location.search);
   if (params.get('bg') === 'dark') document.body.classList.add('bg-dark');
+  const pos = (params.get('pos') || 'tl').toLowerCase();
+  const validPos = ['tl', 'tc', 'tr', 'bl', 'bc', 'br', 'center'];
+  document.body.classList.add('pos-' + (validPos.includes(pos) ? pos : 'tl'));
+
+  const scaleVal = Math.max(0.5, Math.min(2.0, parseFloat(params.get('scale') || '1') || 1));
+  const showVinyl = params.get('vinyl') !== '0';
+  const showSpec = params.get('spec') !== '0';
+  const showProg = params.get('prog') !== '0';
+  const doBounce = params.get('bounce') !== '0';
   const alwaysShow = params.get('always') === '1';
+  const layoutMode = (params.get('layout') || 'card').toLowerCase();
+  const accentOverride = (params.get('accent') || 'auto').toLowerCase();
+  const accentMap = {
+    green: '#22d38a',
+    purple: '#c084fc',
+    cyan: '#22d3ee',
+    rose: '#fb7185',
+    amber: '#fbbf24',
+  };
 
   const stage = document.getElementById('stage');
+  if (layoutMode === 'minimal') stage.classList.add('minimal');
+  const originMap = { tl: 'top left', tc: 'top center', tr: 'top right', bl: 'bottom left', bc: 'bottom center', br: 'bottom right', center: 'center center' };
+  stage.style.transformOrigin = originMap[pos] || 'top left';
+  if (Math.abs(scaleVal - 1.0) > 0.01) {
+    stage.style.zoom = String(scaleVal);
+  }
   const coin = document.getElementById('coin');
   const vinyl = document.getElementById('vinyl');
+  if (!showVinyl) vinyl.style.display = 'none';
+  if (!showSpec) document.querySelector('.spec-wrap').style.display = 'none';
+  if (!showProg) document.querySelector('.prog-row').style.display = 'none';
   const faceA = document.getElementById('faceA');
   const faceB = document.getElementById('faceB');
   const badge = document.getElementById('badge');
@@ -355,11 +399,13 @@
       }
 
       // Beat-reactive bounce + 3D Y-axis coin flip
-      const bounce = 1 + smoothLvl * 0.085;
+      const bounce = doBounce ? (1 + smoothLvl * 0.085) : 1.0;
       const rotY = smoothCf * 180;
       coin.style.transform = `scale(${bounce.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
-      const vinylScale = 0.96 + smoothLvl * 0.05;
-      vinyl.style.transform = `scale(${vinylScale.toFixed(4)}) rotate(${vinylAngle.toFixed(1)}deg)`;
+      if (showVinyl) {
+        const vinylScale = doBounce ? (0.96 + smoothLvl * 0.05) : 1.0;
+        vinyl.style.transform = `scale(${vinylScale.toFixed(4)}) rotate(${vinylAngle.toFixed(1)}deg)`;
+      }
 
       const isMixing = hasB && smoothCf > 0.08 && smoothCf < 0.92;
       const showB = hasB && smoothCf >= 0.5;
@@ -388,12 +434,14 @@
       tCur.textContent = fmtTime(pos);
       tDur.textContent = fmtTime(dur);
       const pct = dur > 0 ? Math.max(0, Math.min(100, (pos / dur) * 100)) : 0;
+      const customHex = accentMap[accentOverride] || '';
       progFill.style.width = `${pct.toFixed(1)}%`;
-      progFill.style.backgroundColor = isMixing ? '#f59e0b' : (showB ? '#f43f5e' : '#22d38a');
+      progFill.style.backgroundColor = customHex || (isMixing ? '#f59e0b' : (showB ? '#f43f5e' : '#22d38a'));
 
       // Audio-reactive spectrum bars
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const barCol = isMixing ? '#fbbf24' : (showB ? '#fb7185' : '#34d399');
+      if (showSpec) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const barCol = customHex || (isMixing ? '#fbbf24' : (showB ? '#fb7185' : '#34d399'));
       const bw = 7;
       const gap = (canvas.width - bars.length * bw) / (bars.length - 1);
       const tSec = now * 0.004;
@@ -408,6 +456,7 @@
         ctx.beginPath();
         ctx.roundRect(x, y, bw, bh, 3);
         ctx.fill();
+      }
       }
     }
 

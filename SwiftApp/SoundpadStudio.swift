@@ -374,6 +374,31 @@ final class StudioStore: ObservableObject {
     @Published var mainTab: String = "music"
     @Published var showLibraryDrawer: Bool = false
     @Published var overlayCopied: Bool = false
+    @Published var overlayPos: String = "tl"
+    @Published var overlayScale: Double = 1.0
+    @Published var overlayLayout: String = "card"
+    @Published var overlayAccent: String = "auto"
+    @Published var overlayShowVinyl: Bool = true
+    @Published var overlayShowSpec: Bool = true
+    @Published var overlayShowProg: Bool = true
+    @Published var overlayBounce: Bool = true
+    @Published var overlayAlwaysShow: Bool = false
+
+    func buildOverlayURL(previewDark: Bool = false) -> String {
+        var qs: [String] = []
+        if overlayPos != "tl" { qs.append("pos=\(overlayPos)") }
+        if abs(overlayScale - 1.0) > 0.04 { qs.append(String(format: "scale=%.2f", overlayScale)) }
+        if overlayLayout != "card" { qs.append("layout=\(overlayLayout)") }
+        if overlayAccent != "auto" { qs.append("accent=\(overlayAccent)") }
+        if !overlayShowVinyl { qs.append("vinyl=0") }
+        if !overlayShowSpec { qs.append("spec=0") }
+        if !overlayShowProg { qs.append("prog=0") }
+        if !overlayBounce { qs.append("bounce=0") }
+        if overlayAlwaysShow || previewDark { qs.append("always=1") }
+        if previewDark { qs.append("bg=dark") }
+        let base = "http://127.0.0.1:18492/overlay"
+        return qs.isEmpty ? base : "\(base)?\(qs.joined(separator: "&"))"
+    }
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1707,8 +1732,10 @@ struct ContentView: View {
     }
 
     private func streamerElementsView(_ st: StudioState) -> some View {
-        let overlayURL = "http://127.0.0.1:18492/overlay"
-        let previewURL = "http://127.0.0.1:18492/overlay?bg=dark&always=1"
+        let overlayURL = store.buildOverlayURL(previewDark: false)
+        let previewURL = store.buildOverlayURL(previewDark: true)
+        let recW = Int(round(600 * store.overlayScale))
+        let recH = Int(round(170 * store.overlayScale))
         let sbStatus = st.sheekbot_status
         let sbColor: Color = {
             if sbStatus.contains("SSE Canlı") || sbStatus.contains("Bağlandı") { return .green }
@@ -1724,7 +1751,7 @@ struct ContentView: View {
                         .font(.headline.bold())
                         .foregroundColor(.purple)
                     Spacer()
-                    Text("600 × 170 • 60 FPS • TRANSPARENT")
+                    Text("\(recW) × \(recH) • 60 FPS • TRANSPARENT")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -1734,15 +1761,77 @@ struct ContentView: View {
                 }
 
                 Text(store.tr(
-                    "Add as a Browser Source in OBS Studio or SIGIL. Features spinning vinyl, beat-reactive bouncing album art, 3D coin-flip Deck A → B transition, and live audio spectrum.",
-                    "OBS Studio veya SIGIL'e Tarayıcı Kaynağı (Browser Source) olarak ekle. Dönen plak, bas vuruşuna göre zıplayan kapak, 3D Deck A → B yazı-tura geçişi ve canlı spektrum içerir."
+                    "Customize placement, scale, layout, and modules below — the Browser Source URL updates live.",
+                    "Konumu, çözünürlük/ölçeği, tasarımı ve modülleri aşağıdan ayarla — Browser Source URL'si canlı güncellenir."
                 ))
                 .font(.caption)
                 .foregroundColor(.secondary)
 
+                // Placement + Layout + Accent + Scale Customizer
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.tr("Placement", "Konum")).font(.caption2.bold()).foregroundColor(.secondary)
+                        Picker("", selection: $store.overlayPos) {
+                            Text(store.tr("Top-Left", "Sol Üst")).tag("tl")
+                            Text(store.tr("Top-Center", "Orta Üst")).tag("tc")
+                            Text(store.tr("Top-Right", "Sağ Üst")).tag("tr")
+                            Text(store.tr("Bottom-Left", "Sol Alt")).tag("bl")
+                            Text(store.tr("Bottom-Center", "Orta Alt")).tag("bc")
+                            Text(store.tr("Bottom-Right", "Sağ Alt")).tag("br")
+                            Text(store.tr("Center", "Merkez")).tag("center")
+                        }
+                        .labelsHidden()
+                        .frame(width: 130)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.tr("Layout", "Tasarım")).font(.caption2.bold()).foregroundColor(.secondary)
+                        Picker("", selection: $store.overlayLayout) {
+                            Text(store.tr("Full Card", "Tam Kart")).tag("card")
+                            Text(store.tr("Minimal", "Minimal")).tag("minimal")
+                        }
+                        .labelsHidden()
+                        .frame(width: 110)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.tr("Accent Color", "Vurgu Rengi")).font(.caption2.bold()).foregroundColor(.secondary)
+                        Picker("", selection: $store.overlayAccent) {
+                            Text(store.tr("Auto (Deck)", "Otomatik")).tag("auto")
+                            Text("Emerald").tag("green")
+                            Text("Purple").tag("purple")
+                            Text("Cyan").tag("cyan")
+                            Text("Rose").tag("rose")
+                            Text("Amber").tag("amber")
+                        }
+                        .labelsHidden()
+                        .frame(width: 115)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.tr("Scale (\(Int(round(store.overlayScale * 100)))%)", "Ölçek (%\(Int(round(store.overlayScale * 100))))"))
+                            .font(.caption2.bold())
+                            .foregroundColor(.secondary)
+                        Slider(value: $store.overlayScale, in: 0.6...1.8, step: 0.05)
+                            .frame(width: 140)
+                    }
+                }
+
+                // Element Toggles
+                HStack(spacing: 14) {
+                    Toggle(store.tr("Vinyl", "Vinil Plak"), isOn: $store.overlayShowVinyl).toggleStyle(.checkbox)
+                    Toggle(store.tr("Spectrum", "Spektrum"), isOn: $store.overlayShowSpec).toggleStyle(.checkbox)
+                    Toggle(store.tr("Progress Bar", "İlerleme Çubuğu"), isOn: $store.overlayShowProg).toggleStyle(.checkbox)
+                    Toggle(store.tr("Beat Bounce", "Beat Zıplama"), isOn: $store.overlayBounce).toggleStyle(.checkbox)
+                    Toggle(store.tr("Always Visible", "Hep Görünür"), isOn: $store.overlayAlwaysShow).toggleStyle(.checkbox)
+                }
+                .font(.caption.weight(.semibold))
+
                 HStack(spacing: 10) {
                     Text(overlayURL)
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -452,15 +452,45 @@
     <div class="card" style="border-color:rgba(168,85,247,0.35);background:rgba(168,85,247,0.06);display:flex;flex-direction:column;gap:10px;">
       <div class="row between">
         <span class="section-title" style="color:#c084fc;">📺 LIVE STREAM OVERLAY (OBS / SIGIL)</span>
-        <span class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;">600 × 170 • 60 FPS • TRANSPARENT</span>
+        <span id="overlaySizeBadge" class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;">600 × 170 • 60 FPS • TRANSPARENT</span>
       </div>
       <div style="font-size:12px;color:var(--muted);">
-        Add as a Browser Source in OBS Studio or SIGIL. Features spinning vinyl, beat-reactive bouncing album art, 3D coin-flip Deck A → B transition, and live audio spectrum.
+        Customize placement, scale, layout, and modules below — the Browser Source URL updates live.
+      </div>
+      <div class="row" style="gap:10px;flex-wrap:wrap;">
+        <label style="font-size:11px;color:var(--muted);">Placement
+          <select id="ovPos" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
+            <option value="tl">Top-Left</option><option value="tc">Top-Center</option><option value="tr">Top-Right</option>
+            <option value="bl">Bottom-Left</option><option value="bc">Bottom-Center</option><option value="br">Bottom-Right</option>
+            <option value="center">Center</option>
+          </select>
+        </label>
+        <label style="font-size:11px;color:var(--muted);">Layout
+          <select id="ovLayout" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
+            <option value="card">Full Card</option><option value="minimal">Minimal</option>
+          </select>
+        </label>
+        <label style="font-size:11px;color:var(--muted);">Accent
+          <select id="ovAccent" onchange="updateOverlayUrl()" style="margin-left:4px;padding:3px 6px;font-size:11px;">
+            <option value="auto">Auto (Deck)</option><option value="green">Emerald</option><option value="purple">Purple</option>
+            <option value="cyan">Cyan</option><option value="rose">Rose</option><option value="amber">Amber</option>
+          </select>
+        </label>
+        <label style="font-size:11px;color:var(--muted);">Scale (<span id="ovScaleLbl">100%</span>)
+          <input type="range" id="ovScale" min="0.6" max="1.8" step="0.05" value="1" oninput="updateOverlayUrl()" style="width:90px;vertical-align:middle;" />
+        </label>
+      </div>
+      <div class="row" style="gap:12px;flex-wrap:wrap;font-size:11px;">
+        <label class="toggle"><input type="checkbox" id="ovVinyl" checked onchange="updateOverlayUrl()" /> Vinyl</label>
+        <label class="toggle"><input type="checkbox" id="ovSpec" checked onchange="updateOverlayUrl()" /> Spectrum</label>
+        <label class="toggle"><input type="checkbox" id="ovProg" checked onchange="updateOverlayUrl()" /> Progress Bar</label>
+        <label class="toggle"><input type="checkbox" id="ovBounce" checked onchange="updateOverlayUrl()" /> Beat Bounce</label>
+        <label class="toggle"><input type="checkbox" id="ovAlways" onchange="updateOverlayUrl()" /> Always Visible</label>
       </div>
       <div class="row" style="gap:8px;">
         <input type="text" readonly value="http://127.0.0.1:18492/overlay" id="overlayUrlInput" style="flex:1;font-family:monospace;" />
-        <button class="small" style="background:#9333ea;border-color:#c084fc;color:#fff;" onclick="navigator.clipboard.writeText('http://127.0.0.1:18492/overlay');this.textContent='✓ Copied!';setTimeout(()=>this.textContent='⎘ Copy URL',1800)">⎘ Copy URL</button>
-        <button class="small" onclick="window.open('/overlay?bg=dark&always=1','_blank')">↗ Preview</button>
+        <button class="small" style="background:#9333ea;border-color:#c084fc;color:#fff;" onclick="navigator.clipboard.writeText(document.getElementById('overlayUrlInput').value);this.textContent='✓ Copied!';setTimeout(()=>this.textContent='⎘ Copy URL',1800)">⎘ Copy URL</button>
+        <button class="small" onclick="const u=updateOverlayUrl(true);window.open(u,'_blank')">↗ Preview</button>
       </div>
     </div>
 
@@ -1530,6 +1560,37 @@ function setMixMode(enabled) {
 }
 
 let activeMainTab = localStorage.getItem('sp_main_tab') || 'music';
+function updateOverlayUrl(previewDark = false) {
+  const qs = [];
+  const pos = (document.getElementById('ovPos') || {}).value || 'tl';
+  const layout = (document.getElementById('ovLayout') || {}).value || 'card';
+  const accent = (document.getElementById('ovAccent') || {}).value || 'auto';
+  const scale = parseFloat((document.getElementById('ovScale') || {}).value || '1') || 1;
+  const vinyl = (document.getElementById('ovVinyl') || {}).checked !== false;
+  const spec = (document.getElementById('ovSpec') || {}).checked !== false;
+  const prog = (document.getElementById('ovProg') || {}).checked !== false;
+  const bounce = (document.getElementById('ovBounce') || {}).checked !== false;
+  const always = !!(document.getElementById('ovAlways') || {}).checked;
+  if (pos !== 'tl') qs.push(`pos=${pos}`);
+  if (Math.abs(scale - 1) > 0.04) qs.push(`scale=${scale.toFixed(2)}`);
+  if (layout !== 'card') qs.push(`layout=${layout}`);
+  if (accent !== 'auto') qs.push(`accent=${accent}`);
+  if (!vinyl) qs.push('vinyl=0');
+  if (!spec) qs.push('spec=0');
+  if (!prog) qs.push('prog=0');
+  if (!bounce) qs.push('bounce=0');
+  if (always || previewDark) qs.push('always=1');
+  if (previewDark) qs.push('bg=dark');
+  const url = qs.length ? `http://127.0.0.1:18492/overlay?${qs.join('&')}` : 'http://127.0.0.1:18492/overlay';
+  const inp = document.getElementById('overlayUrlInput');
+  if (inp && !previewDark) inp.value = url;
+  const lbl = document.getElementById('ovScaleLbl');
+  if (lbl) lbl.textContent = `${Math.round(scale * 100)}%`;
+  const sb = document.getElementById('overlaySizeBadge');
+  if (sb) sb.textContent = `${Math.round(600 * scale)} × ${Math.round(170 * scale)} • 60 FPS • TRANSPARENT`;
+  return url;
+}
+
 function setMainTab(tab) {
   activeMainTab = tab;
   localStorage.setItem('sp_main_tab', tab);
