@@ -1063,6 +1063,66 @@ struct SoundCardView: View {
     }
 }
 
+struct SpotifyLogoView: View {
+    var size: CGFloat = 18
+    var body: some View {
+        Canvas { ctx, s in
+            let r = min(s.width, s.height) * 0.5
+            let cx = s.width * 0.5
+            let cy = s.height * 0.5
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
+                     with: .color(Color(red: 0.114, green: 0.725, blue: 0.329)))
+            // Three iconic curved sound waves
+            for (yOff, widthMul, lw) in [(-0.22, 0.56, 0.125), (0.04, 0.48, 0.11), (0.28, 0.38, 0.095)] {
+                var p = Path()
+                let y = cy + r * CGFloat(yOff)
+                let hw = r * CGFloat(widthMul)
+                p.move(to: CGPoint(x: cx - hw, y: y + r * 0.06))
+                p.addQuadCurve(to: CGPoint(x: cx + hw, y: y + r * 0.10), control: CGPoint(x: cx, y: y - r * 0.14))
+                ctx.stroke(p, with: .color(.black.opacity(0.92)), style: StrokeStyle(lineWidth: r * CGFloat(lw), lineCap: .round))
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct DiscordLogoView: View {
+    var size: CGFloat = 22
+    var body: some View {
+        Canvas { ctx, s in
+            let w = s.width
+            let h = s.height
+            // Rounded Blurple badge (#5865F2)
+            let bg = Path(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerRadius: w * 0.28)
+            ctx.fill(bg, with: .color(Color(red: 0.345, green: 0.396, blue: 0.949)))
+            // Iconic Clyde controller/visor silhouette
+            var bodyPath = Path()
+            bodyPath.move(to: CGPoint(x: w * 0.25, y: h * 0.32))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.42, y: h * 0.26), control: CGPoint(x: w * 0.33, y: h * 0.27))
+            bodyPath.addLine(to: CGPoint(x: w * 0.44, y: h * 0.31))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.56, y: h * 0.31), control: CGPoint(x: w * 0.50, y: h * 0.29))
+            bodyPath.addLine(to: CGPoint(x: w * 0.58, y: h * 0.26))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.75, y: h * 0.32), control: CGPoint(x: w * 0.67, y: h * 0.27))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.80, y: h * 0.67), control: CGPoint(x: w * 0.82, y: h * 0.50))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.74), control: CGPoint(x: w * 0.72, y: h * 0.73))
+            bodyPath.addLine(to: CGPoint(x: w * 0.58, y: h * 0.67))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.42, y: h * 0.67), control: CGPoint(x: w * 0.50, y: h * 0.70))
+            bodyPath.addLine(to: CGPoint(x: w * 0.38, y: h * 0.74))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.20, y: h * 0.67), control: CGPoint(x: w * 0.28, y: h * 0.73))
+            bodyPath.addQuadCurve(to: CGPoint(x: w * 0.25, y: h * 0.32), control: CGPoint(x: w * 0.18, y: h * 0.50))
+            bodyPath.closeSubpath()
+            ctx.fill(bodyPath, with: .color(.white))
+            // Two eyes
+            let er = w * 0.068
+            ctx.fill(Path(ellipseIn: CGRect(x: w * 0.38 - er, y: h * 0.52 - er, width: er * 2, height: er * 2)),
+                     with: .color(Color(red: 0.345, green: 0.396, blue: 0.949)))
+            ctx.fill(Path(ellipseIn: CGRect(x: w * 0.62 - er, y: h * 0.52 - er, width: er * 2, height: er * 2)),
+                     with: .color(Color(red: 0.345, green: 0.396, blue: 0.949)))
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 final class KnobWheelController {
     static let shared = KnobWheelController()
     var activeHandler: ((CGFloat) -> Void)? = nil
@@ -1990,14 +2050,7 @@ struct ContentView: View {
             Divider().frame(height: 52)
 
             HStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(discordBlurple.opacity(0.24))
-                        .frame(width: 26, height: 26)
-                    Image(systemName: "gamecontroller.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(discordBlurple)
-                }
+                DiscordLogoView(size: 26)
                 RotaryKnob(
                     title: "DISCORD",
                     valueText: "\(Int(store.dcMusicGain * 100))%",
@@ -2100,8 +2153,11 @@ struct ContentView: View {
                         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { store.showLibraryDrawer = true }
                         store.loadLikedTracks()
                     }) {
-                        Label(store.tr("Liked Songs", "Beğenilenler"), systemImage: "heart.fill")
-                            .font(.caption2.bold())
+                        HStack(spacing: 5) {
+                            SpotifyLogoView(size: 14)
+                            Text(store.tr("Liked Songs", "Beğenilenler"))
+                                .font(.caption2.bold())
+                        }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -2110,8 +2166,11 @@ struct ContentView: View {
                         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) { store.showLibraryDrawer = true }
                         store.loadPlaylists()
                     }) {
-                        Label(store.tr("My Playlists", "Playlistlerim"), systemImage: "music.note.list")
-                            .font(.caption2.bold())
+                        HStack(spacing: 5) {
+                            SpotifyLogoView(size: 14)
+                            Text(store.tr("My Playlists", "Playlistlerim"))
+                                .font(.caption2.bold())
+                        }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -4195,7 +4254,8 @@ struct SettingsSheetView: View {
 
             // Spotify API Credentials (stored locally in config.json with 0600 permissions)
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 6) {
+                    SpotifyLogoView(size: 16)
                     Text(store.tr("SPOTIFY API CREDENTIALS (LOCAL ONLY)", "SPOTIFY API ANAHTARLARI (SADECE YEREL)"))
                         .font(.caption.bold())
                         .foregroundColor(.secondary)
