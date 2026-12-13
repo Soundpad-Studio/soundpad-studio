@@ -354,6 +354,8 @@ final class StudioStore: ObservableObject {
     @Published var smartMixFade: String = "6"
     @Published var settingsTab: String = "audio"
     @Published var sheekbotTokenDraft: String = ""
+    @Published var deckAFlipped: Bool = false
+    @Published var deckBFlipped: Bool = false
 
     func parseTimestamp(_ raw: String) -> Double? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1138,6 +1140,120 @@ struct RotaryKnob: View {
                 .lineLimit(1)
         }
         .frame(width: 66)
+    }
+}
+
+struct DeckWaveformBackView: View {
+    let title: String
+    let position: Double
+    let duration: Double
+    let cuePoint: Double
+    let tint: Color
+    let hintText: String
+    let onSeek: (Double) -> Void
+    let onFlipBack: () -> Void
+
+    private var bars: [CGFloat] {
+        var seed: UInt64 = 5381
+        for u in (title.isEmpty ? "SoundpadStudio" : title).utf8 {
+            seed = ((seed << 5) &+ seed) &+ UInt64(u)
+        }
+        var out: [CGFloat] = []
+        out.reserveCapacity(56)
+        for i in 0..<56 {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let r = Double((seed >> 33) & 0xFFFF) / 65535.0
+            let env = 0.35 + 0.65 * abs(sin(Double(i) * 0.27 + r * 1.4))
+            out.append(CGFloat(max(0.16, min(1.0, env * (0.55 + 0.45 * r)))))
+        }
+        return out
+    }
+
+    private func fmt(_ sec: Double) -> String {
+        let s = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    private func waveformBar(idx: Int, count: Int, val: CGFloat, progress: Double, h: CGFloat) -> some View {
+        let denom = Double(max(1, count - 1))
+        let frac = Double(idx) / denom
+        let barColor: Color = frac <= progress ? tint : Color.white.opacity(0.22)
+        let barHeight = max(6.0, val * (h - 4.0))
+        return RoundedRectangle(cornerRadius: 2)
+            .fill(barColor)
+            .frame(maxWidth: .infinity)
+            .frame(height: barHeight)
+    }
+
+    var body: some View {
+        let progress = duration > 0 ? max(0.0, min(1.0, position / duration)) : 0.0
+        let cueFrac = duration > 0 ? max(0.0, min(1.0, cuePoint / duration)) : 0.0
+        let vals = bars
+
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(title.isEmpty ? "Waveform" : title, systemImage: "waveform")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(tint)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(fmt(position)) / \(fmt(duration))")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(.primary)
+                Text("• \(hintText)")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+
+            GeometryReader { geo in
+                let w = max(1, geo.size.width)
+                let h = max(1, geo.size.height)
+                ZStack(alignment: .leading) {
+                    HStack(alignment: .center, spacing: 2) {
+                        ForEach(0..<vals.count, id: \.self) { idx in
+                            waveformBar(idx: idx, count: vals.count, val: vals[idx], progress: progress, h: h)
+                        }
+                    }
+
+                    // CUE point marker (orange)
+                    if cuePoint > 0.2 && duration > 0 {
+                        Rectangle()
+                            .fill(Color.orange)
+                            .frame(width: 2, height: h)
+                            .offset(x: CGFloat(cueFrac) * w)
+                    }
+
+                    // Live playhead needle (white glow)
+                    Rectangle()
+                        .fill(Color.white)
+                        .frame(width: 2.5, height: h)
+                        .shadow(color: tint.opacity(0.9), radius: 4)
+                        .offset(x: CGFloat(progress) * (w - 3))
+                }
+                .contentShape(Rectangle())
+                .onHover { inside in
+                    if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onEnded { g in
+                            guard duration > 0 else { return }
+                            let ratio = max(0.0, min(1.0, Double(g.location.x / w)))
+                            onSeek(ratio * duration)
+                        }
+                )
+            }
+            .frame(height: 52)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(height: 76)
+        .background(Color.black.opacity(0.42))
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(tint.opacity(0.45), lineWidth: 1.2))
+        .onTapGesture(count: 2) {
+            onFlipBack()
+        }
     }
 }
 
@@ -1963,65 +2079,112 @@ struct ContentView: View {
                         }
                     }
 
-                    HStack(spacing: 12) {
-                        Group {
-                            if let url = URL(string: st.current_art), !st.current_art.isEmpty {
-                                AsyncImage(url: url) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: {
-                                    Color.white.opacity(0.08)
+                    ZStack {
+                        if !store.deckAFlipped {
+                            HStack(spacing: 12) {
+                                ZStack(alignment: .bottom) {
+                                    Group {
+                                        if let url = URL(string: st.current_art), !st.current_art.isEmpty {
+                                            AsyncImage(url: url) { img in
+                                                img.resizable().scaledToFill()
+                                            } placeholder: {
+                                                Color.white.opacity(0.08)
+                                            }
+                                        } else {
+                                            ZStack {
+                                                RoundedRectangle(cornerRadius: 12).fill(Color.green.opacity(0.15))
+                                                Image(systemName: "music.note").font(.title).foregroundColor(.green)
+                                            }
+                                        }
+                                    }
+                                    .frame(width: 76, height: 76)
+                                    .cornerRadius(12)
+
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "waveform").font(.system(size: 8, weight: .bold))
+                                        Text(store.tr("Waveform", "Ses Grafiği")).font(.system(size: 8, weight: .bold))
+                                    }
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.black.opacity(0.72))
+                                    .foregroundColor(.green)
+                                    .cornerRadius(5)
+                                    .padding(.bottom, 3)
                                 }
-                            } else {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12).fill(Color.green.opacity(0.15))
-                                    Image(systemName: "music.note").font(.title).foregroundColor(.green)
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                                .help(store.tr("Click to flip & open interactive waveform", "Ses grafiğini açmak için tıkla"))
+                                .onHover { inside in
+                                    if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
                                 }
+                                .onTapGesture {
+                                    withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
+                                        store.deckAFlipped = true
+                                    }
+                                }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(st.current_track.isEmpty ? store.tr("Drop a song here (Deck A)", "Deck A'ya şarkı sürükle veya seç") : st.current_track)
+                                        .font(.system(size: 15, weight: .bold))
+                                        .lineLimit(1)
+                                    Text(st.current_artist.isEmpty ? store.trStatus(st.music_status) : st.current_artist)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+
+                                    HStack(spacing: 6) {
+                                        Button(action: { store.post("next_track", payload: ["step": -1]) }) {
+                                            Image(systemName: "backward.fill")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+
+                                        Button(action: { store.post("toggle_pause") }) {
+                                            Image(systemName: st.music_paused ? "play.fill" : "pause.fill")
+                                                .frame(width: 22)
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(.green)
+                                        .controlSize(.small)
+
+                                        Button(action: { store.post("next_track", payload: ["step": 1]) }) {
+                                            Image(systemName: "forward.fill")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+
+                                        Button(action: { store.post("stop_music") }) {
+                                            Image(systemName: "stop.fill")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .tint(.red)
+                                        .controlSize(.small)
+                                    }
+                                    .padding(.top, 2)
+                                }
+                                Spacer(minLength: 0)
                             }
+                        } else {
+                            DeckWaveformBackView(
+                                title: st.current_track,
+                                position: store.seekDraft,
+                                duration: st.current_duration,
+                                cuePoint: st.deck_a_cue,
+                                tint: .green,
+                                hintText: store.tr("2x Click: Cover", "2x Tık: Albüm"),
+                                onSeek: { sec in
+                                    store.seekDraft = sec
+                                    store.post("seek_music", payload: ["seconds": sec])
+                                },
+                                onFlipBack: {
+                                    withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
+                                        store.deckAFlipped = false
+                                    }
+                                }
+                            )
+                            .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                         }
-                        .frame(width: 76, height: 76)
-                        .cornerRadius(12)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(st.current_track.isEmpty ? store.tr("Drop a song here (Deck A)", "Deck A'ya şarkı sürükle veya seç") : st.current_track)
-                                .font(.system(size: 15, weight: .bold))
-                                .lineLimit(1)
-                            Text(st.current_artist.isEmpty ? store.trStatus(st.music_status) : st.current_artist)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-
-                            HStack(spacing: 6) {
-                                Button(action: { store.post("next_track", payload: ["step": -1]) }) {
-                                    Image(systemName: "backward.fill")
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-
-                                Button(action: { store.post("toggle_pause") }) {
-                                    Image(systemName: st.music_paused ? "play.fill" : "pause.fill")
-                                        .frame(width: 22)
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .tint(.green)
-                                .controlSize(.small)
-
-                                Button(action: { store.post("next_track", payload: ["step": 1]) }) {
-                                    Image(systemName: "forward.fill")
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-
-                                Button(action: { store.post("stop_music") }) {
-                                    Image(systemName: "stop.fill")
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(.red)
-                                .controlSize(.small)
-                            }
-                            .padding(.top, 2)
-                        }
-                        Spacer(minLength: 0)
                     }
+                    .rotation3DEffect(.degrees(store.deckAFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
 
                     HStack(spacing: 6) {
                         Text(formatTime(store.seekDraft))
@@ -2169,63 +2332,110 @@ struct ContentView: View {
                         }
                     }
 
-                    HStack(spacing: 12) {
-                        Group {
-                            if let url = URL(string: st.deck_b_art), !st.deck_b_art.isEmpty {
-                                AsyncImage(url: url) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: {
-                                    Color.white.opacity(0.08)
-                                }
-                            } else {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12).fill(Color.pink.opacity(0.16))
-                                    Image(systemName: "dial.medium.fill").font(.title).foregroundColor(.pink)
-                                }
-                            }
-                        }
-                        .frame(width: 76, height: 76)
-                        .cornerRadius(12)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(st.deck_b_title.isEmpty ? store.tr("Drop a song here (Deck B)", "Deck B'ye şarkı sürükle veya yaz") : st.deck_b_title)
-                                .font(.system(size: 15, weight: .bold))
-                                .lineLimit(1)
-                            Text(st.deck_b_artist.isEmpty ? store.trStatus(st.deck_b_status) : st.deck_b_artist)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-
-                            HStack(spacing: 6) {
-                                Button(action: { store.post("deck_b_toggle_pause") }) {
-                                    Image(systemName: st.deck_b_paused ? "play.fill" : "pause.fill")
-                                        .frame(width: 22)
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .tint(.pink)
-                                .controlSize(.small)
-                                .disabled(st.deck_b_title.isEmpty)
-
-                                Button(action: { store.post("deck_b_stop") }) {
-                                    Image(systemName: "stop.fill")
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(.red)
-                                .controlSize(.small)
-                                .disabled(st.deck_b_title.isEmpty)
-
-                                TextField(store.tr("Quick load...", "Hızlı yükle..."), text: $store.deckBQuery)
-                                    .textFieldStyle(.roundedBorder)
-                                    .font(.caption2)
-                                    .onSubmit {
-                                        let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-                                        if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
+                    ZStack {
+                        if !store.deckBFlipped {
+                            HStack(spacing: 12) {
+                                ZStack(alignment: .bottom) {
+                                    Group {
+                                        if let url = URL(string: st.deck_b_art), !st.deck_b_art.isEmpty {
+                                            AsyncImage(url: url) { img in
+                                                img.resizable().scaledToFill()
+                                            } placeholder: {
+                                                Color.white.opacity(0.08)
+                                            }
+                                        } else {
+                                            ZStack {
+                                                RoundedRectangle(cornerRadius: 12).fill(Color.pink.opacity(0.16))
+                                                Image(systemName: "dial.medium.fill").font(.title).foregroundColor(.pink)
+                                            }
+                                        }
                                     }
+                                    .frame(width: 76, height: 76)
+                                    .cornerRadius(12)
+
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "waveform").font(.system(size: 8, weight: .bold))
+                                        Text(store.tr("Waveform", "Ses Grafiği")).font(.system(size: 8, weight: .bold))
+                                    }
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.black.opacity(0.72))
+                                    .foregroundColor(.pink)
+                                    .cornerRadius(5)
+                                    .padding(.bottom, 3)
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                                .help(store.tr("Click to flip & open interactive waveform", "Ses grafiğini açmak için tıkla"))
+                                .onHover { inside in
+                                    if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+                                }
+                                .onTapGesture {
+                                    withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
+                                        store.deckBFlipped = true
+                                    }
+                                }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(st.deck_b_title.isEmpty ? store.tr("Drop a song here (Deck B)", "Deck B'ye şarkı sürükle veya yaz") : st.deck_b_title)
+                                        .font(.system(size: 15, weight: .bold))
+                                        .lineLimit(1)
+                                    Text(st.deck_b_artist.isEmpty ? store.trStatus(st.deck_b_status) : st.deck_b_artist)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+
+                                    HStack(spacing: 6) {
+                                        Button(action: { store.post("deck_b_toggle_pause") }) {
+                                            Image(systemName: st.deck_b_paused ? "play.fill" : "pause.fill")
+                                                .frame(width: 22)
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(.pink)
+                                        .controlSize(.small)
+                                        .disabled(st.deck_b_title.isEmpty)
+
+                                        Button(action: { store.post("deck_b_stop") }) {
+                                            Image(systemName: "stop.fill")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .tint(.red)
+                                        .controlSize(.small)
+                                        .disabled(st.deck_b_title.isEmpty)
+
+                                        TextField(store.tr("Quick load...", "Hızlı yükle..."), text: $store.deckBQuery)
+                                            .textFieldStyle(.roundedBorder)
+                                            .font(.caption2)
+                                            .onSubmit {
+                                                let q = store.deckBQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                                                if !q.isEmpty { store.post("deck_b_play", payload: ["query": q]) }
+                                            }
+                                    }
+                                    .padding(.top, 2)
+                                }
+                                Spacer(minLength: 0)
                             }
-                            .padding(.top, 2)
+                        } else {
+                            DeckWaveformBackView(
+                                title: st.deck_b_title,
+                                position: store.deckBSeekDraft,
+                                duration: st.deck_b_duration,
+                                cuePoint: st.deck_b_cue,
+                                tint: .pink,
+                                hintText: store.tr("2x Click: Cover", "2x Tık: Albüm"),
+                                onSeek: { sec in
+                                    store.deckBSeekDraft = sec
+                                    store.post("deck_b_seek", payload: ["seconds": sec])
+                                },
+                                onFlipBack: {
+                                    withAnimation(.spring(response: 0.55, dampingFraction: 0.72)) {
+                                        store.deckBFlipped = false
+                                    }
+                                }
+                            )
+                            .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                         }
-                        Spacer(minLength: 0)
                     }
+                    .rotation3DEffect(.degrees(store.deckBFlipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
 
                     HStack(spacing: 6) {
                         Text(formatTime(store.deckBSeekDraft))

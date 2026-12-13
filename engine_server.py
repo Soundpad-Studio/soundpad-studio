@@ -2821,10 +2821,10 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 config["deck_b_send"] = True
                 config["crossfader"] = 0.0
             if a_at is not None:
-                # Eğer kullanıcı ileri/geri bir dakika girdiyse direkt 3 sn öncesine atla ki beklemesin!
-                if abs(current_music_pos - a_at) > 6.0:
-                    lead_in = max(0.0, a_at - 3.0)
-                    automix_status = f"Akıllı Mix: Deck A {int(a_at//60)}:{int(a_at%60):02d} hazırlanıyor..."
+                # Eğer kullanıcı ileri/geri bir dakika girdiyse ~8 sn öncesine atla ve GERÇEK playback saatini bekle!
+                if abs(current_music_pos - a_at) > 10.0:
+                    lead_in = max(0.0, a_at - 8.0)
+                    automix_status = f"Akıllı Mix: Deck A {int(lead_in//60)}:{int(lead_in%60):02d} → {int(a_at//60)}:{int(a_at%60):02d} hazırlanıyor..."
                     is_dir_a = current_music_query.startswith("http")
                     start_music_stream(
                         "" if is_dir_a else current_music_query,
@@ -2836,11 +2836,13 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                         direct_url=current_music_query if is_dir_a else "",
                         track_key=current_music_track_id,
                     )
-                    time.sleep(2.8)
-                elif a_at > current_music_pos:
-                    wait_s = min(6.0, a_at - current_music_pos)
-                    automix_status = f"Akıllı Mix: {wait_s:.1f}s sonra geçiş..."
-                    time.sleep(wait_s)
+                    _wait_for_deck_buffer(music_pcm_queue, min_blocks=4, timeout_sec=5.0)
+                # Gerçek current_music_pos hedef saniyeye 1.5 sn kalana kadar bekle (pre-buffer payı)
+                deadline = time.time() + 18.0
+                while time.time() < deadline and not stop_event.is_set() and current_music_pos < max(0.0, a_at - 1.5):
+                    rem = max(0.0, a_at - current_music_pos)
+                    automix_status = f"Akıllı Mix: {rem:.1f}s sonra Deck B giriyor..."
+                    time.sleep(0.1)
 
             bpm_a = _estimate_bpm_from_queue(music_pcm_queue)
             automix_status = f"Akıllı Mix: Deck B {int(b_from//60)}:{int(b_from%60):02d} giriyor..."
