@@ -407,6 +407,46 @@ class SoundpadEngineAuditTests(unittest.TestCase):
         time.sleep(0.28)
         self.assertEqual(eng.config["mic_fx_preset"], "clean")
 
+    def test_18_sheekbot_fx_duration_no_reconnect_and_replaced_preserves_enabled(self):
+        # 1. Updating only fx_duration must NOT call restart_sheekbot_sse
+        eng.config["sheekbot_token"] = "sbk_test_token_1234567890"
+        eng.config["sheekbot_enabled"] = True
+        with mock.patch.object(eng, "restart_sheekbot_sse") as mock_restart:
+            code, _, _ = self._req("POST", "/sheekbot_config", {"fx_duration": 22.0})
+            self.assertEqual(code, 200)
+            self.assertEqual(eng.config["sheekbot_fx_duration"], 22.0)
+            mock_restart.assert_not_called()
+
+        # 2. Stale worker receiving 'replaced' after gen bump must not disable config
+        class FakeResp:
+            def __init__(self, lines):
+                self._lines = list(lines)
+                self.closed = False
+            def readline(self):
+                return self._lines.pop(0) if self._lines else b""
+            def close(self):
+                self.closed = True
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                self.close()
+
+        fake_resp = FakeResp([b"event: replaced\n", b"data: {}\n", b"\n"])
+        with mock.patch.object(eng.urllib.request, "urlopen", return_value=fake_resp):
+            eng._sheekbot_sse_gen = 100
+            eng.sheekbot_status = "SSE Canlı Bağlı"
+            old_stop = threading.Event()
+            # Run with stale generation 99 (simulating a worker superseded by restart)
+            eng._sheekbot_sse_worker(99, old_stop)
+            self.assertTrue(eng.config["sheekbot_enabled"])
+            self.assertEqual(eng.sheekbot_status, "SSE Canlı Bağlı")
+
+            # Run as current generation 100 receiving replaced: stops session, keeps sheekbot_enabled=True
+            cur_stop = threading.Event()
+            eng._sheekbot_sse_worker(100, cur_stop)
+            self.assertTrue(eng.config["sheekbot_enabled"])
+            self.assertIn("replaced", eng.sheekbot_status)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

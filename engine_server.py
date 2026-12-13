@@ -3128,11 +3128,26 @@ def spotify_watcher_worker():
 
 
 sheekbot_status = "Bağlı değil"
-_sheekbot_sse_stop = threading.Event()
+_sheekbot_sse_lock = threading.Lock()
+_sheekbot_sse_gen = 0
+_sheekbot_sse_stop: Optional[threading.Event] = None
 _sheekbot_sse_thread: Optional[threading.Thread] = None
+_sheekbot_active_resp = None
 _sheekbot_seen_ids: list = []
 _sheekbot_last_event_id: str = ""
 _sheekbot_last_trigger: str = ""
+
+
+def _close_sheekbot_resp():
+    global _sheekbot_active_resp
+    with _sheekbot_sse_lock:
+        r = _sheekbot_active_resp
+        _sheekbot_active_resp = None
+    if r is not None:
+        try:
+            r.close()
+        except Exception:
+            pass
 
 
 def _parse_iso_utc(ts_str: str) -> Optional[float]:
@@ -3223,10 +3238,14 @@ def _handle_sheekbot_trigger(payload: dict) -> bool:
     return False
 
 
-def _sheekbot_sse_worker():
-    global sheekbot_status, _sheekbot_last_event_id
+def _sheekbot_sse_worker(my_gen: int, my_stop: threading.Event):
+    global sheekbot_status, _sheekbot_last_event_id, _sheekbot_active_resp
+
+    def _is_stale() -> bool:
+        return my_stop.is_set() or stop_event.is_set() or my_gen != _sheekbot_sse_gen
+
     backoff = 2.0
-    while not _sheekbot_sse_stop.is_set() and not stop_event.is_set():
+    while not _is_stale():
         tok = str(config.get("sheekbot_token") or "").strip()
         enabled = bool(config.get("sheekbot_enabled", False))
         if not tok or not enabled:
@@ -3241,62 +3260,71 @@ def _sheekbot_sse_worker():
         }
         if _sheekbot_last_event_id:
             headers["Last-Event-ID"] = _sheekbot_last_event_id
+        resp = None
         try:
-            sheekbot_status = "SSE bağlanıyor..."
+            if not _is_stale():
+                sheekbot_status = "SSE bağlanıyor..."
             req = urllib.request.Request(stream_url, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=65) as resp:
-                backoff = 2.0
-                sheekbot_status = "SSE Canlı Bağlı"
-                log_engine(f"SheekBot SSE bağlandı: {stream_url}")
-                ev_type = "message"
-                ev_id = ""
-                data_lines = []
-                while not _sheekbot_sse_stop.is_set() and not stop_event.is_set():
-                    raw_line = resp.readline()
-                    if not raw_line:
-                        break
-                    line = raw_line.decode("utf-8", errors="ignore").rstrip("\r\n")
-                    if not line:
-                        # End of SSE frame
-                        if data_lines:
-                            raw_data = "\n".join(data_lines)
-                            if ev_id:
-                                _sheekbot_last_event_id = ev_id
-                            if ev_type == "replaced":
+            resp = urllib.request.urlopen(req, timeout=65)
+            with _sheekbot_sse_lock:
+                if _is_stale():
+                    try:
+                        resp.close()
+                    except Exception:
+                        pass
+                    return
+                _sheekbot_active_resp = resp
+            backoff = 2.0
+            sheekbot_status = "SSE Canlı Bağlı"
+            log_engine(f"SheekBot SSE bağlandı: {stream_url}")
+            ev_type = "message"
+            ev_id = ""
+            data_lines = []
+            while not _is_stale():
+                raw_line = resp.readline()
+                if not raw_line or _is_stale():
+                    break
+                line = raw_line.decode("utf-8", errors="ignore").rstrip("\r\n")
+                if not line:
+                    # End of SSE frame
+                    if data_lines:
+                        raw_data = "\n".join(data_lines)
+                        if ev_id:
+                            _sheekbot_last_event_id = ev_id
+                        if ev_type == "replaced":
+                            if not _is_stale():
                                 sheekbot_status = "Başka bağlantı devraldı (replaced)"
-                                log_engine("SheekBot SSE replaced by newer connection — stopping.")
-                                with state_lock:
-                                    config["sheekbot_enabled"] = False
-                                save_config()
-                                return
-                            try:
-                                parsed = json.loads(raw_data)
-                            except Exception:
-                                parsed = None
-                            if isinstance(parsed, dict):
-                                if ev_id and not parsed.get("id"):
-                                    parsed["id"] = ev_id
-                                if parsed.get("type") == "replaced":
+                                log_engine("SheekBot SSE replaced by newer connection — stopping for this session.")
+                            return
+                        try:
+                            parsed = json.loads(raw_data)
+                        except Exception:
+                            parsed = None
+                        if isinstance(parsed, dict):
+                            if ev_id and not parsed.get("id"):
+                                parsed["id"] = ev_id
+                            if parsed.get("type") == "replaced":
+                                if not _is_stale():
                                     sheekbot_status = "Başka bağlantı devraldı (replaced)"
-                                    with state_lock:
-                                        config["sheekbot_enabled"] = False
-                                    save_config()
-                                    return
-                                if ev_type in ("trigger", "message") and parsed.get("name"):
-                                    _handle_sheekbot_trigger(parsed)
-                        ev_type = "message"
-                        ev_id = ""
-                        data_lines = []
-                        continue
-                    if line.startswith(":"):
-                        continue
-                    if line.startswith("event:"):
-                        ev_type = line[6:].strip()
-                    elif line.startswith("id:"):
-                        ev_id = line[3:].strip()
-                    elif line.startswith("data:"):
-                        data_lines.append(line[5:].lstrip())
+                                    log_engine("SheekBot SSE replaced by newer connection — stopping for this session.")
+                                return
+                            if ev_type in ("trigger", "message") and parsed.get("name"):
+                                _handle_sheekbot_trigger(parsed)
+                    ev_type = "message"
+                    ev_id = ""
+                    data_lines = []
+                    continue
+                if line.startswith(":"):
+                    continue
+                if line.startswith("event:"):
+                    ev_type = line[6:].strip()
+                elif line.startswith("id:"):
+                    ev_id = line[3:].strip()
+                elif line.startswith("data:"):
+                    data_lines.append(line[5:].lstrip())
         except urllib.error.HTTPError as he:
+            if _is_stale():
+                return
             if he.code in (401, 403):
                 sheekbot_status = f"Geçersiz veya iptal edilmiş app token ({he.code})"
                 log_engine(f"SheekBot SSE auth error {he.code} — stopping.")
@@ -3308,28 +3336,50 @@ def _sheekbot_sse_worker():
                 except Exception:
                     wait_s = backoff
                 sheekbot_status = f"Rate limit (429) — {int(wait_s)}s bekleniyor"
-                _sheekbot_sse_stop.wait(wait_s)
+                my_stop.wait(wait_s)
                 backoff = min(30.0, backoff * 2.0)
                 continue
             sheekbot_status = f"SSE HTTP {he.code} — yeniden bağlanıyor"
         except Exception as e:
-            if not _sheekbot_sse_stop.is_set():
-                sheekbot_status = f"SSE yeniden bağlanıyor ({type(e).__name__})"
-        _sheekbot_sse_stop.wait(backoff)
+            if _is_stale():
+                return
+            sheekbot_status = f"SSE yeniden bağlanıyor ({type(e).__name__})"
+        finally:
+            with _sheekbot_sse_lock:
+                if _sheekbot_active_resp is resp:
+                    _sheekbot_active_resp = None
+            if resp is not None:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+        if _is_stale():
+            return
+        my_stop.wait(backoff)
         backoff = min(30.0, backoff * 2.0)
 
 
 def restart_sheekbot_sse():
-    global _sheekbot_sse_thread
-    _sheekbot_sse_stop.set()
-    t = _sheekbot_sse_thread
-    if t is not None and t.is_alive():
-        t.join(timeout=1.5)
-    _sheekbot_sse_thread = None
+    global _sheekbot_sse_thread, _sheekbot_sse_gen, _sheekbot_sse_stop
+    with _sheekbot_sse_lock:
+        _sheekbot_sse_gen += 1
+        old_stop = _sheekbot_sse_stop
+        old_thread = _sheekbot_sse_thread
+        _sheekbot_sse_stop = None
+        _sheekbot_sse_thread = None
+    if old_stop is not None:
+        old_stop.set()
+    _close_sheekbot_resp()
+    if old_thread is not None and old_thread.is_alive():
+        old_thread.join(timeout=1.5)
     if config.get("sheekbot_enabled", False) and str(config.get("sheekbot_token") or "").strip():
-        _sheekbot_sse_stop.clear()
-        _sheekbot_sse_thread = threading.Thread(target=_sheekbot_sse_worker, daemon=True)
-        _sheekbot_sse_thread.start()
+        new_stop = threading.Event()
+        with _sheekbot_sse_lock:
+            my_gen = _sheekbot_sse_gen
+            _sheekbot_sse_stop = new_stop
+            t = threading.Thread(target=_sheekbot_sse_worker, args=(my_gen, new_stop), daemon=True)
+            _sheekbot_sse_thread = t
+        t.start()
 
 
 def _normalize_sheekbot_base_url(raw: str) -> str:
@@ -3698,13 +3748,21 @@ class APIHandler(BaseHTTPRequestHandler):
             else:
                 tok = str(body.get("token") or "").strip()
                 burl = str(body.get("base_url") or "").strip()
+                need_reconnect = False
                 with state_lock:
-                    if tok:
+                    if tok and tok != str(config.get("sheekbot_token") or "").strip():
                         config["sheekbot_token"] = tok
+                        need_reconnect = True
                     if burl:
-                        config["sheekbot_base_url"] = _normalize_sheekbot_base_url(burl)
+                        norm_burl = _normalize_sheekbot_base_url(burl)
+                        if norm_burl != str(config.get("sheekbot_base_url") or "").strip():
+                            config["sheekbot_base_url"] = norm_burl
+                            need_reconnect = True
                     if "enabled" in body:
-                        config["sheekbot_enabled"] = bool(body.get("enabled"))
+                        new_en = bool(body.get("enabled"))
+                        if new_en != bool(config.get("sheekbot_enabled", False)):
+                            config["sheekbot_enabled"] = new_en
+                            need_reconnect = True
                     if "fx_duration" in body:
                         try:
                             d = float(body.get("fx_duration", 15.0))
@@ -3714,13 +3772,16 @@ class APIHandler(BaseHTTPRequestHandler):
                             pass
                 save_config()
                 cur_tok = str(config.get("sheekbot_token") or "").strip()
-                if cur_tok:
-                    def _verify_and_connect():
-                        _verify_sheekbot_token(cur_tok)
+                if need_reconnect:
+                    if cur_tok and bool(config.get("sheekbot_enabled", False)):
+                        def _verify_and_connect():
+                            _verify_sheekbot_token(cur_tok)
+                            restart_sheekbot_sse()
+                        threading.Thread(target=_verify_and_connect, daemon=True).start()
+                    else:
                         restart_sheekbot_sse()
-                    threading.Thread(target=_verify_and_connect, daemon=True).start()
-                else:
-                    restart_sheekbot_sse()
+                        if not bool(config.get("sheekbot_enabled", False)):
+                            sheekbot_status = "Bağlı değil"
         elif path == "/sheekbot_test":
             cur_tok = str(config.get("sheekbot_token") or "").strip()
             threading.Thread(target=_verify_sheekbot_token, args=(cur_tok,), daemon=True).start()

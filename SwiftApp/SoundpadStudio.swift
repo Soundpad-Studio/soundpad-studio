@@ -471,6 +471,12 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Sıraya eklendi", with: "Added to queue")
             .replacingOccurrences(of: "Yeniden bağlanıyor:", with: "Reconnecting:")
             .replacingOccurrences(of: "Çıkış cihazı yeniden algılanıyor...", with: "Detecting audio output...")
+            .replacingOccurrences(of: "SSE Canlı Bağlı", with: "SSE Live Connected")
+            .replacingOccurrences(of: "SSE Canlı •", with: "SSE Live •")
+            .replacingOccurrences(of: "SSE bağlanıyor...", with: "SSE connecting...")
+            .replacingOccurrences(of: "Başka bağlantı devraldı (replaced)", with: "Replaced by another connection")
+            .replacingOccurrences(of: "Geçersiz veya iptal edilmiş app token", with: "Invalid or revoked app token")
+            .replacingOccurrences(of: "Bağlı değil", with: "Not connected")
             .replacingOccurrences(of: "Hazır", with: "Ready")
             .replacingOccurrences(of: "Kaydedildi:", with: "Saved:")
             .replacingOccurrences(of: "Kaydediliyor", with: "Recording")
@@ -4223,15 +4229,27 @@ struct SettingsSheetView: View {
                         .font(.caption.bold())
                         .foregroundColor(.purple)
                     Spacer()
+                    let sbStatus = cur.sheekbot_status
+                    let sbColor: Color = {
+                        if sbStatus.contains("SSE Canlı") || sbStatus.contains("Doğrulandı") {
+                            return .green
+                        } else if sbStatus.contains("401") || sbStatus.contains("403") || sbStatus.contains("Geçersiz") || sbStatus.contains("hata") {
+                            return .red
+                        } else if sbStatus.isEmpty || sbStatus == "Bağlı değil" {
+                            return .secondary
+                        } else {
+                            return .orange
+                        }
+                    }()
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(cur.sheekbot_configured ? Color.green : Color.orange)
+                            .fill(sbColor)
                             .frame(width: 7, height: 7)
-                        Text(cur.sheekbot_status.isEmpty
-                             ? (cur.sheekbot_configured ? store.tr("Saved", "Kayıtlı") : store.tr("Not connected", "Bağlı değil"))
-                             : store.trStatus(cur.sheekbot_status))
+                        Text(sbStatus.isEmpty
+                             ? store.tr("Not connected", "Bağlı değil")
+                             : store.trStatus(sbStatus))
                             .font(.caption2.weight(.semibold))
-                            .foregroundColor(cur.sheekbot_configured ? .green : .orange)
+                            .foregroundColor(sbColor)
                     }
                 }
 
