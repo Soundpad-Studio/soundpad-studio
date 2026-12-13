@@ -2220,7 +2220,7 @@ def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
 
 
 def mixer_worker():
-    global last_mixer_status, current_music_pos, deck_b_pos
+    global last_mixer_status, current_music_pos, deck_b_pos, _replay_sample_cursor
     auto_setup_devices(force=False)
     _cf_prev = [1.0, 0.0, 1.0, 0.0]
     _lp_a = np.zeros(2, dtype="float32")
