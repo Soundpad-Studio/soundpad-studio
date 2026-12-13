@@ -2183,6 +2183,7 @@ def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
 def mixer_worker():
     global last_mixer_status, current_music_pos, deck_b_pos
     auto_setup_devices(force=False)
+    _cf_prev = [1.0, 0.0, 1.0, 0.0]
     while not stop_event.is_set():
         stream_reset_event.clear()
         out_idx = int(config.get("out_device", -1))
@@ -2290,8 +2291,9 @@ def mixer_worker():
                         pass
 
                 cf = max(0.0, min(1.0, float(config.get("crossfader", 0.5))))
-                a_cf = min(1.0, (1.0 - cf) * 2.0)
-                b_cf = min(1.0, cf * 2.0)
+                # Gerçek Equal-Power DJ Crossfader eğrisi (cos² + sin² = 1.0 → ortada çakışma/patlama olmaz!)
+                a_cf = math.cos(cf * math.pi * 0.5)
+                b_cf = math.sin(cf * math.pi * 0.5)
                 deck_a_ear = bool(config.get("deck_a_ear", True))
                 deck_a_send = bool(config.get("deck_a_send", True))
                 deck_b_ear = bool(config.get("deck_b_ear", True))
@@ -2300,14 +2302,21 @@ def mixer_worker():
                 deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty())
                 # Kulaklıkta (EAR) Deck B aktifken crossfader her zaman çalışsın (CUE modunda bile geçişi duy!).
                 # Discord/Mic (SEND) tarafında Deck B CUE-only (deck_b_send=False) ise Discord'a 0 gitsin, Deck A kesilmesin!
-                a_ear_mult = (a_cf if deck_b_active else 1.0) if deck_a_ear else 0.0
-                b_ear_mult = (b_cf if deck_b_active else 0.0) if deck_b_ear else 0.0
-                a_send_mult = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_send else 0.0
-                b_send_mult = b_cf if (deck_b_active and deck_b_send) else 0.0
+                a_ear_t = (a_cf if deck_b_active else 1.0) if deck_a_ear else 0.0
+                b_ear_t = (b_cf if deck_b_active else 0.0) if deck_b_ear else 0.0
+                a_send_t = (a_cf if (deck_b_active and deck_b_send) else 1.0) if deck_a_send else 0.0
+                b_send_t = b_cf if (deck_b_active and deck_b_send) else 0.0
 
-                ear_music = (raw_music * a_ear_mult + raw_deck_b * b_ear_mult) * music_gain
-                dc_music = (raw_music * a_send_mult + raw_deck_b * b_send_mult) * dc_music_gain
-                raw_music = raw_music * a_ear_mult + raw_deck_b * b_ear_mult
+                # Sample-bazlı yumuşak gain rampası (sıfır tıkırtı / sıfır zipper noise)
+                a_ear_r = np.linspace(_cf_prev[0], a_ear_t, FRAMES, dtype="float32")[:, None]
+                b_ear_r = np.linspace(_cf_prev[1], b_ear_t, FRAMES, dtype="float32")[:, None]
+                a_send_r = np.linspace(_cf_prev[2], a_send_t, FRAMES, dtype="float32")[:, None]
+                b_send_r = np.linspace(_cf_prev[3], b_send_t, FRAMES, dtype="float32")[:, None]
+                _cf_prev[0], _cf_prev[1], _cf_prev[2], _cf_prev[3] = a_ear_t, b_ear_t, a_send_t, b_send_t
+
+                ear_music = (raw_music * a_ear_r + raw_deck_b * b_ear_r) * music_gain
+                dc_music = (raw_music * a_send_r + raw_deck_b * b_send_r) * dc_music_gain
+                raw_music = raw_music * a_ear_r + raw_deck_b * b_ear_r
 
                 with audio_lock:
                     still = []
@@ -2628,27 +2637,34 @@ def _compute_beatmatch_semitones(bpm_out: float, bpm_in: float) -> float:
     return round(max(-3.5, min(3.5, semi)), 2)
 
 
+def _wait_for_deck_buffer(q: "queue.Queue", min_blocks: int = 6, timeout_sec: float = 4.5):
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline and not stop_event.is_set():
+        if q.qsize() >= min_blocks:
+            return True
+        time.sleep(0.08)
+    return False
+
+
 def _smooth_crossfade(
     start_val: float,
     end_val: float,
-    duration_sec: float = 6.0,
+    duration_sec: float = 7.0,
     respect_automix_stop: bool = True,
-    pitch_key: Optional[str] = None,
-    pitch_start: float = 0.0,
-    pitch_end: float = 0.0,
 ):
-    steps = max(10, int(duration_sec / 0.2))
+    """25 Hz S-curve smooth crossfade — never mutates Pedalboard PitchShift mid-fade (zero clicks)."""
+    step_dt = 0.04
+    steps = max(15, int(round(duration_sec / step_dt)))
     for i in range(1, steps + 1):
         if respect_automix_stop and automix_stop_event.is_set():
             return
         t = i / float(steps)
-        val = round(start_val + (end_val - start_val) * t, 3)
+        # Smoothstep S-curve for musical DJ transition
+        s = t * t * (3.0 - 2.0 * t)
+        val = round(start_val + (end_val - start_val) * s, 4)
         with state_lock:
             config["crossfader"] = max(0.0, min(1.0, val))
-            if pitch_key:
-                p_val = round(pitch_start + (pitch_end - pitch_start) * t, 2)
-                config[pitch_key] = max(-12.0, min(12.0, p_val))
-        time.sleep(duration_sec / float(steps))
+        time.sleep(step_dt)
 
 
 def _automix_worker():
@@ -2668,40 +2684,29 @@ def _automix_worker():
                 next_idx = (automix_index + 1) % len(automix_tracks)
                 next_tr = automix_tracks[next_idx]
                 next_deck = "B" if automix_lead == "A" else "A"
-                bpm_out = _estimate_bpm_from_queue(music_pcm_queue if automix_lead == "A" else deck_b_pcm_queue)
                 automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
                 _play_track_on_deck(next_deck, next_tr)
-                time.sleep(1.8)
+                next_q = deck_b_pcm_queue if next_deck == "B" else music_pcm_queue
+                _wait_for_deck_buffer(next_q, min_blocks=6, timeout_sec=5.0)
                 if automix_stop_event.is_set():
                     break
-                bpm_in = _estimate_bpm_from_queue(deck_b_pcm_queue if next_deck == "B" else music_pcm_queue)
-                semi_match = _compute_beatmatch_semitones(bpm_out, bpm_in)
-                pitch_key = "deck_b_pitch_semi" if next_deck == "B" else "music_pitch_semi"
-                with state_lock:
-                    config[pitch_key] = semi_match
-                automix_status = f"Auto-DJ Mix: {int(bpm_out)}→{int(bpm_in)} BPM (Pitch {semi_match:+.1f}→0.0 st)"
+                bpm_in = _estimate_bpm_from_queue(next_q)
+                automix_status = f"Auto-DJ Yumuşak Geçiş: Deck {automix_lead} → Deck {next_deck} ({int(bpm_in)} BPM)"
                 log_engine(automix_status)
                 start_cf = 0.0 if automix_lead == "A" else 1.0
                 end_cf = 1.0 if automix_lead == "A" else 0.0
                 _smooth_crossfade(
                     start_cf,
                     end_cf,
-                    duration_sec=6.0,
+                    duration_sec=7.0,
                     respect_automix_stop=True,
-                    pitch_key=pitch_key,
-                    pitch_start=semi_match,
-                    pitch_end=0.0,
                 )
                 if automix_stop_event.is_set():
                     break
                 if automix_lead == "A":
                     stop_music_stream(clear_track_id=False)
-                    with state_lock:
-                        config["music_pitch_semi"] = 0.0
                 else:
                     stop_deck_b_stream(clear_info=False)
-                    with state_lock:
-                        config["deck_b_pitch_semi"] = 0.0
                 automix_lead = next_deck
                 automix_index = next_idx
                 automix_status = f"Auto-DJ (Deck {automix_lead} • {int(bpm_in)} BPM): {next_tr.get('title', '')[:28]}"
@@ -2823,21 +2828,15 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 duration=deck_b_duration,
                 direct_url=deck_b_query if is_dir_b else "",
             )
-            time.sleep(1.5)
+            _wait_for_deck_buffer(deck_b_pcm_queue, min_blocks=6, timeout_sec=5.0)
             bpm_b = _estimate_bpm_from_queue(deck_b_pcm_queue)
-            semi = _compute_beatmatch_semitones(bpm_a, bpm_b)
-            with state_lock:
-                config["deck_b_pitch_semi"] = semi
-            automix_status = f"Akıllı Mix: {int(bpm_a)}→{int(bpm_b)} BPM (Pitch {semi:+.1f}→0.0 st • {int(fade_sec)}s)"
+            automix_status = f"Akıllı Mix: Yumuşak Geçiş ({int(fade_sec)}s • {int(bpm_b)} BPM)"
             log_engine(automix_status)
             _smooth_crossfade(
                 0.0,
                 1.0,
                 duration_sec=fade_sec,
                 respect_automix_stop=False,
-                pitch_key="deck_b_pitch_semi",
-                pitch_start=semi,
-                pitch_end=0.0,
             )
             automix_status = f"Akıllı Mix Tamamlandı! (Deck B • {int(bpm_b)} BPM)"
         except Exception as e:
@@ -2850,6 +2849,7 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
 
 def spotify_watcher_worker():
     global music_status_text
+    _cf_prev = [1.0, 0.0, 1.0, 0.0]
     while not stop_event.is_set():
         try:
             if not config.get("live_follow", False):
