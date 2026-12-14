@@ -27,10 +27,10 @@
     "operatingSystem": "macOS 14+, Windows 10, Windows 11, Linux",
     "applicationCategory": "MultimediaApplication",
     "applicationSubCategory": "Audio Mixer, Voice Changer, Soundboard, DJ Software",
-    "softwareVersion": "1.6.0",
+    "softwareVersion": "1.7.0",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://soundpad-studio.github.io/",
-    "downloadUrl": "https://github.com/byk1lla/soundpad-studio/releases",
+    "downloadUrl": "https://github.com/Soundpad-Studio/soundpad-studio/releases",
     "keywords": "free soundboard, open source voice changer, live autotune, discord music mixer, dual deck dj, obs browser source overlay, sheekbot twitch kick triggers, blackhole 2ch, vb-cable, pipewire audio router, 3d vinyl mix video exporter, slowed reverb nightcore 8d audio",
     "author": { "@type": "Person", "name": "byk1lla", "url": "https://github.com/byk1lla" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -80,7 +80,7 @@
   <!-- Awwwards Preloader -->
   <div class="preloader">
     <div class="pre-top">
-      <span>SOUNDPAD STUDIO // AUDIO ENGINE v1.6.0</span>
+      <span>SOUNDPAD STUDIO // AUDIO ENGINE v1.7.0</span>
       <span>GPL-3.0 • LOCAL-FIRST</span>
     </div>
     <div class="pre-center">
@@ -107,7 +107,7 @@
       <div class="nav-actions">
         <button class="pill-btn" id="navAudioBtn" onclick="toggleDemoAudio()" data-cursor="SOUND">▶ PLAY AUDIO</button>
         <button class="pill-btn" id="langBtn" onclick="toggleLang()" data-cursor="LANG">TR</button>
-        <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener" data-cursor="CODE">GITHUB ★</a>
+        <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener" data-cursor="CODE">GITHUB ★</a>
       </div>
     </div>
   </header>
@@ -130,9 +130,9 @@
             Dual-Deck DJ mashup mixer with CUE/ON AIR routing, 21 live microphone FX with real-time Auto-Tune, 14 music FX, OBS Streamer Elements, SheekBot triggers, and 3D vinyl video export.
           </p>
           <div class="hero-cta">
-            <a class="mag-btn primary" href="#install" data-cursor="START" data-i18n="ctaDl">DOWNLOAD v1.6.0</a>
+            <a class="mag-btn primary" href="#install" data-cursor="START" data-i18n="ctaDl">DOWNLOAD v1.7.0</a>
             <button class="mag-btn" id="heroPlayBtn" onclick="toggleDemoAudio()" data-cursor="SYNTH">▶ PLAY LIVE SYNTH</button>
-            <a class="mag-btn" href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener" data-cursor="REPO" data-i18n="ctaGh">GITHUB REPO</a>
+            <a class="mag-btn" href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener" data-cursor="REPO" data-i18n="ctaGh">GITHUB REPO</a>
           </div>
         </div>
 
@@ -233,12 +233,20 @@
         <h2 class="sec-title" data-i18n="s2t">Native SwiftUI on macOS. Matching Desktop Web UI on Windows &amp; Linux.</h2>
         <div class="shots-grid">
           <div class="shot-card" data-cursor="ZOOM">
-            <img src="assets/main-studio.png" alt="Soundpad Studio Main Interface" loading="lazy" />
-            <div class="shot-cap">01 // DUAL-DECK MIXER, LIVE FX &amp; SOUNDBOARD</div>
+            <img src="assets/main-studio.png" alt="Soundpad Studio macOS Native SwiftUI Main Interface" loading="lazy" />
+            <div class="shot-cap">01 // MACOS NATIVE SWIFTUI — MIXER, FX &amp; SOUNDBOARD</div>
           </div>
           <div class="shot-card" data-cursor="ZOOM">
-            <img src="assets/settings-modal.png" alt="Soundpad Studio Settings" loading="lazy" />
-            <div class="shot-cap">02 // AUDIO ROUTING, SPOTIFY &amp; SHEEKBOT SSE</div>
+            <img src="assets/webui-mic-autotune.png" alt="Soundpad Studio Web UI 21 Mic FX with Live Auto-Tune and Audio Routing" loading="lazy" />
+            <div class="shot-cap">02 // WEB UI (WIN/LINUX) — 21 MIC FX, AUTO-TUNE &amp; ROUTING</div>
+          </div>
+          <div class="shot-card" data-cursor="ZOOM">
+            <img src="assets/webui-streamer.png" alt="Soundpad Studio Streamer Elements OBS Overlay Canvas and SheekBot Live Triggers" loading="lazy" />
+            <div class="shot-cap">03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE</div>
+          </div>
+          <div class="shot-card" data-cursor="ZOOM">
+            <img src="assets/settings-modal.png" alt="Soundpad Studio Settings, Spotify API and Engine Logs" loading="lazy" />
+            <div class="shot-cap">04 // SETTINGS — SPOTIFY API, DSP &amp; ENGINE LOGS</div>
           </div>
         </div>
       </div>
@@ -290,11 +298,11 @@
             <div style="display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;">
               <a href="docs/user-guide" style="color:var(--cyan);">USER GUIDE (EN) →</a>
               <a href="docs/user-guide-tr" style="color:var(--cyan);">KULLANIM KILAVUZU (TR) →</a>
-              <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener" style="color:var(--orange);">RELEASES →</a>
+              <a href="https://github.com/Soundpad-Studio/soundpad-studio/releases" target="_blank" rel="noopener" style="color:var(--orange);">RELEASES →</a>
             </div>
           </div>
           <div class="cmd-box">
-            <code id="installCmdCode">git clone https://github.com/byk1lla/soundpad-studio.git &amp;&amp; cd soundpad-studio &amp;&amp; ./install_macos.sh</code>
+            <code id="installCmdCode">git clone https://github.com/Soundpad-Studio/soundpad-studio.git &amp;&amp; cd soundpad-studio &amp;&amp; ./install_macos.sh</code>
             <button class="pill-btn" onclick="copyCmd(this)" data-cursor="COPY">COPY</button>
           </div>
         </div>
@@ -415,7 +423,7 @@ curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
     <div class="container footer-row">
       <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
       <div style="display:flex;gap:18px;flex-wrap:wrap;">
-        <a href="https://github.com/byk1lla/soundpad-studio" target="_blank" rel="noopener">GITHUB</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a>
         <a href="docs/user-guide">USER GUIDE</a>
         <a href="docs/roadmap">ROADMAP</a>
         <a href="docs/changelog">CHANGELOG</a>

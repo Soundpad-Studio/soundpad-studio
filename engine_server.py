@@ -71,8 +71,8 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.6.0"
-GITHUB_REPO = "byk1lla/soundpad-studio"
+APP_VERSION = "1.7.0"
+GITHUB_REPO = "Soundpad-Studio/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
 

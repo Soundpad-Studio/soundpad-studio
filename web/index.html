@@ -155,7 +155,7 @@
       <div>
         <div class="row" style="gap:6px;">
           <div class="title">byk1lla Soundpad Studio</div>
-          <span id="verBadge" class="badge" style="background:rgba(34,211,238,0.16);color:var(--cyan);cursor:pointer;" onclick="openPatchNotes()" title="Patch Notes">v1.6.0 • Notes</span>
+          <span id="verBadge" class="badge" style="background:rgba(34,211,238,0.16);color:var(--cyan);cursor:pointer;" onclick="openPatchNotes()" title="Patch Notes">v1.7.0 • Notes</span>
           <span id="updBadge" class="badge" style="display:none;cursor:pointer;" onclick="openSettings()"></span>
         </div>
         <div class="sub"><span id="connDot" class="dot"></span><span id="statusText">Connecting to audio engine...</span></div>
@@ -170,7 +170,7 @@
         <button id="langTr" onclick="setLang('tr')">TR</button>
       </div>
       <button style="border-color:rgba(34,211,238,0.4);color:var(--cyan);" onclick="openPatchNotes()">✨ <span data-i18n="patchNotes">Patch Notes</span></button>
-      <button onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new/choose','_blank')" title="Give Feedback / Report a Bug">💬</button>
+      <button onclick="window.open('https://github.com/Soundpad-Studio/soundpad-studio/issues/new/choose','_blank')" title="Give Feedback / Report a Bug">💬</button>
       <button onclick="openSettings()" title="Settings">⚙</button>
       <button class="primary-red" onclick="api('stop_all')">■ <span id="muteLabel">Mute All (Esc)</span></button>
     </div>
@@ -602,7 +602,7 @@
     <div class="mini-card">
       <div class="row between" style="margin-bottom:6px;">
         <span class="section-title" data-i18n="versionTitle">VERSION & GITHUB UPDATES</span>
-        <span id="setVerTxt" style="font-size:11px;font-weight:700;color:var(--green);">v1.6.0</span>
+        <span id="setVerTxt" style="font-size:11px;font-weight:700;color:var(--green);">v1.7.0</span>
       </div>
       <div id="updMsgTxt" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
       <div class="row">
@@ -618,8 +618,8 @@
         <button class="primary-red small" onclick="openPrefilledBugReport()">🐞 <span data-i18n="reportBug">Report Bug (With Logs)</span></button>
         <button class="small" onclick="api('open_bug_log')">📄 Bug Log (.txt)</button>
         <button class="small" onclick="copyEngineLogs()">📋 Copy Logs</button>
-        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md','_blank')">✨ <span data-i18n="giveFeedback">Give Feedback / Feature</span></button>
-        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/issues','_blank')">↗ GitHub Issues</button>
+        <button class="small" onclick="window.open('https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md','_blank')">✨ <span data-i18n="giveFeedback">Give Feedback / Feature</span></button>
+        <button class="small" onclick="window.open('https://github.com/Soundpad-Studio/soundpad-studio/issues','_blank')">↗ GitHub Issues</button>
       </div>
     </div>
 
@@ -639,7 +639,7 @@
     <div class="row between">
       <div class="title" style="font-size:17px;" data-i18n="patchNotesTitle">What's New • Patch Notes</div>
       <div class="row">
-        <button class="small" onclick="window.open('https://github.com/byk1lla/soundpad-studio/releases','_blank')">↗ GitHub Releases</button>
+        <button class="small" onclick="window.open('https://github.com/Soundpad-Studio/soundpad-studio/releases','_blank')">↗ GitHub Releases</button>
         <button class="primary-green small" onclick="closePatchNotes()" data-i18n="done">Done</button>
       </div>
     </div>
@@ -1010,7 +1010,7 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   document.getElementById('statusText').textContent = trStatus(st.status || (lang === 'tr' ? 'Aktif' : 'Active'));
-  const ver = st.version || '1.6.0';
+  const ver = st.version || '1.7.0';
   document.getElementById('verBadge').textContent = 'v' + ver + (lang === 'tr' ? ' • Notlar' : ' • Notes');
   document.getElementById('setVerTxt').textContent = 'v' + ver;
   if (document.getElementById('patchNotesModal').classList.contains('open')) renderPatchNotes(st.changelog_md || '');
@@ -1532,18 +1532,18 @@ function toggleAutoMix() {
 }
 
 function copyEngineLogs() {
-  const ver = (state && state.version) || '1.6.0';
+  const ver = (state && state.version) || '1.7.0';
   const plat = (state && state.platform) || navigator.platform;
   const logs = (state && state.engine_logs) || 'No error logs.';
   navigator.clipboard?.writeText(`Soundpad Studio v${ver} | ${plat}\n\n${logs}`);
 }
 
 function openPrefilledBugReport() {
-  const ver = (state && state.version) || '1.6.0';
+  const ver = (state && state.version) || '1.7.0';
   const plat = (state && state.platform) || navigator.platform;
   const logs = ((state && state.engine_logs) || 'No error logs').slice(-1200);
   const body = `### Describe the bug\n(Please describe what happened)\n\n### Environment\n- **OS:** ${plat}\n- **App Version:** v${ver}\n\n### Engine Logs\n\`\`\`text\n${logs}\n\`\`\``;
-  const url = `https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md&title=${encodeURIComponent('[Bug] ')}&body=${encodeURIComponent(body)}`;
+  const url = `https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=bug_report.md&title=${encodeURIComponent('[Bug] ')}&body=${encodeURIComponent(body)}`;
   window.open(url, '_blank');
 }
 

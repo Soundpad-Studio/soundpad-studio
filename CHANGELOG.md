@@ -2,6 +2,22 @@
 
 ---
 
+## v1.7.0 (2026-12-14)
+
+### English
+- **Real-Time Auto-Tune Mic FX (`mic_autotune`):** Added live autocorrelation pitch detection with C Major / A Minor scale quantization and zero-crackling Hann-windowed pitch shifting (`Auto-Tune` preset + `tpain` / `ototune` / `melodic` aliases).
+- **3D Perspective Turntable & Picture-Disc Vinyl Mix Video Exporter (`mix_video_exporter.py`):** Renders `9:16` Shorts/Reels/TikTok and `16:9` YouTube MP4s with a 3D angled turntable plinth, Technics-style S-shaped tonearm, spinning picture-disc vinyl swap transition, segmented 32-band LED VU meters, machined crossfader, auto-stripped mid-mix silent gaps, and ready-to-paste `.caption.txt`.
+- **Streamer Elements Canvas Upgrade:** Added active layer chips with `×` remove buttons, floating canvas delete badges, right-click context removal, safe-zone guides, and one-click layout reset.
+- **Official Organization & Landing Website (`https://soundpad-studio.github.io/`):** Migrated repository to `Soundpad-Studio/soundpad-studio` with an interactive WebGL + GSAP + Web Audio landing page, static HTML docs, and `v1.7.0` macOS `.dmg` installer.
+
+### Türkçe
+- **Gerçek Zamanlı Auto-Tune Mikrofon Efekti (`mic_autotune`):** C Majör / A Minör scale yakalamalı canlı perde tespiti ve cızırtısız `Auto-Tune` preseti eklendi (`tpain`, `ototune`, `melodic` kısayollarıyla).
+- **3D Açılı Pikap & Picture-Disc Plak Video Dışa Aktarıcı (`mix_video_exporter.py`):** 3D perspektif pikap kasası, S-kıvrımlı pikap kolu, geçişte plak değişimi animasyonu, 32 sütunlu segmentli LED VU metre, otomatik orta sessizlik kesme ve hazır `.caption.txt` üretimi eklendi.
+- **Streamer Elements Arayüz İyileştirmesi:** Aktif elementler çubuğuna `×` kaldırma butonları, seçili element üstüne silme rozeti, sağ tık menüsü ve tek tık sıfırlama eklendi.
+- **Resmi Organizasyon & Web Sitesi (`https://soundpad-studio.github.io/`):** Repo `Soundpad-Studio/soundpad-studio` altına taşındı; WebGL + GSAP + Web Audio landing sayfası, statik HTML dokümanlar ve `v1.7.0` macOS `.dmg` kurucusu yayınlandı.
+
+---
+
 ## v1.6.0 (2026-12-13)
 
 ### English

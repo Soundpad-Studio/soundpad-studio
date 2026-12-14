@@ -307,9 +307,9 @@
 
   // 7. OS Switcher + EN/TR Toggle
   const CMDS = {
-    mac: 'git clone https://github.com/byk1lla/soundpad-studio.git && cd soundpad-studio && ./install_macos.sh',
-    win: 'git clone https://github.com/byk1lla/soundpad-studio.git && cd soundpad-studio && install_windows.bat',
-    linux: 'git clone https://github.com/byk1lla/soundpad-studio.git && cd soundpad-studio && ./install_linux.sh'
+    mac: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && ./install_macos.sh',
+    win: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && install_windows.bat',
+    linux: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && ./install_linux.sh'
   };
   window.setInstallOs = (os, btn) => {
     document.querySelectorAll('.os-pill').forEach((b) => b.classList.remove('active'));
@@ -377,7 +377,7 @@
   const I18N = {
     en: {
       sub: 'Dual-Deck DJ mashup mixer with CUE/ON AIR routing, 21 live microphone FX with real-time Auto-Tune, 14 music FX, OBS Streamer Elements, SheekBot triggers, and 3D vinyl video export.',
-      ctaDl: 'DOWNLOAD v1.6.0', ctaGh: 'GITHUB REPO',
+      ctaDl: 'DOWNLOAD v1.7.0', ctaGh: 'GITHUB REPO',
       s1k: 'STUDIO ARCHITECTURE', s1t: 'Built like hardware. Engineered for zero-latency live audio.',
       b1t: 'Dual-Deck DJ & Smart Mix', b1d: 'Load tracks onto Deck A & B, preview privately in headphones (CUE), blend via Crossfader, or fire automated Smart Mix transitions.',
       b2t: '21 Mic FX + Live Auto-Tune', b2d: 'Real-time autocorrelation pitch snap, Pedalboard reverb/chorus/echo, Robot ring-mod, Bitcrush, and Noise Gate.',
@@ -391,7 +391,7 @@
     },
     tr: {
       sub: 'CUE / ON AIR kulaklık yönlendirmeli Çift Deck DJ mikser, gerçek zamanlı Auto-Tune dahil 21 canlı mikrofon efekti, 14 şarkı efekti, OBS Streamer Elements, SheekBot ve 3D plak video dışa aktarıcı.',
-      ctaDl: 'v1.6.0 İNDİR', ctaGh: 'GITHUB REPO',
+      ctaDl: 'v1.7.0 İNDİR', ctaGh: 'GITHUB REPO',
       s1k: 'STÜDYO MİMARİSİ', s1t: 'Donanım gibi tepkili. Sıfır gecikmeli canlı ses için tasarlandı.',
       b1t: 'Çift Deck DJ & Akıllı Mix', b1d: 'Deck A ve B’ye parça sürükle, kulaklıkta gizlice ön dinle (CUE), Crossfader ile harmanla veya tek tık Akıllı Mix yap.',
       b2t: '21 Mic FX + Canlı Auto-Tune', b2d: 'Gerçek zamanlı otokorelasyon Auto-Tune, Pedalboard reverb/chorus/eko, Robot mod, Bitcrush ve Noise Gate.',

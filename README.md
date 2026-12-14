@@ -91,13 +91,13 @@
 ### macOS (Native SwiftUI App — Automatic Setup)
 
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_macos.sh
 ./install_macos.sh
 ```
 
-> `install_macos.sh` automatically checks/installs Homebrew, Python 3, FFmpeg, BlackHole 2ch, creates `.venv`, compiles `~/Applications/byk1lla Soundpad Studio.app`, and launches it. Prebuilt macOS archives are also available on [GitHub Releases](https://github.com/byk1lla/soundpad-studio/releases).
+> `install_macos.sh` automatically checks/installs Homebrew, Python 3, FFmpeg, BlackHole 2ch, creates `.venv`, compiles `~/Applications/byk1lla Soundpad Studio.app`, and launches it. Prebuilt macOS archives are also available on [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases).
 
 ### Windows (10/11 — Automatic Setup)
 
@@ -108,7 +108,7 @@ chmod +x install_macos.sh
 ### Linux (PipeWire / PulseAudio — Automatic Setup)
 
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_linux.sh
 ./install_linux.sh
@@ -186,8 +186,8 @@ Contributions of all kinds — bug fixes, cross-platform hardware testing, new D
 - **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Security Policy:** [SECURITY.md](SECURITY.md)
 - **Support:** [SUPPORT.md](SUPPORT.md)
-- **Report a Bug:** [Open a Bug Report](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md)
-- **Suggest a Feature:** [Open a Feature Request](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md)
+- **Report a Bug:** [Open a Bug Report](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=bug_report.md)
+- **Suggest a Feature:** [Open a Feature Request](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md)
 
 ---
 
