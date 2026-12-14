@@ -25,3 +25,10 @@
 - [Security & Privacy Policy](https://soundpad-studio.github.io/docs/security)
 - [Third-Party Notices](https://soundpad-studio.github.io/docs/third-party-notices)
 - [Contributing Guidelines](https://soundpad-studio.github.io/docs/contributing)
+
+## Target Use Cases & Search Keywords (EN / TR)
+- **Gamers & Discord Communities:** Free Soundpad alternative for macOS, Windows, and Linux; Discord voice changer; Discord DJ & music routing without echo; hotkey soundboard; mic noise gate.
+- **Streamers (Twitch, Kick, YouTube, OBS, SIGIL):** Live Now Playing OBS overlay, Mic FX badge, Soundpad alert popup, Audio Visualizer strip, SheekBot `!pad` and `!fx` channel-point & chat triggers without port forwarding.
+- **Vocalists & Content Creators:** Real-time Auto-Tune on Mac/Windows/Linux, T-Pain/melodic vocal tuning, Podcast Pro EQ & compressor, Darth Vader / Robot / Demon / Deep Voice FX, 9:16 TikTok/Reels/Shorts 3D turntable vinyl mix video exporter.
+- **DJs & Music Lovers:** Side-by-side Deck A / Deck B mashup mixer, headphone CUE vs ON AIR split, Smart Mix auto-crossfade, Slowed + Reverb, Nightcore, 8D Audio, Bass Boost, Spotify & YouTube search.
+- **Türkçe Arama Terimleri:** ücretsiz soundboard, açık kaynak ses değiştirici, canlı autotune programı, discord ses efekti programı, yayın için ses efekti, obs şarkı gösterme eklentisi, dj mix yapma programı, reels müzik videosu oluşturucu.
