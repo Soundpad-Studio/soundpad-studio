@@ -12,16 +12,16 @@
 - **Music FX (14 Presets):** Clean, Slowed + Reverb, Nightcore, Bass Boost, Underwater (LPF), 8D Surround, Lo-Fi Radio, Concert Hall, Vaporwave, Outside Club, Psychedelic, Mega Bass, Vintage Phone, Cathedral.
 
 ## Documentation & Guides
-- [macOS Setup Guide](https://soundpad-studio.github.io/docs/guide-macos.html)
-- [Windows Setup Guide](https://soundpad-studio.github.io/docs/guide-windows.html)
-- [Linux Setup Guide](https://soundpad-studio.github.io/docs/guide-linux.html)
-- [Complete User Guide (EN)](https://soundpad-studio.github.io/docs/user-guide.html)
-- [Kullanım Kılavuzu (TR)](https://soundpad-studio.github.io/docs/user-guide-tr.html)
-- [Changelog](https://soundpad-studio.github.io/docs/changelog.html)
-- [Roadmap](https://soundpad-studio.github.io/docs/roadmap.html)
+- [macOS Setup Guide](https://soundpad-studio.github.io/docs/guide-macos)
+- [Windows Setup Guide](https://soundpad-studio.github.io/docs/guide-windows)
+- [Linux Setup Guide](https://soundpad-studio.github.io/docs/guide-linux)
+- [Complete User Guide (EN)](https://soundpad-studio.github.io/docs/user-guide)
+- [Kullanım Kılavuzu (TR)](https://soundpad-studio.github.io/docs/user-guide-tr)
+- [Changelog](https://soundpad-studio.github.io/docs/changelog)
+- [Roadmap](https://soundpad-studio.github.io/docs/roadmap)
 
 ## Legal & Security
-- [GNU GPL-3.0 License](https://soundpad-studio.github.io/docs/license.html)
-- [Security & Privacy Policy](https://soundpad-studio.github.io/docs/security.html)
-- [Third-Party Notices](https://soundpad-studio.github.io/docs/third-party-notices.html)
-- [Contributing Guidelines](https://soundpad-studio.github.io/docs/contributing.html)
+- [GNU GPL-3.0 License](https://soundpad-studio.github.io/docs/license)
+- [Security & Privacy Policy](https://soundpad-studio.github.io/docs/security)
+- [Third-Party Notices](https://soundpad-studio.github.io/docs/third-party-notices)
+- [Contributing Guidelines](https://soundpad-studio.github.io/docs/contributing)
