@@ -14,6 +14,20 @@ This project depends on the following open-source libraries (installed separatel
 | **yt-dlp** | Unlicense | Audio stream resolution for playback | https://github.com/yt-dlp/yt-dlp |
 | **Pillow** | MIT-CMU (HPND) | Frame rendering for the mix video exporter | https://github.com/python-pillow/Pillow |
 
+### Bundled inside this repository
+
+| Component | License | Where | Project URL |
+| :--- | :--- | :--- | :--- |
+| **Bootstrap Icons** 1.13 | MIT, © 2019-2024 The Bootstrap Authors | Inline SVG icons in `web/index.html` | https://github.com/twbs/icons |
+
+Bootstrap Icons license text:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ---
 
 ## Optional External System Tools (User-Installed, Not Bundled)

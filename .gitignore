@@ -14,6 +14,7 @@ config.json.bak*
 # User sound clips (avoid committing copyrighted audio)
 sounds/*
 !sounds/.gitkeep
+pad_images/
 
 # Legacy prototype scripts (excluded from clean open-source release)
 app.py

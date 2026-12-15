@@ -30,7 +30,7 @@ const src = fs.readFileSync(html, 'utf8');
 const script = src.slice(src.indexOf('<script>') + 8, src.lastIndexOf('</script>'));
 const els = {}, calls = [];
 function mk() {
-  const own = {style: {}, dataset: {}, value: '', textContent: '', innerHTML: '', checked: false, handlers: {},
+  const own = {style: {setProperty() {}}, dataset: {}, value: '', textContent: '', innerHTML: '', checked: false, handlers: {},
     classList: {add() {}, remove() {}, toggle() {}, contains: () => false},
     addEventListener(t, f) { own.handlers[t] = f; }};
   return new Proxy(own, {get: (t, k) => k in t ? t[k] : () => mk()});
@@ -40,7 +40,7 @@ const win = {addEventListener() {}, innerWidth: 1000, innerHeight: 800, location
 const asked = [];
 const ctx = {window: win, confirm: m => { asked.push(m); return asked.length > 1; }, console, URLSearchParams, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, btoa,
   navigator: {}, localStorage: {getItem: () => null, setItem() {}}, location: win.location, requestAnimationFrame() {},
-  document: {getElementById: byId, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, createElement: mk,
+  document: {getElementById: byId, querySelectorAll: () => [], querySelector: mk, addEventListener() {}, createElement: mk,
              documentElement: mk(), body: mk(), activeElement: null},
   fetch: async (u, o) => { if (o && o.body) calls.push([u, JSON.parse(o.body)]); return {ok: false, json: async () => ({})}; }};
 vm.createContext(ctx);
@@ -165,7 +165,7 @@ class EngineRegressionTests(unittest.TestCase):
         for rel in ("SwiftApp/SoundpadStudio.swift", "web/index.html", "website/index.html",
                     "docs/USER_GUIDE.md", "docs/USER_GUIDE.tr.md"):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
-                found = set(re.findall(r"(?<![\d.@])1\.\d+\.\d+(?![\d.])", f.read()))
+                found = set(re.findall(r"(?<![\d.@])1\.\d+\.\d+(?![\d.])", re.sub(r' d="[^"]*"', "", f.read())))  # SVG yol sayıları sürüm değil
             self.assertEqual(found, {eng.APP_VERSION}, rel)
         with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
             self.assertIn(f"## v{eng.APP_VERSION} ", f.read())

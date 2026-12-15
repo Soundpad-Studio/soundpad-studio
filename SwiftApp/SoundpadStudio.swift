@@ -1823,8 +1823,8 @@ struct ContentView: View {
 
     private func overlayPreviewNowPlaying(_ st: StudioState, accent: Color) -> some View {
         let lvl = min(1.0, max(st.levels.music, st.levels.ear) * 2.5)
-        let titleTxt = st.current_track.isEmpty ? "Is It a Crime" : st.current_track
-        let artistTxt = st.current_artist.isEmpty ? "Sade" : st.current_artist
+        let titleTxt = st.current_track.isEmpty ? store.tr("Song title", "Şarkı adı") : st.current_track
+        let artistTxt = st.current_artist.isEmpty ? store.tr("Artist", "Sanatçı") : st.current_artist
         let dur = max(1.0, st.current_duration)
         let pct = st.current_duration > 0 ? min(1.0, max(0.0, st.current_pos / dur)) : 0.42
         let cardDesign: Font.Design = {
@@ -2622,7 +2622,7 @@ struct ContentView: View {
                         Text(store.tr("PRO VOICE CHANGER & DSP RACK", "PRO MİKROFON SES EFEKT RACK'İ"))
                             .font(.system(size: 13, weight: .black, design: .rounded))
                             .foregroundColor(.white)
-                        Text(store.tr("20 Studio Pedalboard Presets • Drag Knobs Up/Down • 2x Click to Reset", "20 Stüdyo Pedalboard Efekti • Knobları Yukarı/Aşağı Sürükle • 2x Tık Sıfırla"))
+                        Text(store.tr("21 Studio Pedalboard Presets • Drag Knobs Up/Down • 2x Click to Reset", "21 Stüdyo Pedalboard Efekti • Knobları Yukarı/Aşağı Sürükle • 2x Tık Sıfırla"))
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
@@ -4738,7 +4738,7 @@ struct ContentView: View {
                 routingCard(
                     icon: "mic.fill",
                     title: store.tr("Hardware Microphone (MIC)", "Fiziksel Mikrofon (MIC)"),
-                    subtitle: store.tr("Processed through 20 live Pedalboard FX", "20 canlı Pedalboard efektinden geçer"),
+                    subtitle: store.tr("Processed through 21 live Pedalboard FX", "21 canlı Pedalboard efektinden geçer"),
                     tint: .cyan,
                     items: st.devices.inputs,
                     selection: Binding(

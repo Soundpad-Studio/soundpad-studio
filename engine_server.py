@@ -64,6 +64,7 @@ except Exception:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SOUNDS_DIR = os.path.join(BASE_DIR, "sounds")
+PAD_IMAGES_DIR = os.path.join(BASE_DIR, "pad_images")
 WEB_UI_PATH = os.path.join(BASE_DIR, "web", "index.html")
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 # macOS uygulaması, launcher ve motor aynı dosyayı kullanır (macOS'ta gettempdir() /tmp değildir)
@@ -82,7 +83,7 @@ SAMPLE_RATE = 44100
 FRAMES = 1024
 
 MAX_JSON_BODY = 1 * 1024 * 1024        # 1 MiB for standard API calls
-MAX_UPLOAD_BODY = 32 * 1024 * 1024     # 32 MiB for /upload_sound
+MAX_UPLOAD_BODY = 32 * 1024 * 1024     # 32 MiB for /upload_sound and /set_pad_image
 MAX_UPLOAD_DECODED = 24 * 1024 * 1024  # 24 MiB decoded media ceiling
 ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm"}
@@ -386,6 +387,13 @@ def _unique_sound_path(filename: str):
         if s2 and t2 and not os.path.exists(t2):
             return s2, t2
     return None, None
+
+
+def _is_image_bytes(raw: bytes, ext: str) -> bool:
+    if ext == ".webp":
+        return raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    magic = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff", ".gif": b"GIF8"}.get(ext)
+    return bool(magic) and raw.startswith(magic)
 
 
 def _verify_media_bytes(raw: bytes, ext: str) -> bool:
@@ -4446,7 +4454,7 @@ class APIHandler(BaseHTTPRequestHandler):
         except ValueError:
             self._send_error_json(400, "Invalid Content-Length")
             return
-        max_len = MAX_UPLOAD_BODY if path == "/upload_sound" else MAX_JSON_BODY
+        max_len = MAX_UPLOAD_BODY if path in ("/upload_sound", "/set_pad_image") else MAX_JSON_BODY
         if length < 0 or length > max_len:
             self._send_error_json(413, f"Request body exceeds limit ({max_len} bytes)")
             return
@@ -4578,6 +4586,20 @@ class APIHandler(BaseHTTPRequestHandler):
             if not safe_fn:
                 self._send_error_json(404, "Sound not found")
                 return
+            if body.get("data_b64"):
+                # Tarayıcı dosya yolunu vermez; web arayüzü görselin içeriğini yollar.
+                ext = os.path.splitext(str(body.get("filename") or ""))[1].lower()
+                try:
+                    raw_bytes = base64.b64decode(str(body["data_b64"]), validate=True)
+                except ValueError:
+                    raw_bytes = b""
+                if not _is_image_bytes(raw_bytes, ext) or len(raw_bytes) > 10 * 1024 * 1024:
+                    self._send_error_json(400, "Image must be a PNG, JPEG, GIF or WebP file up to 10 MB")
+                    return
+                os.makedirs(PAD_IMAGES_DIR, exist_ok=True)
+                img_val = os.path.join(PAD_IMAGES_DIR, safe_fn + ext)
+                with open(img_val, "wb") as f:
+                    f.write(raw_bytes)
             if img_val:
                 if img_val.startswith(("http://", "https://")):
                     pass
