@@ -62,11 +62,14 @@ class AutoMixTests(unittest.TestCase):
                 blk = np.full((eng.FRAMES, 2), self.level or int(name[1:]) * 10000 + i, dtype="float32")
                 while is_active():
                     if not is_paused():
-                        try:
-                            q.put(blk, timeout=0.01)
-                            break
-                        except eng.queue.Full:
-                            continue
+                        with lock:
+                            if not is_active():
+                                break
+                            try:
+                                q.put_nowait(blk)
+                                break
+                            except eng.queue.Full:
+                                pass
                     time.sleep(0.001)
                 if not is_active():
                     return True, False

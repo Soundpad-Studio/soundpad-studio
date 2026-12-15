@@ -1206,11 +1206,16 @@ def _pump_deck_audio(targets, start_sec, duration, is_active, is_paused, q, proc
                     if is_paused():
                         time.sleep(0.05)
                         continue
-                    try:
-                        q.put(arr, timeout=0.12)
-                        break
-                    except queue.Full:
-                        continue
+                    # Kilit: durdurma ile yarışıp eski akışın bloğunu yeni parçanın tamponuna sızdırma
+                    with proc_lock:
+                        if not is_active():
+                            break
+                        try:
+                            q.put_nowait(arr)
+                            break
+                        except queue.Full:
+                            pass
+                    time.sleep(0.05)
                 if not is_active():
                     break
                 blocks += 1

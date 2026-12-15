@@ -3,8 +3,10 @@ import os
 import queue
 import sys
 import threading
+import time
 import unittest
 import urllib.request
+from unittest import mock
 
 import numpy as np
 
@@ -96,6 +98,38 @@ class PauseTailTests(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class StaleBlockTests(unittest.TestCase):
+    def test_stopped_stream_leaves_nothing_in_the_buffer(self):
+        class Ffmpeg:
+            """Hiç bitmeyen ses akışı."""
+            def __init__(self, *a, **k):
+                self.stdout = mock.Mock(read=lambda n: b"\0" * n)
+                self.stderr = mock.Mock(readline=lambda: b"")
+
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+        url = eng.subprocess.CompletedProcess([], 0, "http://x/ses", "")
+        decks = (("A", eng.start_music_stream, eng.stop_music_stream, "music_pcm_queue"),
+                 ("B", eng.start_deck_b_stream, eng.stop_deck_b_stream, "deck_b_pcm_queue"))
+        for name, start, stop, queue_name in decks:
+            q = eng.queue.Queue(maxsize=4)
+            with self.subTest(name), mock.patch.object(eng, queue_name, q), \
+                    mock.patch.object(eng.subprocess, "run", return_value=url), mock.patch.object(eng.subprocess, "Popen", Ffmpeg):
+                for _ in range(15):
+                    start("test")
+                    end = time.monotonic() + 5
+                    while not q.full() and time.monotonic() < end:
+                        time.sleep(0.005)
+                    self.assertTrue(q.full())
+                    time.sleep(0.02)  # üretici dolu kuyrukta beklesin
+                    stop()
+                    time.sleep(0.02)
+                    self.assertEqual(q.qsize(), 0)
 
 
 class PitchShiftTests(unittest.TestCase):
