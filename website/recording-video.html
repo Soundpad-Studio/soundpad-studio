@@ -24,18 +24,28 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="features.css" />
 </head>
-<body class="feat">
+<body class="feat" data-bg="video">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="f-head">
-    <div class="container f-bar">
-      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary class="here">Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video" aria-current="page"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
       <div class="nav-actions">
         <a class="pill-btn" href="tr/kayit-ve-video" hreflang="tr" lang="tr">Türkçe</a>
         <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
-    <nav class="container f-tabs" aria-label="Features"><a href="dj-mixer">DJ mixer</a><a href="mic-effects">Mic effects</a><a href="music-effects">Music effects</a><a href="streaming">Streaming setup</a><a href="recording-video" aria-current="page">Recording and video</a><a href="troubleshooting">Troubleshooting</a></nav>
   </header>
+  <!-- /base:head -->
   <main id="main">
     <section class="f-hero"><div class="container"><h1>Record it, then post it</h1><p>Your mix is saved with its effects. The same window turns it into a video with a spinning record, in vertical or widescreen.</p></div></section>
 
@@ -45,10 +55,33 @@
 <section class="f-sec"><div class="container f-two"><div><h2>Forgot to press record?</h2><p>The engine keeps roughly the last two minutes in memory. With no recording at hand, the video is made from that.</p><p>Silent gaps of 2 seconds or more are cut out of the video, so a pause while you search does not end up on screen.</p></div><div><div class="f-note"><p>The video contains the music you played. TikTok, YouTube and others may mute it or claim it if you do not have the rights.</p></div></div></div></section>
     <div class="container f-next"><a class="big" href="troubleshooting"><span>Next</span>Troubleshooting</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
   </main>
-  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="docs/user-guide">USER GUIDE</a><a href="docs/changelog">CHANGELOG</a><a href="docs/support">SUPPORT</a></div></div></footer>
-  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
-  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video" aria-current="page">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

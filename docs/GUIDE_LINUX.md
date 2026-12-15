@@ -41,7 +41,7 @@ What `start_linux.sh` does automatically:
 3. Starts `engine_server.py` (which auto-selects your best devices and adapts to 48 kHz / 44.1 kHz streams automatically).
 4. Opens the full **byk1lla Soundpad Studio** UI (`http://127.0.0.1:18492`) in a borderless Chrome/Chromium/Brave app window.
 
-> **Tip:** Click **`✨ Auto-Setup Best Devices`** in the **Audio Routing** panel any time you switch headsets or reboot!
+> **Tip:** Click **`Auto-Setup`** in the **Audio Routing** panel any time you switch headsets or reboot!
 
 ---
 
@@ -51,7 +51,7 @@ What `start_linux.sh` does automatically:
    - **Headphones (OUT):** `pulse` / `pipewire` / `default` (or your hardware headset)
    - **Discord (SEND):** `Soundpad_SEND` (or route the 2nd `python3` playback stream to `Soundpad_SEND` in `pavucontrol` → *Playback* tab!)
    - **Microphone (MIC):** `pulse` / `pipewire` / `default` (or your hardware microphone)
-   - Toggle **Send to Discord / SEND line** ON.
+   - Toggle **Broadcast (SEND)** ON.
 2. **In Discord → Settings → Voice & Video:**
    - **Input Device:** **`Monitor of Soundpad_SEND`**
    - **Output Device:** Your real headphones
@@ -63,8 +63,8 @@ What `start_linux.sh` does automatically:
 
 | Symptom | Cause & Fix |
 | :--- | :--- |
-| **Soundpad / Mic silent or PortAudio error** | Ensure `libportaudio2` and `libsndfile1` are installed. Click **`✨ Auto-Setup Best Devices`**, or select `pipewire` / `pulse` / `default` as `OUT` and `MIC` (direct ALSA `hw:` devices can be busy if PipeWire/PulseAudio holds them). |
+| **Soundpad / Mic silent or PortAudio error** | Ensure `libportaudio2` and `libsndfile1` are installed. Click **`Auto-Setup`**, or select `pipewire` / `pulse` / `default` as `OUT` and `MIC` (direct ALSA `hw:` devices can be busy if PipeWire/PulseAudio holds them). |
 | **Both OUT and SEND play to headphones** | Open **`pavucontrol` → Playback tab**: you will see two `ALSA plug-in [python3]` streams — route the first to your **Headphones** and the second to **`Soundpad_SEND`**! PipeWire remembers this automatically. |
-| **Virtual microphone disappeared after reboot** | Running `./start_linux.sh` automatically recreates `Soundpad_SEND`. You can also click **`✨ Auto-Setup Best Devices`** inside the app. |
+| **Virtual microphone disappeared after reboot** | Running `./start_linux.sh` automatically recreates `Soundpad_SEND`. You can also click **`Auto-Setup`** inside the app. |
 | **Mic FX not audible to yourself** | Enable **Hear Yourself (Monitor)** in the Live Mic FX card and make sure `Microphone` slider > `0%` and `Noise Gate` = `0%`. |
 | **Check live logs** | Click the `⚙` icon in the top bar or run `tail -f /tmp/byk1lla_engine.log`. |

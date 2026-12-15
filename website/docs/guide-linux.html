@@ -14,21 +14,30 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body class="docs-body">
+<body class="docs-body" data-bg="calm">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
   <div class="noise"></div>
-  <header class="docs-header">
-    <a class="docs-brand" href="../">
-      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
-      <span>SOUNDPAD STUDIO // DOCS</span>
-      <span class="docs-badge">GUIDES</span>
-    </a>
-    <div style="display:flex;gap:10px;align-items:center;">
-      <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary>Features</summary><div class="drop"><a href="../dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="../mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="../music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="../streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="../recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary class="here">Guides</summary><div class="drop"><a href="../docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="../docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="../docs/guide-linux" aria-current="page"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="../docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="../docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="../troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        
+        <a class="pill-btn go" href="../#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
+      </div>
     </div>
   </header>
-  <main class="docs-layout">
-    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+  <!-- /base:head -->
+  <main class="docs-layout" id="main">
+    <details class="docs-sidebar" open><summary>All documents</summary><nav aria-label="Documents"><input type="text" id="docSearch" class="doc-search" aria-label="Filter documents" placeholder="Filter documents…" oninput="filterDocs(this.value)" />
 <div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows">Windows 10/11 Setup Guide</a>
@@ -47,11 +56,11 @@
 <a class="doc-nav-link" href="contributing">Contributing Guidelines</a>
 <a class="doc-nav-link" href="code-of-conduct">Code of Conduct</a>
 <a class="doc-nav-link" href="support">Support Policy</a>
-</div></aside>
+</div></nav></details>
     <div class="doc-main">
       <div class="doc-crumb">
         <span>DOCS / GUIDES / LINUX PIPEWIRE SETUP GUIDE</span>
-        <span>SOURCE: docs/GUIDE_LINUX.md</span>
+        <span class="crumb-act"><a href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">SOURCE: docs/GUIDE_LINUX.md</a><button type="button" class="fold-all" hidden></button></span>
       </div>
       <article class="doc-article"><h1>Linux Detailed Setup Guide — byk1lla Soundpad Studio</h1>
 <blockquote><strong>Automatic Setup + Full Desktop UI:</strong> <code>./start_linux.sh</code> automatically creates the PipeWire/PulseAudio virtual microphone (<code>Soundpad_SEND</code>), installs Python dependencies, auto-detects your best <strong>Headphones</strong>, <strong>Microphone</strong>, and <strong>Virtual Sink</strong> (44.1 kHz or 48 kHz automatically!), and opens the full <strong>byk1lla Soundpad Studio</strong> desktop window (<code>http://127.0.0.1:18492</code>).</blockquote>
@@ -73,12 +82,12 @@ chmod +x start_linux.sh
 ./start_linux.sh</code></pre></div>
 <p>What <code>start_linux.sh</code> does automatically:</p>
 <ol>
-<li>Creates the **<code>Soundpad_SEND</code>** virtual microphone sink on PipeWire (<code>pipewire-pulse</code>) or PulseAudio via <code>pactl</code>.</li>
+<li>Creates the <strong><code>Soundpad_SEND</code></strong> virtual microphone sink on PipeWire (<code>pipewire-pulse</code>) or PulseAudio via <code>pactl</code>.</li>
 <li>Creates <code>.venv</code> and installs all Python audio &amp; DSP packages (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>, <code>pillow</code>).</li>
 <li>Starts <code>engine_server.py</code> (which auto-selects your best devices and adapts to 48 kHz / 44.1 kHz streams automatically).</li>
 <li>Opens the full <strong>byk1lla Soundpad Studio</strong> UI (<code>http://127.0.0.1:18492</code>) in a borderless Chrome/Chromium/Brave app window.</li>
 </ol>
-<blockquote><strong>Tip:</strong> Click **<code>✨ Auto-Setup Best Devices</code><strong> in the </strong>Audio Routing** panel any time you switch headsets or reboot!</blockquote>
+<blockquote><strong>Tip:</strong> Click <strong><code>Auto-Setup</code><strong> in the </strong>Audio Routing</strong> panel any time you switch headsets or reboot!</blockquote>
 <hr />
 <h2>3. Configure Discord / Games / OBS on Linux</h2>
 <ol>
@@ -88,13 +97,13 @@ chmod +x start_linux.sh
 <li><strong>Headphones (OUT):</strong> <code>pulse</code> / <code>pipewire</code> / <code>default</code> (or your hardware headset)</li>
 <li><strong>Discord (SEND):</strong> <code>Soundpad_SEND</code> (or route the 2nd <code>python3</code> playback stream to <code>Soundpad_SEND</code> in <code>pavucontrol</code> → <em>Playback</em> tab!)</li>
 <li><strong>Microphone (MIC):</strong> <code>pulse</code> / <code>pipewire</code> / <code>default</code> (or your hardware microphone)</li>
-<li>Toggle <strong>Send to Discord / SEND line</strong> ON.</li>
+<li>Toggle <strong>Broadcast (SEND)</strong> ON.</li>
 </ul>
 <ol>
 <li><strong>In Discord → Settings → Voice &amp; Video:</strong></li>
 </ol>
 <ul>
-<li><strong>Input Device:</strong> **<code>Monitor of Soundpad_SEND</code>**</li>
+<li><strong>Input Device:</strong> <strong><code>Monitor of Soundpad_SEND</code></strong></li>
 <li><strong>Output Device:</strong> Your real headphones</li>
 <li>Turn off <strong>Noise Suppression</strong> &amp; <strong>Echo Cancellation</strong> for full-quality music &amp; soundpad clips.</li>
 </ul>
@@ -102,29 +111,42 @@ chmod +x start_linux.sh
 <h2>4. Troubleshooting (Linux)</h2>
 <div class='table-wrap'><table>
 <tr><th>Symptom</th><th>Cause &amp; Fix</th></tr>
-<tr><td><strong>Soundpad / Mic silent or PortAudio error</strong></td><td>Ensure <code>libportaudio2</code> and <code>libsndfile1</code> are installed. Click **<code>✨ Auto-Setup Best Devices</code>**, or select <code>pipewire</code> / <code>pulse</code> / <code>default</code> as <code>OUT</code> and <code>MIC</code> (direct ALSA <code>hw:</code> devices can be busy if PipeWire/PulseAudio holds them).</td></tr>
-<tr><td><strong>Both OUT and SEND play to headphones</strong></td><td>Open **<code>pavucontrol</code> → Playback tab**: you will see two <code>ALSA plug-in [python3]</code> streams — route the first to your <strong>Headphones</strong> and the second to **<code>Soundpad_SEND</code>**! PipeWire remembers this automatically.</td></tr>
-<tr><td><strong>Virtual microphone disappeared after reboot</strong></td><td>Running <code>./start_linux.sh</code> automatically recreates <code>Soundpad_SEND</code>. You can also click **<code>✨ Auto-Setup Best Devices</code>** inside the app.</td></tr>
+<tr><td><strong>Soundpad / Mic silent or PortAudio error</strong></td><td>Ensure <code>libportaudio2</code> and <code>libsndfile1</code> are installed. Click <strong><code>Auto-Setup</code></strong>, or select <code>pipewire</code> / <code>pulse</code> / <code>default</code> as <code>OUT</code> and <code>MIC</code> (direct ALSA <code>hw:</code> devices can be busy if PipeWire/PulseAudio holds them).</td></tr>
+<tr><td><strong>Both OUT and SEND play to headphones</strong></td><td>Open <strong><code>pavucontrol</code> → Playback tab</strong>: you will see two <code>ALSA plug-in [python3]</code> streams — route the first to your <strong>Headphones</strong> and the second to <strong><code>Soundpad_SEND</code></strong>! PipeWire remembers this automatically.</td></tr>
+<tr><td><strong>Virtual microphone disappeared after reboot</strong></td><td>Running <code>./start_linux.sh</code> automatically recreates <code>Soundpad_SEND</code>. You can also click <strong><code>Auto-Setup</code></strong> inside the app.</td></tr>
 <tr><td><strong>Mic FX not audible to yourself</strong></td><td>Enable <strong>Hear Yourself (Monitor)</strong> in the Live Mic FX card and make sure <code>Microphone</code> slider &gt; <code>0%</code> and <code>Noise Gate</code> = <code>0%</code>.</td></tr>
 <tr><td><strong>Check live logs</strong></td><td>Click the <code>⚙</code> icon in the top bar or run <code>tail -f /tmp/byk1lla_engine.log</code>.</td></tr>
 </table></div></article>
       <div class="doc-pager"><a class="pager-card" href="guide-windows"><span>← PREVIOUS</span><strong>Windows 10/11 Setup Guide</strong></a><a class="pager-card" style="text-align:right;" href="user-guide"><span>NEXT →</span><strong>User Guide (EN)</strong></a></div>
     </div>
   </main>
-  <script>
-    function filterDocs(q) {
-      const term = (q || '').toLowerCase();
-      document.querySelectorAll('.doc-nav-link').forEach((a) => {
-        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
-      });
-    }
-    function copyCodeBlock(btn) {
-      const code = btn.parentElement.querySelector('code')?.textContent || '';
-      navigator.clipboard.writeText(code);
-      btn.textContent = 'COPIED ✓';
-      setTimeout(() => btn.textContent = 'COPY', 1500);
-    }
-  </script>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="../dj-mixer">DJ mixer</a>
+      <a href="../mic-effects">Mic effects</a>
+      <a href="../music-effects">Music effects</a>
+      <a href="../streaming">Streaming</a>
+      <a href="../recording-video">Recording &amp; video</a>
+      <a href="../docs/user-guide">User guide</a>
+      <a href="../troubleshooting">Troubleshooting</a>
+      <a href="../docs/changelog">Changelog</a>
+      <a href="../docs/roadmap">Roadmap</a>
+      <a href="../docs/support">Support</a>
+      <a href="../docs/security">Security</a>
+      <a href="../docs/license">License</a>
+      <a href="../docs/third-party-notices">Third-party notices</a>
+      <a href="../docs/contributing">Contributing</a>
+      <a href="../docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <!-- /base:foot -->
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

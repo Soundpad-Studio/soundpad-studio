@@ -24,55 +24,88 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="features.css" />
 </head>
-<body class="feat">
+<body class="feat" data-bg="calm">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="f-head">
-    <div class="container f-bar">
-      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary>Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting" aria-current="page">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
       <div class="nav-actions">
         <a class="pill-btn" href="tr/sorun-giderme" hreflang="tr" lang="tr">Türkçe</a>
         <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
-    <nav class="container f-tabs" aria-label="Features"><a href="dj-mixer">DJ mixer</a><a href="mic-effects">Mic effects</a><a href="music-effects">Music effects</a><a href="streaming">Streaming setup</a><a href="recording-video">Recording and video</a><a href="troubleshooting" aria-current="page">Troubleshooting</a></nav>
   </header>
+  <!-- /base:head -->
   <main id="main">
-    <section class="f-hero"><div class="container"><h1>Find what is wrong, fix it</h1><p>Start with the sentence that matches your problem. If you are not sure, press <strong>Auto-Setup Best Devices</strong> in the Audio Routing panel first; it fills in any missing devices.</p></div></section>
+    <section class="f-hero"><div class="container"><h1>Find what is wrong, fix it</h1><p>Start with the sentence that matches your problem. If you are not sure, press <strong>Auto-Setup</strong> in the Audio Routing panel first; it fills in any missing devices.</p></div></section>
 
 <div class="container"><div class="q-nav"><a href="#sound">Sound and devices</a><a href="#mic">Microphone</a><a href="#discord">Discord, OBS and games</a><a href="#music">Music, Spotify and video</a><a href="#report">Still stuck</a></div></div>
 <section class="f-sec" id="sound"><div class="container f-two"><h2>Sound and devices</h2><div class="q-list">
-<details><summary>I hear nothing in my headphones</summary><div class="a"><p>Check that <strong>Headphones (OUT)</strong> is your real headset and not BlackHole or CABLE Input. Then check the volume sliders and the Headphone switch on the deck.</p><p>On Windows prefer the entry marked WASAPI or DirectSound.</p></div></details>
-<details><summary>Sound comes from the wrong device after I connect AirPods</summary><div class="a"><p>Since v1.7.1 devices are remembered. On a Mac this uses their permanent ID, on Windows and Linux their name. The device list is read at startup, so connect the headphones, then restart the app.</p><p>If it is still wrong, choose the device once in Audio Routing.</p></div></details>
-<details><summary>Music sounds like a phone call on Bluetooth headphones</summary><div class="a"><p>This happens when the headset’s own microphone is in use. Choose another one, such as the MacBook’s, as <strong>MIC</strong>.</p></div></details>
-<details><summary>It crackles or the pitch is off</summary><div class="a"><p>Set headphones, microphone and virtual cable to the same sample rate. On a Mac do this in Audio MIDI Setup (44,100 Hz). On Windows it is in Sound Control Panel, Properties, Advanced.</p></div></details>
+<details class="fold"><summary>I hear nothing in my headphones</summary><div class="a"><p>Check that <strong>Headphones Output (OUT)</strong> is your real headset and not BlackHole or CABLE Input. Then check the volume sliders and the Headphone switch on the deck.</p><p>On Windows prefer the entry marked WASAPI or DirectSound.</p></div></details>
+<details class="fold"><summary>Sound comes from the wrong device after I connect AirPods</summary><div class="a"><p>Since v1.7.1 devices are remembered. On a Mac this uses their permanent ID, on Windows and Linux their name. The device list is read at startup, so connect the headphones, then restart the app.</p><p>If it is still wrong, choose the device once in Audio Routing.</p></div></details>
+<details class="fold"><summary>Music sounds like a phone call on Bluetooth headphones</summary><div class="a"><p>This happens when the headset’s own microphone is in use. Choose another one, such as the MacBook’s, as <strong>MIC</strong>.</p></div></details>
+<details class="fold"><summary>It crackles or the pitch is off</summary><div class="a"><p>Set headphones, microphone and virtual cable to the same sample rate. On a Mac do this in Audio MIDI Setup (44,100 Hz). On Windows it is in Sound Control Panel, Properties, Advanced.</p></div></details>
 </div></div></section>
 <section class="f-sec" id="mic"><div class="container f-two"><h2>Microphone</h2><div class="q-list">
-<details><summary>The microphone does not work</summary><div class="a"><p>The system may be blocking it. macOS: System Settings, Privacy &amp; Security, Microphone. Windows: Settings, Privacy &amp; security, Microphone, then let desktop apps use it.</p><p>Also check that microphone gain is above 0% and try the noise gate at 0%.</p></div></details>
-<details><summary>I cannot hear my own effect</summary><div class="a"><p>Turn on <strong>Hear Yourself</strong> in the microphone effects card. It is off by default so your own voice does not distract you.</p></div></details>
+<details class="fold"><summary>The microphone does not work</summary><div class="a"><p>The system may be blocking it. macOS: System Settings, Privacy &amp; Security, Microphone. Windows: Settings, Privacy &amp; security, Microphone, then let desktop apps use it.</p><p>Also check that microphone gain is above 0% and try the noise gate at 0%.</p></div></details>
+<details class="fold"><summary>I cannot hear my own effect</summary><div class="a"><p>Turn on <strong>Hear Yourself</strong> in the microphone effects card. It is off by default so your own voice does not distract you.</p></div></details>
 </div></div></section>
 <section class="f-sec" id="discord"><div class="container f-two"><h2>Discord, OBS and games</h2><div class="q-list">
-<details><summary>Discord hears nothing</summary><div class="a"><p>Check three things: the SEND line is on, SEND is the virtual cable, and Discord’s input is the other end of it. See the <a href="streaming">table for your system</a>.</p></div></details>
-<details><summary>Music cuts out or sounds muffled on Discord</summary><div class="a"><p>Turn off Krisp noise suppression and echo cancellation in Discord. They are made for speech and filter music out.</p></div></details>
-<details><summary>Others hear an echo</summary><div class="a"><p>Discord’s output must be your real headphones. If SEND and the virtual input (BH_IN) are the same device, keep BH_IN gain at 0%.</p></div></details>
-<details><summary>BlackHole is not in the list</summary><div class="a"><p>After installing it, restart the Mac’s audio service with <code>sudo killall coreaudiod</code>, then restart the app.</p></div></details>
-<details><summary>Linux: both streams go to my headphones</summary><div class="a"><p>Open <code>pavucontrol</code>, Playback tab. Send the first Python stream to your headphones and the second to <code>Soundpad_SEND</code>.</p></div></details>
-<details><summary>Linux: the virtual microphone is gone after a restart</summary><div class="a"><p>Start the app with <code>./start_linux.sh</code>. It creates <code>Soundpad_SEND</code> again.</p></div></details>
+<details class="fold"><summary>Discord hears nothing</summary><div class="a"><p>Check three things: the SEND line is on, SEND is the virtual cable, and Discord’s input is the other end of it. See the <a href="streaming">table for your system</a>.</p></div></details>
+<details class="fold"><summary>Music cuts out or sounds muffled on Discord</summary><div class="a"><p>Turn off Krisp noise suppression and echo cancellation in Discord. They are made for speech and filter music out.</p></div></details>
+<details class="fold"><summary>Others hear an echo</summary><div class="a"><p>Discord’s output must be your real headphones. If SEND and the virtual input (BH_IN) are the same device, keep BH_IN gain at 0%.</p></div></details>
+<details class="fold"><summary>BlackHole is not in the list</summary><div class="a"><p>After installing it, restart the Mac’s audio service with <code>sudo killall coreaudiod</code>, then restart the app.</p></div></details>
+<details class="fold"><summary>Linux: both streams go to my headphones</summary><div class="a"><p>Open <code>pavucontrol</code>, Playback tab. Send the first Python stream to your headphones and the second to <code>Soundpad_SEND</code>.</p></div></details>
+<details class="fold"><summary>Linux: the virtual microphone is gone after a restart</summary><div class="a"><p>Start the app with <code>./start_linux.sh</code>. It creates <code>Soundpad_SEND</code> again.</p></div></details>
 </div></div></section>
 <section class="f-sec" id="music"><div class="container f-two"><h2>Music, Spotify and video</h2><div class="q-list">
-<details><summary>A song does not play</summary><div class="a"><p>Check that ffmpeg is installed: <code>ffmpeg -version</code>. If it is, yt-dlp may be out of date. Update it in the app folder:</p><p><code>.venv/bin/pip install -U yt-dlp</code></p><p>On Windows: <code>.venv\Scripts\pip install -U yt-dlp</code></p></div></details>
-<details><summary>Spotify says the redirect URI is invalid</summary><div class="a"><p>Add exactly this address to your app in the Spotify developer dashboard: <code>http://127.0.0.1:8888/callback</code>. Then enter your own Client ID and secret and restart the engine from Settings.</p></div></details>
-<details><summary>My video has no sound after upload</summary><div class="a"><p>The platform probably muted it over copyright. Play the file on your computer; if you hear it there, the export is fine.</p></div></details>
+<details class="fold"><summary>A song does not play</summary><div class="a"><p>Check that ffmpeg is installed: <code>ffmpeg -version</code>. If it is, yt-dlp may be out of date. Update it in the app folder:</p><p><code>.venv/bin/pip install -U yt-dlp</code></p><p>On Windows: <code>.venv\Scripts\pip install -U yt-dlp</code></p></div></details>
+<details class="fold"><summary>Spotify says the redirect URI is invalid</summary><div class="a"><p>Add exactly this address to your app in the Spotify developer dashboard: <code>http://127.0.0.1:8888/callback</code>. Then enter your own Client ID and secret and restart the engine from Settings.</p></div></details>
+<details class="fold"><summary>My video has no sound after upload</summary><div class="a"><p>The platform probably muted it over copyright. Play the file on your computer; if you hear it there, the export is fine.</p></div></details>
 </div></div></section>
 <section class="f-sec" id="report"><div class="container f-two"><h2>Still stuck</h2><div class="q-list">
-<details><summary>Where are the logs?</summary><div class="a"><p>In the app, open Settings (⚙). On macOS and Linux you can also run <code>tail -f /tmp/byk1lla_engine.log</code>.</p></div></details>
-<details><summary>How do I report a bug?</summary><div class="a"><p>Use the bug report button in Settings; it adds the recent log lines. Read them before you send. You can also <a href="https://github.com/Soundpad-Studio/soundpad-studio/issues">open an issue on GitHub</a>.</p></div></details>
+<details class="fold"><summary>Where are the logs?</summary><div class="a"><p>In the app, open Settings (⚙). On macOS and Linux you can also run <code>tail -f /tmp/byk1lla_engine.log</code>.</p></div></details>
+<details class="fold"><summary>How do I report a bug?</summary><div class="a"><p>Use the bug report button in Settings; it adds the recent log lines. Read them before you send. You can also <a href="https://github.com/Soundpad-Studio/soundpad-studio/issues">open an issue on GitHub</a>.</p></div></details>
 </div></div></section>
     <div class="container f-next"><a class="big" href="dj-mixer"><span>Next</span>DJ mixer</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
   </main>
-  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="docs/user-guide">USER GUIDE</a><a href="docs/changelog">CHANGELOG</a><a href="docs/support">SUPPORT</a></div></div></footer>
-  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
-  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting" aria-current="page">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

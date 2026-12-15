@@ -230,6 +230,15 @@ class WebsiteDownloadTests(unittest.TestCase):
 
 
 class WebsiteFeaturePageTests(unittest.TestCase):
+    def test_every_page_has_the_current_shared_base(self):
+        with mock.patch.object(sys, "path", [os.path.join(ROOT, "website"), *sys.path]):
+            import make_base
+        for path, page in make_base.pages():
+            with self.subTest(page=page), open(path, encoding="utf-8") as f:
+                source = f.read()
+                self.assertEqual(source, make_base.stamp(source, page), "python3 website/make_base.py çalıştırılmalı")
+                self.assertIn("data-bg=", source)
+
     SITE = os.path.join(ROOT, "website")
 
     def _pages(self):

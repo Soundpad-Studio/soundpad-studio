@@ -24,110 +24,145 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="features.css" />
 </head>
-<body class="feat">
+<body class="feat" data-bg="mic">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="f-head">
-    <div class="container f-bar">
-      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary class="here">Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects" aria-current="page"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
       <div class="nav-actions">
         <a class="pill-btn" href="tr/mikrofon-efektleri" hreflang="tr" lang="tr">Türkçe</a>
         <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
-    <nav class="container f-tabs" aria-label="Features"><a href="dj-mixer">DJ mixer</a><a href="mic-effects" aria-current="page">Mic effects</a><a href="music-effects">Music effects</a><a href="streaming">Streaming setup</a><a href="recording-video">Recording and video</a><a href="troubleshooting">Troubleshooting</a></nav>
   </header>
+  <!-- /base:head -->
   <main id="main">
     <section class="f-hero"><div class="container"><h1>Hear every voice before you install</h1><p>There are 21 microphone presets: clean plus the 20 below. Press play, then switch between Before and After while it runs. The demos come from the app’s own effect code; the voice is synthetic.</p></div></section>
 
 <section class="f-sec" id="presets"><div class="container"><h2>The presets</h2><ul class="fx-list">
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Auto-Tune: listen" data-fx="mic-autotune" data-dry="sing" data-name="Auto-Tune"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Auto-Tune</h3><p>Snaps your singing to the nearest note in C major / A minor. The demo is sung off key on purpose, so flip the switch while it plays.</p><p class="set">Auto-Tune 92% · Reverb 26% · Echo 14%</p></div>
+    <div><h3>Auto-Tune</h3><p>Snaps your singing to the nearest note in C major / A minor. The demo is sung off key on purpose, so flip the switch while it plays.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Auto-Tune 92% · Reverb 26% · Echo 14%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Podcast Pro: listen" data-fx="mic-podcast" data-dry="talk" data-name="Podcast Pro"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Podcast Pro</h3><p>Cuts rumble, evens out loud and quiet words and adds a little brightness. Leave it on for normal talk.</p><p class="set">Reverb 6%</p></div>
+    <div><h3>Podcast Pro</h3><p>Cuts rumble, evens out loud and quiet words and adds a little brightness. Leave it on for normal talk.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 6%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Studio Reverb: listen" data-fx="mic-studio_reverb" data-dry="talk" data-name="Studio Reverb"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Studio Reverb</h3><p>A small room around your voice. Good for singing without sounding dry.</p><p class="set">Reverb 38% · Drive 5%</p></div>
+    <div><h3>Studio Reverb</h3><p>A small room around your voice. Good for singing without sounding dry.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 38% · Drive 5%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Bath Echo: listen" data-fx="mic-hamam" data-dry="talk" data-name="Bath Echo"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Bath Echo</h3><p>Tiled-bathroom echo with a slightly lower voice.</p><p class="set">Reverb 88% · Pitch −0.5 st · Echo 25%</p></div>
+    <div><h3>Bath Echo</h3><p>Tiled-bathroom echo with a slightly lower voice.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 88% · Pitch −0.5 st · Echo 25%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Cave: listen" data-fx="mic-cave" data-dry="talk" data-name="Cave"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Cave</h3><p>Very long reverb and a strong repeat. Short lines work best.</p><p class="set">Reverb 92% · Echo 75%</p></div>
+    <div><h3>Cave</h3><p>Very long reverb and a strong repeat. Short lines work best.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 92% · Echo 75%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Stadium: listen" data-fx="mic-stadium" data-dry="talk" data-name="Stadium"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Stadium</h3><p>Your words come back to you like an announcer in an arena.</p><p class="set">Reverb 65% · Echo 85%</p></div>
+    <div><h3>Stadium</h3><p>Your words come back to you like an announcer in an arena.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 65% · Echo 85%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Police Radio: listen" data-fx="mic-radio" data-dry="talk" data-name="Police Radio"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Police Radio</h3><p>Narrow, gritty two-way radio. Made for role-play servers.</p><p class="set">Reverb 8% · Drive 55% · Bitcrush 12%</p></div>
+    <div><h3>Police Radio</h3><p>Narrow, gritty two-way radio. Made for role-play servers.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 8% · Drive 55% · Bitcrush 12%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Megaphone: listen" data-fx="mic-megaphone" data-dry="talk" data-name="Megaphone"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Megaphone</h3><p>Harsh and loud in the middle, with a short slap-back.</p><p class="set">Reverb 15% · Drive 72% · Echo 25%</p></div>
+    <div><h3>Megaphone</h3><p>Harsh and loud in the middle, with a short slap-back.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 15% · Drive 72% · Echo 25%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Telephone: listen" data-fx="mic-telephone" data-dry="talk" data-name="Telephone"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Telephone</h3><p>Old landline: no lows, no highs.</p><p class="set">Drive 18% · Bitcrush 10%</p></div>
+    <div><h3>Telephone</h3><p>Old landline: no lows, no highs.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Drive 18% · Bitcrush 10%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Toaster: listen" data-fx="mic-toaster" data-dry="talk" data-name="Toaster"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Toaster</h3><p>The worst microphone in the lobby, on demand.</p><p class="set">Drive 65% · Bitcrush 82%</p></div>
+    <div><h3>Toaster</h3><p>The worst microphone in the lobby, on demand.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Drive 65% · Bitcrush 82%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Robot: listen" data-fx="mic-robot" data-dry="talk" data-name="Robot"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Robot</h3><p>Metallic ring modulation and a lower voice.</p><p class="set">Reverb 22% · Pitch −2.0 st · Drive 25% · Robot 88% · Bitcrush 15%</p></div>
+    <div><h3>Robot</h3><p>Metallic ring modulation and a lower voice.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 22% · Pitch −2.0 st · Drive 25% · Robot 88% · Bitcrush 15%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Cyberpunk: listen" data-fx="mic-cyberpunk" data-dry="talk" data-name="Cyberpunk"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Cyberpunk</h3><p>Half robot, half broken speaker, with a moving phaser.</p><p class="set">Drive 35% · Echo 20% · Robot 55% · Bitcrush 55%</p></div>
+    <div><h3>Cyberpunk</h3><p>Half robot, half broken speaker, with a moving phaser.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Drive 35% · Echo 20% · Robot 55% · Bitcrush 55%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Alien: listen" data-fx="mic-alien" data-dry="talk" data-name="Alien"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Alien</h3><p>Higher, wobbling and metallic.</p><p class="set">Reverb 30% · Pitch +3.5 st · Chorus 70% · Robot 75%</p></div>
+    <div><h3>Alien</h3><p>Higher, wobbling and metallic.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 30% · Pitch +3.5 st · Chorus 70% · Robot 75%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Darth Vader: listen" data-fx="mic-darth_vader" data-dry="talk" data-name="Darth Vader"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Darth Vader</h3><p>Deep voice through a helmet.</p><p class="set">Reverb 28% · Pitch −5.5 st · Drive 32% · Robot 35%</p></div>
+    <div><h3>Darth Vader</h3><p>Deep voice through a helmet.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 28% · Pitch −5.5 st · Drive 32% · Robot 35%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Demon: listen" data-fx="mic-demon" data-dry="talk" data-name="Demon"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Demon</h3><p>Very low, doubled and distorted.</p><p class="set">Reverb 55% · Pitch −6.5 st · Drive 45% · Chorus 65%</p></div>
+    <div><h3>Demon</h3><p>Very low, doubled and distorted.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 55% · Pitch −6.5 st · Drive 45% · Chorus 65%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Giant / Titan: listen" data-fx="mic-giant" data-dry="talk" data-name="Giant / Titan"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Giant / Titan</h3><p>The lowest preset. Talk slowly.</p><p class="set">Reverb 65% · Pitch −9.0 st · Echo 45% · Chorus 30%</p></div>
+    <div><h3>Giant / Titan</h3><p>The lowest preset. Talk slowly.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 65% · Pitch −9.0 st · Echo 45% · Chorus 30%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Deep Voice: listen" data-fx="mic-deep" data-dry="talk" data-name="Deep Voice"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Deep Voice</h3><p>A lower voice that stays easy to understand.</p><p class="set">Reverb 20% · Pitch −4.5 st · Drive 15%</p></div>
+    <div><h3>Deep Voice</h3><p>A lower voice that stays easy to understand.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 20% · Pitch −4.5 st · Drive 15%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Ghost: listen" data-fx="mic-ghost" data-dry="talk" data-name="Ghost"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Ghost</h3><p>Wide, far away and swirling.</p><p class="set">Reverb 95% · Pitch −1.5 st · Echo 78% · Chorus 82%</p></div>
+    <div><h3>Ghost</h3><p>Wide, far away and swirling.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 95% · Pitch −1.5 st · Echo 78% · Chorus 82%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Chipmunk: listen" data-fx="mic-chipmunk" data-dry="talk" data-name="Chipmunk"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Chipmunk</h3><p>Small, fast-sounding cartoon voice.</p><p class="set">Reverb 10% · Pitch +5.5 st</p></div>
+    <div><h3>Chipmunk</h3><p>Small, fast-sounding cartoon voice.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 10% · Pitch +5.5 st</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Helium: listen" data-fx="mic-helium" data-dry="talk" data-name="Helium"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Helium</h3><p>The highest preset, like a balloon.</p><p class="set">Reverb 10% · Pitch +8.0 st</p></div>
+    <div><h3>Helium</h3><p>The highest preset, like a balloon.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 10% · Pitch +8.0 st</p></details></div>
   </li>
 </ul></div></section>
-<section class="f-sec"><div class="container f-two"><div><h2>Make your own sound</h2><p>A preset only moves the sliders. After that they are yours: Auto-Tune, reverb, pitch (±12 semitones), drive, echo, chorus, robot and bitcrush.</p><p>Turn on <strong>Hear Yourself</strong> to listen to your processed voice. Use headphones for this, or the speakers will feed back into the microphone.</p></div><div><figure class="f-shot ui"><img src="assets/shots/micfx-en.webp" width="1600" height="459" loading="lazy" alt="Microphone effects in the web interface." /><figcaption>Microphone effects in the web interface.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Make your own sound</h2><p>A preset only moves the sliders. After that they are yours: Auto-Tune, reverb, pitch (±12 semitones), drive, echo, chorus, robot and bitcrush.</p><p>Turn on <strong>Hear Yourself</strong> to listen to your processed voice. Use headphones for this, or the speakers will feed back into the microphone.</p></div><div><figure class="f-shot ui"><img src="assets/shots/micfx-en.webp" width="1600" height="618" loading="lazy" alt="Microphone effects in the web interface." /><figcaption>Microphone effects in the web interface.</figcaption></figure></div></div></section>
 <section class="f-sec"><div class="container f-two"><div><h2>Getting good Auto-Tune</h2><p>The correction is always on one scale: C major, which has the same notes as A minor. If your song is in another key, the notes it picks will sound wrong.</p></div><div><ol class="f-steps"><li><div>Choose a beat in C major or A minor, or shift it there with the pitch slider.</div></li><li><div>Pick the Auto-Tune preset. At 90% and above your voice jumps straight to the note.</div></li><li><div>For a softer result pull the slider below 90%. Slides and vibrato are then kept.</div></li><li><div>Sing long, clear notes. Whispering and background noise give it nothing to hold on to.</div></li></ol></div></div></section>
 <section class="f-sec"><div class="container"><h2>If it does not sound right</h2><div class="f-table" tabindex="0" role="region" aria-label="You hear"><table><thead><tr><th scope="col">You hear</th><th scope="col">Try this</th></tr></thead><tbody><tr><th scope="row">Your words get cut off</th><td>Lower the noise gate in Settings.</td></tr><tr><th scope="row">Crackling or robot sound on Discord</th><td>Turn off Krisp and echo cancellation in Discord.</td></tr><tr><th scope="row">Music turned dull with Bluetooth headphones</th><td>Choose another microphone. Headphones drop to call quality when their own mic is in use.</td></tr><tr><th scope="row">Friends hear you twice</th><td>Keep the virtual input gain at 0% when SEND uses the same cable.</td></tr></tbody></table></div><p style="margin-top:22px">More in <a href="troubleshooting">Troubleshooting</a>.</p></div></section>
     <div class="container f-next"><a class="big" href="music-effects"><span>Next</span>Music effects</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
   </main>
-  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="docs/user-guide">USER GUIDE</a><a href="docs/changelog">CHANGELOG</a><a href="docs/support">SUPPORT</a></div></div></footer>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects" aria-current="page">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
   <div class="ab" role="region" aria-label="Demo player">
     <div class="ab-name"></div>
     <div class="ab-switch"><button type="button" aria-pressed="false">Before</button><button type="button" aria-pressed="true">After</button></div>
@@ -135,8 +170,6 @@
     <div class="ab-prog"></div>
   </div>
   <script src="features.js" data-demos="assets/demos"></script>
-  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
-  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

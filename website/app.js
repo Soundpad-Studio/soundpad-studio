@@ -1,4 +1,4 @@
-/* Soundpad Studio — Awwwards WebGL + GSAP + Lenis + Web Audio Engine */
+/* Ana sayfa: EN/TR, Web Audio demosu, kurulum ve entegrasyon sekmeleri. Arka plan ve menü site.js'te. */
 (() => {
   // 0. EN/TR
   const TR = {
@@ -24,12 +24,6 @@
     s4t: "OBS, SheekBot, Spotify veya kendi otomasyon scriptlerini bağla.",
     s5k: "SÖZLEŞMELER, GÜVENLİK & LİSANS",
     s5t: "Şeffaf açık kaynak lisansı ve yerel-öncelikli güvenlik politikası.",
-    nav1: "Özellikler",
-    nav2: "Arayüz",
-    nav3: "Rehberler",
-    nav4: "Entegrasyonlar",
-    nav5: "Yasal",
-    navPlay: "▶ SESİ ÇAL",
     heroPlay: "▶ CANLI SYNTH ÇAL",
     kick: "AÇIK KAYNAK • MACOS • WINDOWS • LINUX",
     h1a: "MİKROFONUN",
@@ -49,10 +43,10 @@
     n3: "03 // MÜZİK EFEKTLERİ",
     n4: "04 // YAYIN",
     n5: "05 // İÇERİK",
-    c1: "01 // WEB ARAYÜZÜ (WIN/LINUX) — DJ MIX MODU &amp; MÜZİK EFEKTLERİ",
-    c2: "02 // WEB ARAYÜZÜ (WIN/LINUX) — 21 MİKROFON EFEKTİ, AUTO-TUNE &amp; YÖNLENDİRME",
-    c3: "03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE",
-    c4: "04 // AYARLAR — SPOTIFY API, DSP &amp; MOTOR LOGLARI",
+    c1: "DJ mix modu ve müzik efektleri",
+    c2: "21 mikrofon efekti, seviyeler ve ses yönlendirme",
+    c3: "OBS overlay düzenleyici ve SheekBot",
+    c4: "Motor ve çalma ayarları",
     g1t: "macOS ve BlackHole 2ch",
     g1d: "Native SwiftUI stüdyo, Apple medya tuşları, Denetim Merkezi’nde çalan parça ve sanal kablo yönlendirme.",
     g1l: "MACOS REHBERİNİ OKU →",
@@ -103,15 +97,9 @@
     l2t: "GÜVENLİK VE GİZLİLİK",
     l2d: "Yalnız 127.0.0.1, kuruluma özel API token, uygulamada telemetri yok, açık bildirimi.",
     l3t: "ÜÇÜNCÜ TARAF BİLDİRİMLERİ",
-    l3d: "Pedalboard, Spotipy, yt-dlp, NumPy, Three.js, GSAP ve Lenis lisans bilgileri.",
+    l3d: "Pedalboard, Spotipy, yt-dlp, NumPy, Pillow ve Bootstrap Icons lisans bilgileri.",
     l4t: "KATKI VE DAVRANIŞ KURALLARI",
     l4d: "Pull request kuralları, davranış kuralları, destek politikası ve yol haritası.",
-    f1: "KILAVUZ",
-    f2: "YOL HARİTASI",
-    f3: "YAMA NOTLARI",
-    f4: "DAVRANIŞ KURALLARI",
-    f5: "DESTEK",
-    f6: "SORUN GİDERME",
     how: "Nasıl çalıştığına bak →",
     hear: "Efektleri dinle →",
     aT: "Buraya ne için geldin?",
@@ -135,8 +123,8 @@
   };
   // JS'in sonradan bastığı metinler
   const DYN = {
-    en: { soundOn: '● SOUND ON', synthStop: '❚❚ STOP LIVE SYNTH', copied: 'COPIED ✓', chA: 'CH-A ON AIR', chB: 'CH-B ON AIR', mixing: 'MIXING A → B' },
-    tr: { soundOn: '● SES AÇIK', synthStop: '❚❚ SYNTH’İ DURDUR', copied: 'KOPYALANDI ✓', chA: 'CH-A YAYINDA', chB: 'CH-B YAYINDA', mixing: 'MİKSLENİYOR A → B' }
+    en: { synthStop: '❚❚ STOP LIVE SYNTH', copied: 'COPIED ✓', chA: 'CH-A ON AIR', chB: 'CH-B ON AIR', mixing: 'MIXING A → B' },
+    tr: { synthStop: '❚❚ SYNTH’İ DURDUR', copied: 'KOPYALANDI ✓', chA: 'CH-A YAYINDA', chB: 'CH-B YAYINDA', mixing: 'MİKSLENİYOR A → B' }
   };
   // İngilizce metnin tek kaynağı index.html
   const EN = {};
@@ -148,12 +136,20 @@
   function applyLang() {
     document.documentElement.lang = lang;
     const btn = document.getElementById('langBtn');
-    btn.textContent = lang === 'en' ? 'TR' : 'EN';
-    btn.setAttribute('aria-label', lang === 'en' ? 'Türkçe' : 'English');
+    btn.textContent = lang === 'en' ? 'Türkçe' : 'English';
+    btn.lang = lang === 'en' ? 'tr' : 'en';
+    document.querySelectorAll('[data-tr]').forEach((el) => {
+      el.dataset.en ??= el.textContent;
+      el.textContent = lang === 'tr' ? el.dataset.tr : el.dataset.en;
+    });
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.innerHTML = label(el.dataset.i18n); });
     document.querySelectorAll('[data-tr-href]').forEach((el) => {
       el.dataset.enHref ??= el.getAttribute('href');
       el.setAttribute('href', lang === 'tr' ? el.dataset.trHref : el.dataset.enHref);
+    });
+    document.querySelectorAll('[data-tr-src]').forEach((el) => {
+      el.dataset.enSrc ??= el.getAttribute('src');
+      el.src = lang === 'tr' ? el.dataset.trSrc : el.dataset.enSrc;
     });
     paintAudioButtons();
     window.updateDeckUi();
@@ -165,59 +161,7 @@
     applyLang();
   };
 
-  // 1. Lenis Smooth Scroll
-  let lenis = null;
-  if (typeof Lenis !== 'undefined') {
-    lenis = new Lenis({ duration: 1.15, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
-    function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
-    requestAnimationFrame(raf);
-    if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
-      lenis.on('scroll', ScrollTrigger.update);
-    }
-  }
-
-  // 2. Custom Magnetic Cursor
-  const dot = document.querySelector('.cursor-dot');
-  const ring = document.querySelector('.cursor-ring');
-  let mx = window.innerWidth / 2, my = window.innerHeight / 2;
-  let rx = mx, ry = my;
-  window.addEventListener('mousemove', (e) => {
-    mx = e.clientX; my = e.clientY;
-    if (dot) { dot.style.left = mx + 'px'; dot.style.top = my + 'px'; }
-  });
-  function animCursor() {
-    rx += (mx - rx) * 0.16;
-    ry += (my - ry) * 0.16;
-    if (ring) { ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; }
-    requestAnimationFrame(animCursor);
-  }
-  animCursor();
-
-  document.querySelectorAll('[data-cursor]').forEach((el) => {
-    el.addEventListener('mouseenter', () => {
-      if (!ring) return;
-      ring.classList.add('active');
-      ring.textContent = el.getAttribute('data-cursor') || '';
-    });
-    el.addEventListener('mouseleave', () => {
-      if (!ring) return;
-      ring.classList.remove('active');
-      ring.textContent = '';
-    });
-  });
-
-  // Magnetic pull on buttons
-  document.querySelectorAll('.mag-btn').forEach((btn) => {
-    btn.addEventListener('mousemove', (e) => {
-      const r = btn.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) * 0.22;
-      const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
-      btn.style.transform = `translate(${dx}px, ${dy}px)`;
-    });
-    btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
-  });
-
-  // 3. Web Audio API Live Synth / Beat Demo (drives Three.js + VU Meter)
+  // 3. Web Audio API Live Synth / Beat Demo (arka planı ve VU metreyi sürer)
   let audioCtx = null, analyser = null, freqData = null, isAudioPlaying = false, beatTimer = null;
   let currentFx = 'clean';
   let crossfaderVal = 0;
@@ -283,9 +227,6 @@
   }
 
   function paintAudioButtons() {
-    const btn = document.getElementById('navAudioBtn');
-    btn.classList.toggle('active-audio', isAudioPlaying);
-    btn.textContent = isAudioPlaying ? DYN[lang].soundOn : label('navPlay');
     document.getElementById('heroPlayBtn').textContent = isAudioPlaying ? DYN[lang].synthStop : label('heroPlay');
   }
 
@@ -303,90 +244,6 @@
     paintAudioButtons();
   };
 
-  // 4. Three.js Audio-Reactive 3D Vinyl Rings & Particle Field
-  const canvas = document.getElementById('webglBg');
-  let bassEnergy = 0.0;
-  if (canvas && typeof THREE !== 'undefined') {
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0.6, 5.4);
-
-    const group = new THREE.Group();
-    scene.add(group);
-
-    // 3D Torus Knot / Vinyl Wave Core
-    const geo = new THREE.TorusGeometry(1.55, 0.025, 24, 160);
-    const matA = new THREE.MeshBasicMaterial({ color: 0xff5e1a, wireframe: false, transparent: true, opacity: 0.72 });
-    const ringMain = new THREE.Mesh(geo, matA);
-    group.add(ringMain);
-
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.92, 0.014, 16, 160),
-      new THREE.MeshBasicMaterial({ color: 0x1fe38a, transparent: true, opacity: 0.45 })
-    );
-    ring2.rotation.x = 0.55;
-    group.add(ring2);
-
-    const ring3 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.28, 0.01, 16, 160),
-      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.30 })
-    );
-    ring3.rotation.y = 0.65;
-    group.add(ring3);
-
-    // 900 Star/Audio Particles
-    const pCount = 900;
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 14;
-      pPos[i * 3 + 1] = (Math.random() - 0.5) * 10;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 8;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.028, transparent: true, opacity: 0.45 });
-    const points = new THREE.Points(pGeo, pMat);
-    scene.add(points);
-
-    let t = 0;
-    function renderLoop() {
-      requestAnimationFrame(renderLoop);
-      t += 0.008;
-
-      if (isAudioPlaying && analyser && freqData) {
-        analyser.getByteFrequencyData(freqData);
-        bassEnergy = (freqData[0] + freqData[1] + freqData[2]) / (3 * 255);
-      } else {
-        bassEnergy = 0.14 + 0.08 * Math.sin(t * 3.0);
-      }
-
-      const targetX = (mx / window.innerWidth - 0.5) * 0.55;
-      const targetY = (my / window.innerHeight - 0.5) * -0.45;
-      group.rotation.y += (targetX - group.rotation.y) * 0.05;
-      group.rotation.x += (targetY + 0.35 - group.rotation.x) * 0.05;
-      group.rotation.z += 0.003 + bassEnergy * 0.012;
-
-      const s = 1.0 + bassEnergy * 0.18;
-      ringMain.scale.set(s, s, s);
-      ring2.rotation.z -= 0.006;
-      ring3.rotation.x += 0.004;
-      points.rotation.y = t * 0.08;
-
-      renderer.render(scene, camera);
-    }
-    renderLoop();
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-  }
-
   // 5. Interactive Deck & VU Meter
   const vuEl = document.getElementById('demoVu');
   const vuCols = [];
@@ -401,6 +258,10 @@
   let vuTick = 0;
   setInterval(() => {
     vuTick += 0.32;
+    if (isAudioPlaying && analyser) {
+      analyser.getByteFrequencyData(freqData);
+      siteBg.bands.forEach((_, i) => { siteBg.bands[i] = freqData[i] / 255; });
+    } else siteBg.bands.fill(0);
     const cf = crossfaderVal / 100.0;
     vuCols.forEach((col, i) => {
       let val = 0.15 + Math.abs(Math.sin(vuTick + i * 0.42)) * 0.55;
@@ -512,37 +373,17 @@
   };
   if (lang === 'tr') applyLang();
 
-  // 7. GSAP Preloader + Hero Split Reveal + ScrollTrigger
-  if (typeof gsap !== 'undefined') {
-    if (typeof ScrollTrigger !== 'undefined') gsap.registerPlugin(ScrollTrigger);
-
-    const pre = document.querySelector('.preloader');
-    const countEl = document.querySelector('.pre-count');
-    const barEl = document.querySelector('.pre-bar');
-    const counter = { val: 0 };
-
-    const tl = gsap.timeline();
-    tl.to(counter, {
-      val: 100, duration: 1.05, ease: 'power2.out',
-      onUpdate: () => {
-        const v = Math.round(counter.val);
-        if (countEl) countEl.textContent = String(v).padStart(2, '0') + '%';
-        if (barEl) barEl.style.width = v + '%';
-      }
-    })
-    .to(pre, { yPercent: -100, duration: 0.75, ease: 'power4.inOut', onComplete: () => { if (pre) pre.style.display = 'none'; } })
-    .to('.hero-title .word', { y: '0%', duration: 0.85, stagger: 0.08, ease: 'power4.out' }, '-=0.35')
-    .from('.hero-sub, .hero-cta, .deck-stage', { opacity: 0, y: 24, duration: 0.7, stagger: 0.1, ease: 'power3.out' }, '-=0.5');
-
-    // Infinite Kinetic Marquee
-    gsap.to('.marquee-track', { xPercent: -50, repeat: -1, duration: 22, ease: 'none' });
-
-    // Bento & Screenshot Scroll Reveals
-    gsap.utils.toArray('.b-card, .shot-card, .install-panel, .guide-card, .dev-shell, .legal-card').forEach((card) => {
-      gsap.from(card, {
-        opacity: 0, y: 36, duration: 0.75, ease: 'power3.out',
-        scrollTrigger: { trigger: card, start: 'top 88%', once: true }
-      });
-    });
+  // Açılış sayacı; perdeyi CSS kaldırır
+  const pre = document.querySelector('.preloader');
+  if (pre) {
+    const t0 = performance.now();
+    const tick = (now) => {
+      const v = Math.min(100, Math.round((now - t0) / 9));
+      pre.querySelector('.pre-count').textContent = String(v).padStart(2, '0') + '%';
+      pre.querySelector('.pre-bar').style.width = v + '%';
+      if (v < 100) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    pre.addEventListener('animationend', () => pre.remove());
   }
 })();

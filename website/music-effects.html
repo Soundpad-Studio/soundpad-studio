@@ -24,82 +24,117 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="features.css" />
 </head>
-<body class="feat">
+<body class="feat" data-bg="music">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="f-head">
-    <div class="container f-bar">
-      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary class="here">Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects" aria-current="page"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
       <div class="nav-actions">
         <a class="pill-btn" href="tr/muzik-efektleri" hreflang="tr" lang="tr">Türkçe</a>
         <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
-    <nav class="container f-tabs" aria-label="Features"><a href="dj-mixer">DJ mixer</a><a href="mic-effects">Mic effects</a><a href="music-effects" aria-current="page">Music effects</a><a href="streaming">Streaming setup</a><a href="recording-video">Recording and video</a><a href="troubleshooting">Troubleshooting</a></nav>
   </header>
+  <!-- /base:head -->
   <main id="main">
     <section class="f-hero"><div class="container"><h1>Change the room the song plays in</h1><p>14 music presets: clean plus the 13 below. They work live, go out to your stream and end up in your recording. The demo loop was synthesized for this page, so nobody’s song is in it.</p></div></section>
 
 <section class="f-sec" id="presets"><div class="container"><h2>The presets</h2><ul class="fx-list">
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Slowed + Reverb: listen" data-fx="music-slowed_reverb" data-dry="music" data-name="Slowed + Reverb"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Slowed + Reverb</h3><p>Lower pitch, long reverb and a warmer bass.</p><p class="set">Pitch −2.5 st · Reverb 62% · Bass 25%</p></div>
+    <div><h3>Slowed + Reverb</h3><p>Lower pitch, long reverb and a warmer bass.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Pitch −2.5 st · Reverb 62% · Bass 25%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Nightcore: listen" data-fx="music-nightcore" data-dry="music" data-name="Nightcore"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Nightcore</h3><p>Higher pitch with a touch of space.</p><p class="set">Pitch +3.5 st · Reverb 12%</p></div>
+    <div><h3>Nightcore</h3><p>Higher pitch with a touch of space.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Pitch +3.5 st · Reverb 12%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Vaporwave: listen" data-fx="music-vaporwave" data-dry="music" data-name="Vaporwave"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Vaporwave</h3><p>Lower still, hazy, slowly moving left and right.</p><p class="set">Pitch −3.5 st · Reverb 72% · Filter 35% · 8D 35%</p></div>
+    <div><h3>Vaporwave</h3><p>Lower still, hazy, slowly moving left and right.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Pitch −3.5 st · Reverb 72% · Filter 35% · 8D 35%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="8D Audio: listen" data-fx="music-8d_audio" data-dry="music" data-name="8D Audio"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>8D Audio</h3><p>The music circles your head. Use headphones.</p><p class="set">Reverb 32% · 8D 90%</p></div>
+    <div><h3>8D Audio</h3><p>The music circles your head. Use headphones.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 32% · 8D 90%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Psychedelic: listen" data-fx="music-phaser_trip" data-dry="music" data-name="Psychedelic"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Psychedelic</h3><p>Sweeping phaser and slow rotation.</p><p class="set">Reverb 45% · 8D 65%</p></div>
+    <div><h3>Psychedelic</h3><p>Sweeping phaser and slow rotation.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 45% · 8D 65%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Bass Boost: listen" data-fx="music-bass_boost" data-dry="music" data-name="Bass Boost"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Bass Boost</h3><p>Lifts everything below about 125 Hz.</p><p class="set">Bass 85%</p></div>
+    <div><h3>Bass Boost</h3><p>Lifts everything below about 125 Hz.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Bass 85%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Mega Bass: listen" data-fx="music-earrape_bass" data-dry="music" data-name="Mega Bass"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Mega Bass</h3><p>Maximum bass and distortion. Turn your volume down first.</p><p class="set">Bass 100%</p></div>
+    <div><h3>Mega Bass</h3><p>Maximum bass and distortion. Turn your volume down first.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Bass 100%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Outside Club: listen" data-fx="music-club_outside" data-dry="music" data-name="Outside Club"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Outside Club</h3><p>You are in the queue, the party is behind the wall.</p><p class="set">Reverb 30% · Bass 95% · Filter 88%</p></div>
+    <div><h3>Outside Club</h3><p>You are in the queue, the party is behind the wall.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 30% · Bass 95% · Filter 88%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Underwater: listen" data-fx="music-underwater" data-dry="music" data-name="Underwater"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Underwater</h3><p>Highs disappear, a soft tail stays. Good for a drop.</p><p class="set">Reverb 45% · Filter 82%</p></div>
+    <div><h3>Underwater</h3><p>Highs disappear, a soft tail stays. Good for a drop.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 45% · Filter 82%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Lo-Fi Radio: listen" data-fx="music-lofi_radio" data-dry="music" data-name="Lo-Fi Radio"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Lo-Fi Radio</h3><p>Thin, warm and slightly lower, like a small radio.</p><p class="set">Pitch −1.0 st · Reverb 22% · Filter 48%</p></div>
+    <div><h3>Lo-Fi Radio</h3><p>Thin, warm and slightly lower, like a small radio.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Pitch −1.0 st · Reverb 22% · Filter 48%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Vintage Phone: listen" data-fx="music-telephone_music" data-dry="music" data-name="Vintage Phone"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Vintage Phone</h3><p>Hold music from an old phone line.</p><p class="set">Reverb 12%</p></div>
+    <div><h3>Vintage Phone</h3><p>Hold music from an old phone line.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 12%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Concert Hall: listen" data-fx="music-concert" data-dry="music" data-name="Concert Hall"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Concert Hall</h3><p>Big hall and more low end.</p><p class="set">Reverb 78% · Bass 30%</p></div>
+    <div><h3>Concert Hall</h3><p>Big hall and more low end.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Reverb 78% · Bass 30%</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Cathedral: listen" data-fx="music-cathedral" data-dry="music" data-name="Cathedral"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Cathedral</h3><p>The longest reverb, with bass and slow movement.</p><p class="set">Pitch −1.0 st · Reverb 95% · Bass 40% · 8D 40%</p></div>
+    <div><h3>Cathedral</h3><p>The longest reverb, with bass and slow movement.</p><details class="fold fx-set"><summary>Show settings</summary><p class="set">Pitch −1.0 st · Reverb 95% · Bass 40% · 8D 40%</p></details></div>
   </li>
 </ul></div></section>
 <section class="f-sec"><div class="container f-two"><div><h2>What “slowed” means here</h2><p>Live effects change the <strong>pitch</strong>, not the speed. Slowed + Reverb makes a song deeper and more distant, but it still ends at the same second. Nightcore works the same way in the other direction.</p></div><div><div class="f-note"><p>If you need a version that is really slower, slow the file down in an audio editor first, then load it and add the reverb here.</p></div></div></div></section>
-<section class="f-sec"><div class="container f-two"><div><h2>Five sliders and two switches</h2><p>Pitch, reverb, bass, low-pass filter and 8D rotation can be moved while the song plays. Phaser and the phone filter belong to their presets.</p><p>8D turns around you roughly once every five to six seconds. It needs headphones.</p></div><div><figure class="f-shot ui"><img src="assets/shots/musicfx-en.webp" width="1600" height="404" loading="lazy" alt="Music effects in the web interface." /><figcaption>Music effects in the web interface.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Five sliders and two switches</h2><p>Pitch, reverb, bass, low-pass filter and 8D rotation can be moved while the song plays. Phaser and the phone filter belong to their presets.</p><p>8D turns around you roughly once every five to six seconds. It needs headphones.</p></div><div><figure class="f-shot ui"><img src="assets/shots/musicfx-en.webp" width="1600" height="280" loading="lazy" alt="Music effects in the web interface." /><figcaption>Music effects in the web interface.</figcaption></figure></div></div></section>
 <section class="f-sec"><div class="container f-two"><div><h2>Save the result</h2><p>What you hear with the effect is what gets recorded. Make a slowed or 8D version, record it as WAV or MP3 and turn it into a video in the same window.</p></div><div><p><a class="mag-btn" href="recording-video">See recording and video</a></p></div></div></section>
     <div class="container f-next"><a class="big" href="streaming"><span>Next</span>Streaming setup</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
   </main>
-  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="docs/user-guide">USER GUIDE</a><a href="docs/changelog">CHANGELOG</a><a href="docs/support">SUPPORT</a></div></div></footer>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects" aria-current="page">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
   <div class="ab" role="region" aria-label="Demo player">
     <div class="ab-name"></div>
     <div class="ab-switch"><button type="button" aria-pressed="false">Before</button><button type="button" aria-pressed="true">After</button></div>
@@ -107,8 +142,6 @@
     <div class="ab-prog"></div>
   </div>
   <script src="features.js" data-demos="assets/demos"></script>
-  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
-  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

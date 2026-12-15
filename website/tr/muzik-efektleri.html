@@ -24,82 +24,117 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="../features.css" />
 </head>
-<body class="feat">
+<body class="feat" data-bg="music">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
   <a class="skip" href="#main">İçeriğe geç</a>
-  <header class="f-head">
-    <div class="container f-bar">
-      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Ana menü">
+        <details name="top"><summary class="here">Özellikler</summary><div class="drop"><a href="../tr/dj-mikser"><b>DJ mikser</b><span>İki deck, gizli ön dinleme, otomatik miks</span></a><a href="../tr/mikrofon-efektleri"><b>Mikrofon efektleri</b><span>Auto-Tune ve 20 efekt daha, önce/sonra dinle</span></a><a href="../tr/muzik-efektleri" aria-current="page"><b>Müzik efektleri</b><span>Her şarkıya slowed, 8D, nightcore</span></a><a href="../tr/yayinci-kurulumu"><b>Yayıncılık</b><span>Discord, OBS overlay ve sohbetten tetikleme</span></a><a href="../tr/kayit-ve-video"><b>Kayıt ve video</b><span>WAV, MP3 ve dönen plak videosu</span></a></div></details>
+        <details name="top"><summary>Kılavuzlar</summary><div class="drop"><a href="../docs/guide-macos"><b>macOS kurulumu</b><span>macOS 14 ve üstü, İngilizce</span></a><a href="../docs/guide-windows"><b>Windows kurulumu</b><span>Windows 10 ve 11, İngilizce</span></a><a href="../docs/guide-linux"><b>Linux kurulumu</b><span>PipeWire ya da PulseAudio, İngilizce</span></a><a href="../docs/user-guide-tr"><b>Kullanım kılavuzu</b><span>Her sekme ve düğme anlatılıyor</span></a><a href="../docs/changelog"><b>Yama notları</b><span>Her sürümde ne değişti</span></a></div></details>
+        <a href="../tr/sorun-giderme">Sorun giderme</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
       <div class="nav-actions">
         <a class="pill-btn" href="../music-effects" hreflang="en" lang="en">English</a>
         <a class="pill-btn go" href="../#installPanel">İndir</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menü"><i></i><i></i></button>
       </div>
     </div>
-    <nav class="container f-tabs" aria-label="Özellikler"><a href="dj-mikser">DJ mikser</a><a href="mikrofon-efektleri">Mikrofon efektleri</a><a href="muzik-efektleri" aria-current="page">Müzik efektleri</a><a href="yayinci-kurulumu">Yayıncı kurulumu</a><a href="kayit-ve-video">Kayıt ve video</a><a href="sorun-giderme">Sorun giderme</a></nav>
   </header>
+  <!-- /base:head -->
   <main id="main">
     <section class="f-hero"><div class="container"><h1>Şarkının çaldığı odayı değiştir</h1><p>14 müzik ayarı var: temiz ses ve aşağıdaki 13 efekt. Canlı çalışır, yayına gider, kayda da girer. Demo müziği bu sayfa için üretildi, kimsenin şarkısı değil.</p></div></section>
 
 <section class="f-sec" id="presets"><div class="container"><h2>Hazır efektler</h2><ul class="fx-list">
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Slowed + Reverb: dinle" data-fx="music-slowed_reverb" data-dry="music" data-name="Slowed + Reverb"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Slowed + Reverb</h3><p>Kalınlaşan ton, uzun yankı ve daha sıcak bas.</p><p class="set">Pitch −2,5 st · Reverb %62 · Bass %25</p></div>
+    <div><h3>Slowed + Reverb</h3><p>Kalınlaşan ton, uzun yankı ve daha sıcak bas.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Pitch −2,5 st · Reverb %62 · Bass %25</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Nightcore: dinle" data-fx="music-nightcore" data-dry="music" data-name="Nightcore"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Nightcore</h3><p>İnceleşen ton ve hafif bir yankı.</p><p class="set">Pitch +3,5 st · Reverb %12</p></div>
+    <div><h3>Nightcore</h3><p>İnceleşen ton ve hafif bir yankı.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Pitch +3,5 st · Reverb %12</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Vaporwave: dinle" data-fx="music-vaporwave" data-dry="music" data-name="Vaporwave"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Vaporwave</h3><p>Daha da kalın, puslu, sağa sola yavaşça kayan ses.</p><p class="set">Pitch −3,5 st · Reverb %72 · Filtre %35 · 8D %35</p></div>
+    <div><h3>Vaporwave</h3><p>Daha da kalın, puslu, sağa sola yavaşça kayan ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Pitch −3,5 st · Reverb %72 · Filtre %35 · 8D %35</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="8D Audio: dinle" data-fx="music-8d_audio" data-dry="music" data-name="8D Audio"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>8D Audio</h3><p>Müzik başının etrafında döner. Kulaklıkla dinle.</p><p class="set">Reverb %32 · 8D %90</p></div>
+    <div><h3>8D Audio</h3><p>Müzik başının etrafında döner. Kulaklıkla dinle.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %32 · 8D %90</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Psychedelic: dinle" data-fx="music-phaser_trip" data-dry="music" data-name="Psychedelic"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Psychedelic</h3><p>Süzülen phaser ve yavaş dönüş.</p><p class="set">Reverb %45 · 8D %65</p></div>
+    <div><h3>Psychedelic</h3><p>Süzülen phaser ve yavaş dönüş.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %45 · 8D %65</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Bass Boost: dinle" data-fx="music-bass_boost" data-dry="music" data-name="Bass Boost"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Bass Boost</h3><p>Yaklaşık 125 Hz'in altını yükseltir.</p><p class="set">Bass %85</p></div>
+    <div><h3>Bass Boost</h3><p>Yaklaşık 125 Hz'in altını yükseltir.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Bass %85</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Mega Bass: dinle" data-fx="music-earrape_bass" data-dry="music" data-name="Mega Bass"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Mega Bass</h3><p>En yüksek bas ve bozulma. Önce sesini kıs.</p><p class="set">Bass %100</p></div>
+    <div><h3>Mega Bass</h3><p>En yüksek bas ve bozulma. Önce sesini kıs.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Bass %100</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Kulüp Dışı: dinle" data-fx="music-club_outside" data-dry="music" data-name="Kulüp Dışı"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Kulüp Dışı</h3><p>Sen kuyruktasın, parti duvarın arkasında.</p><p class="set">Reverb %30 · Bass %95 · Filtre %88</p></div>
+    <div><h3>Kulüp Dışı</h3><p>Sen kuyruktasın, parti duvarın arkasında.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %30 · Bass %95 · Filtre %88</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Su Altı: dinle" data-fx="music-underwater" data-dry="music" data-name="Su Altı"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Su Altı</h3><p>Tizler kaybolur, yumuşak bir kuyruk kalır. Drop öncesi iyi gider.</p><p class="set">Reverb %45 · Filtre %82</p></div>
+    <div><h3>Su Altı</h3><p>Tizler kaybolur, yumuşak bir kuyruk kalır. Drop öncesi iyi gider.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %45 · Filtre %82</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Lo-Fi Radyo: dinle" data-fx="music-lofi_radio" data-dry="music" data-name="Lo-Fi Radyo"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Lo-Fi Radyo</h3><p>İnce, sıcak ve biraz kalın, küçük bir radyo gibi.</p><p class="set">Pitch −1,0 st · Reverb %22 · Filtre %48</p></div>
+    <div><h3>Lo-Fi Radyo</h3><p>İnce, sıcak ve biraz kalın, küçük bir radyo gibi.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Pitch −1,0 st · Reverb %22 · Filtre %48</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Eski Telefon: dinle" data-fx="music-telephone_music" data-dry="music" data-name="Eski Telefon"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Eski Telefon</h3><p>Eski telefon hattındaki bekleme müziği.</p><p class="set">Reverb %12</p></div>
+    <div><h3>Eski Telefon</h3><p>Eski telefon hattındaki bekleme müziği.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %12</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Konser Salonu: dinle" data-fx="music-concert" data-dry="music" data-name="Konser Salonu"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Konser Salonu</h3><p>Büyük salon ve daha dolgun alt tonlar.</p><p class="set">Reverb %78 · Bass %30</p></div>
+    <div><h3>Konser Salonu</h3><p>Büyük salon ve daha dolgun alt tonlar.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %78 · Bass %30</p></details></div>
   </li>
   <li class="fx-item">
     <button class="fx-play" type="button" aria-pressed="false" aria-label="Katedral: dinle" data-fx="music-cathedral" data-dry="music" data-name="Katedral"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
-    <div><h3>Katedral</h3><p>En uzun yankı, bas ve yavaş hareketle.</p><p class="set">Pitch −1,0 st · Reverb %95 · Bass %40 · 8D %40</p></div>
+    <div><h3>Katedral</h3><p>En uzun yankı, bas ve yavaş hareketle.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Pitch −1,0 st · Reverb %95 · Bass %40 · 8D %40</p></details></div>
   </li>
 </ul></div></section>
 <section class="f-sec"><div class="container f-two"><div><h2>Buradaki “slowed” ne demek</h2><p>Canlı efektler <strong>tonu</strong> değiştirir, hızı değil. Slowed + Reverb şarkıyı kalınlaştırıp uzaklaştırır ama şarkı yine aynı saniyede biter. Nightcore da aynısını ters yönde yapar.</p></div><div><div class="f-note"><p>Gerçekten daha yavaş bir sürüm gerekiyorsa dosyayı önce bir ses düzenleyicide yavaşlat, sonra buraya yükleyip reverb ekle.</p></div></div></div></section>
-<section class="f-sec"><div class="container f-two"><div><h2>Beş kaydırıcı, iki filtre</h2><p>Pitch, reverb, bass, alçak geçiren filtre ve 8D dönüşü şarkı çalarken ayarlanır. Phaser ve telefon filtresi kendi hazır efektleriyle gelir.</p><p>8D, başının etrafında kabaca beş altı saniyede bir tur atar. Kulaklık ister.</p></div><div><figure class="f-shot ui"><img src="../assets/shots/musicfx-tr.webp" width="1600" height="404" loading="lazy" alt="Web arayüzünde müzik efektleri." /><figcaption>Web arayüzünde müzik efektleri.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Beş kaydırıcı, iki filtre</h2><p>Pitch, reverb, bass, alçak geçiren filtre ve 8D dönüşü şarkı çalarken ayarlanır. Phaser ve telefon filtresi kendi hazır efektleriyle gelir.</p><p>8D, başının etrafında kabaca beş altı saniyede bir tur atar. Kulaklık ister.</p></div><div><figure class="f-shot ui"><img src="../assets/shots/musicfx-tr.webp" width="1600" height="280" loading="lazy" alt="Web arayüzünde müzik efektleri." /><figcaption>Web arayüzünde müzik efektleri.</figcaption></figure></div></div></section>
 <section class="f-sec"><div class="container f-two"><div><h2>Sonucu kaydet</h2><p>Efektle ne duyuyorsan kayda o girer. Slowed ya da 8D sürümünü yap, WAV veya MP3 olarak kaydet, aynı pencereden videoya çevir.</p></div><div><p><a class="mag-btn" href="kayit-ve-video">Kayıt ve videoya bak</a></p></div></div></section>
     <div class="container f-next"><a class="big" href="yayinci-kurulumu"><span>Sıradaki</span>Yayıncı kurulumu</a><a class="mag-btn primary" href="../#installPanel">Ücretsiz indir</a></div>
   </main>
-  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
-    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="../docs/user-guide-tr">KILAVUZ</a><a href="../docs/changelog">YAMA NOTLARI</a><a href="../docs/support">DESTEK</a></div></div></footer>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="../tr/dj-mikser">DJ mikser</a>
+      <a href="../tr/mikrofon-efektleri">Mikrofon efektleri</a>
+      <a href="../tr/muzik-efektleri" aria-current="page">Müzik efektleri</a>
+      <a href="../tr/yayinci-kurulumu">Yayıncılık</a>
+      <a href="../tr/kayit-ve-video">Kayıt ve video</a>
+      <a href="../docs/user-guide-tr">Kılavuz</a>
+      <a href="../tr/sorun-giderme">Sorun giderme</a>
+      <a href="../docs/changelog">Yama notları</a>
+      <a href="../docs/roadmap">Yol haritası</a>
+      <a href="../docs/support">Destek</a>
+      <a href="../docs/security">Güvenlik</a>
+      <a href="../docs/license">Lisans</a>
+      <a href="../docs/third-party-notices">Üçüncü taraf bildirimleri</a>
+      <a href="../docs/contributing">Katkı</a>
+      <a href="../docs/code-of-conduct">Davranış kuralları</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <!-- /base:foot -->
   <div class="ab" role="region" aria-label="Demo oynatıcı">
     <div class="ab-name"></div>
     <div class="ab-switch"><button type="button" aria-pressed="false">Önce</button><button type="button" aria-pressed="true">Sonra</button></div>
@@ -107,8 +142,6 @@
     <div class="ab-prog"></div>
   </div>
   <script src="../features.js" data-demos="../assets/demos"></script>
-  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
-  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

@@ -19,7 +19,7 @@ chmod +x install_macos.sh
 
 ### Windows 10/11
 1. Repoyu indirin ve **`install_windows.bat`** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).
-2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Kur (Auto-Setup)** butonuna basın.
+2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Diz** butonuna basın.
 
 ### Linux (PipeWire / PulseAudio)
 ```bash
@@ -103,7 +103,7 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 ![Soundpad Studio Türkçe Ayarlar](screenshots/tr/settings-modal.png)
 
 - Spotify Beğenilenler ve Playlistlerin için **Client ID / Client Secret** bilgilerini buradan güvenle girebilirsin (yalnızca yerel `config.json` dosyasında `0600` izinle saklanır).
-- Ses cihazı değiştirdiğinde **Ses Akışlarını Sıfırla** veya **Otomatik Kur** butonlarını kullanabilirsin.
+- Ses cihazı değiştirdiğinde **Ses Akışlarını Sıfırla** veya **Otomatik Diz** butonlarını kullanabilirsin.
 
 ---
 

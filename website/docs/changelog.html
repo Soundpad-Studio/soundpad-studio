@@ -14,21 +14,30 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body class="docs-body">
+<body class="docs-body" data-bg="calm">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
   <div class="noise"></div>
-  <header class="docs-header">
-    <a class="docs-brand" href="../">
-      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
-      <span>SOUNDPAD STUDIO // DOCS</span>
-      <span class="docs-badge">PROJECT</span>
-    </a>
-    <div style="display:flex;gap:10px;align-items:center;">
-      <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary>Features</summary><div class="drop"><a href="../dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="../mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="../music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="../streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="../recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary class="here">Guides</summary><div class="drop"><a href="../docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="../docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="../docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="../docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="../docs/changelog" aria-current="page"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="../troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        
+        <a class="pill-btn go" href="../#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
+      </div>
     </div>
   </header>
-  <main class="docs-layout">
-    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+  <!-- /base:head -->
+  <main class="docs-layout" id="main">
+    <details class="docs-sidebar" open><summary>All documents</summary><nav aria-label="Documents"><input type="text" id="docSearch" class="doc-search" aria-label="Filter documents" placeholder="Filter documents…" oninput="filterDocs(this.value)" />
 <div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows">Windows 10/11 Setup Guide</a>
@@ -47,11 +56,11 @@
 <a class="doc-nav-link" href="contributing">Contributing Guidelines</a>
 <a class="doc-nav-link" href="code-of-conduct">Code of Conduct</a>
 <a class="doc-nav-link" href="support">Support Policy</a>
-</div></aside>
+</div></nav></details>
     <div class="doc-main">
       <div class="doc-crumb">
         <span>DOCS / PROJECT / CHANGELOG</span>
-        <span>SOURCE: CHANGELOG.md</span>
+        <span class="crumb-act"><a href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener">SOURCE: CHANGELOG.md</a><button type="button" class="fold-all" hidden></button></span>
       </div>
       <article class="doc-article"><h1>Changelog / Yama Notları — Soundpad Studio</h1>
 <hr />
@@ -110,25 +119,25 @@
 <h2>v1.7.0 (2026-12-14)</h2>
 <h3>English</h3>
 <ul>
-<li>**Real-Time Auto-Tune Mic FX (<code>mic_autotune</code>):** Added live autocorrelation pitch detection with C Major / A Minor scale quantization and zero-crackling Hann-windowed pitch shifting (<code>Auto-Tune</code> preset + <code>tpain</code> / <code>ototune</code> / <code>melodic</code> aliases).</li>
-<li>**3D Perspective Turntable &amp; Picture-Disc Vinyl Mix Video Exporter (<code>mix_video_exporter.py</code>):** Renders <code>9:16</code> Shorts/Reels/TikTok and <code>16:9</code> YouTube MP4s with a 3D angled turntable plinth, Technics-style S-shaped tonearm, spinning picture-disc vinyl swap transition, segmented 32-band LED VU meters, machined crossfader, auto-stripped mid-mix silent gaps, and ready-to-paste <code>.caption.txt</code>.</li>
+<li><strong>Real-Time Auto-Tune Mic FX (<code>mic_autotune</code>):</strong> Added live autocorrelation pitch detection with C Major / A Minor scale quantization and zero-crackling Hann-windowed pitch shifting (<code>Auto-Tune</code> preset + <code>tpain</code> / <code>ototune</code> / <code>melodic</code> aliases).</li>
+<li><strong>3D Perspective Turntable &amp; Picture-Disc Vinyl Mix Video Exporter (<code>mix_video_exporter.py</code>):</strong> Renders <code>9:16</code> Shorts/Reels/TikTok and <code>16:9</code> YouTube MP4s with a 3D angled turntable plinth, Technics-style S-shaped tonearm, spinning picture-disc vinyl swap transition, segmented 32-band LED VU meters, machined crossfader, auto-stripped mid-mix silent gaps, and ready-to-paste <code>.caption.txt</code>.</li>
 <li><strong>Streamer Elements Canvas Upgrade:</strong> Added active layer chips with <code>×</code> remove buttons, floating canvas delete badges, right-click context removal, safe-zone guides, and one-click layout reset.</li>
-<li>**Official Organization &amp; Landing Website (<code>https://soundpad-studio.github.io/</code>):** Migrated repository to <code>Soundpad-Studio/soundpad-studio</code> with an interactive WebGL + GSAP + Web Audio landing page, static HTML docs, and <code>v1.7.0</code> macOS <code>.dmg</code> installer.</li>
+<li><strong>Official Organization &amp; Landing Website (<code>https://soundpad-studio.github.io/</code>):</strong> Migrated repository to <code>Soundpad-Studio/soundpad-studio</code> with an interactive WebGL + GSAP + Web Audio landing page, static HTML docs, and <code>v1.7.0</code> macOS <code>.dmg</code> installer.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
-<li>**Gerçek Zamanlı Auto-Tune Mikrofon Efekti (<code>mic_autotune</code>):** C Majör / A Minör scale yakalamalı canlı perde tespiti ve cızırtısız <code>Auto-Tune</code> preseti eklendi (<code>tpain</code>, <code>ototune</code>, <code>melodic</code> kısayollarıyla).</li>
-<li>**3D Açılı Pikap &amp; Picture-Disc Plak Video Dışa Aktarıcı (<code>mix_video_exporter.py</code>):** 3D perspektif pikap kasası, S-kıvrımlı pikap kolu, geçişte plak değişimi animasyonu, 32 sütunlu segmentli LED VU metre, otomatik orta sessizlik kesme ve hazır <code>.caption.txt</code> üretimi eklendi.</li>
+<li><strong>Gerçek Zamanlı Auto-Tune Mikrofon Efekti (<code>mic_autotune</code>):</strong> C Majör / A Minör scale yakalamalı canlı perde tespiti ve cızırtısız <code>Auto-Tune</code> preseti eklendi (<code>tpain</code>, <code>ototune</code>, <code>melodic</code> kısayollarıyla).</li>
+<li><strong>3D Açılı Pikap &amp; Picture-Disc Plak Video Dışa Aktarıcı (<code>mix_video_exporter.py</code>):</strong> 3D perspektif pikap kasası, S-kıvrımlı pikap kolu, geçişte plak değişimi animasyonu, 32 sütunlu segmentli LED VU metre, otomatik orta sessizlik kesme ve hazır <code>.caption.txt</code> üretimi eklendi.</li>
 <li><strong>Streamer Elements Arayüz İyileştirmesi:</strong> Aktif elementler çubuğuna <code>×</code> kaldırma butonları, seçili element üstüne silme rozeti, sağ tık menüsü ve tek tık sıfırlama eklendi.</li>
-<li>**Resmi Organizasyon &amp; Web Sitesi (<code>https://soundpad-studio.github.io/</code>):** Repo <code>Soundpad-Studio/soundpad-studio</code> altına taşındı; WebGL + GSAP + Web Audio landing sayfası, statik HTML dokümanlar ve <code>v1.7.0</code> macOS <code>.dmg</code> kurucusu yayınlandı.</li>
+<li><strong>Resmi Organizasyon &amp; Web Sitesi (<code>https://soundpad-studio.github.io/</code>):</strong> Repo <code>Soundpad-Studio/soundpad-studio</code> altına taşındı; WebGL + GSAP + Web Audio landing sayfası, statik HTML dokümanlar ve <code>v1.7.0</code> macOS <code>.dmg</code> kurucusu yayınlandı.</li>
 </ul>
 <hr />
 <h2>v1.6.0 (2026-12-13)</h2>
 <h3>English</h3>
 <ul>
 <li><strong>Normal Mode vs. DJ Mix Mode Toggle:</strong> Clean single-deck player by default with a one-click top switcher that morphs into the side-by-side <strong>Deck A | Deck B</strong> dual DJ console.</li>
-<li>**Auto-DJ Playlist Mixer with BPM Beatmatching &amp; Pitch Glide (<code>POST /playlist_automix</code>):** Automatically mixes playlists between Deck A and Deck B, estimates BPM via NumPy autocorrelation, pitch-matches incoming tracks (<code>-3.5..+3.5 st</code>), and smoothly glides pitch back to <code>0.0 st</code> during a 6-second crossfade — plus a <strong>Mix Next</strong> instant transition button.</li>
-<li>**One-Click Smooth Crossfade (<code>◄ A (3s)</code> / <code>50/50</code> / <code>B ► (3s)</code>):** Trigger smooth 3-second transitions without dragging, and hear the crossfader live in headphones even while Deck B is in CUE-only mode.</li>
+<li><strong>Auto-DJ Playlist Mixer with BPM Beatmatching &amp; Pitch Glide (<code>POST /playlist_automix</code>):</strong> Automatically mixes playlists between Deck A and Deck B, estimates BPM via NumPy autocorrelation, pitch-matches incoming tracks (<code>-3.5..+3.5 st</code>), and smoothly glides pitch back to <code>0.0 st</code> during a 6-second crossfade — plus a <strong>Mix Next</strong> instant transition button.</li>
+<li><strong>One-Click Smooth Crossfade (<code>◄ A (3s)</code> / <code>50/50</code> / <code>B ► (3s)</code>):</strong> Trigger smooth 3-second transitions without dragging, and hear the crossfader live in headphones even while Deck B is in CUE-only mode.</li>
 <li><strong>Live Mix Recorder (WAV Lossless &amp; MP3 320k):</strong> Record your live Deck A + Deck B + FX mix (with optional <code>+ Mic</code>) on a non-blocking background thread to <code>~/Music/SoundpadStudio_Mixes/</code>.</li>
 <li><strong>UI Smoothness &amp; Performance Overhaul:</strong> Added 4s audio device caching, mtime-based changelog caching, <code>0.5s</code> non-overlapping polling, slider drag throttling, and modular SwiftUI deck views.</li>
 <li><strong>One-Click Auto-Installers &amp; Open-Source Community Kit:</strong> Added <code>install_macos.sh</code>, <code>install_windows.bat</code>, <code>install_linux.sh</code>, cross-platform GitHub Actions CI, <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code>, <code>ROADMAP.md</code>, <code>SUPPORT.md</code>, <code>CODE_OF_CONDUCT.md</code>, <code>THIRD_PARTY_NOTICES.md</code>, and static website prep under <code>website/</code>.</li>
@@ -136,8 +145,8 @@
 <h3>Türkçe</h3>
 <ul>
 <li><strong>Normal Çalma ve DJ Mix Modu Geçişi:</strong> Varsayılan olarak sade tek oynatıcı, üstteki tek tıkla yan yana <strong>Deck A | Deck B</strong> çift DJ masasına dönüşür.</li>
-<li>**BPM / Pitch Uyumlu Auto-DJ Playlist Mikseri (<code>Playlisti Mixle</code>):** Listedeki şarkıları Deck A ↔ Deck B arasında otomatik mixler; gelen ve giden şarkının BPM&#x27;ini tahmin edip pitch&#x27;i eşitleyerek 6 saniyelik yumuşak crossfade yapar ve pitch&#x27;i doğal tonuna (<code>0.0 st</code>) kaydırır.</li>
-<li>**Tek Tıkla Yumuşak Crossfade (<code>◄ A (3s)</code> / <code>50/50</code> / <code>B ► (3s)</code>):** Sürüklemekle uğraşmadan 3 saniyede pürüzsüz geçiş yapar; artık CUE modundayken bile kulaklıkta crossfader anında duyulur.</li>
+<li><strong>BPM / Pitch Uyumlu Auto-DJ Playlist Mikseri (<code>Playlisti Mixle</code>):</strong> Listedeki şarkıları Deck A ↔ Deck B arasında otomatik mixler; gelen ve giden şarkının BPM&#x27;ini tahmin edip pitch&#x27;i eşitleyerek 6 saniyelik yumuşak crossfade yapar ve pitch&#x27;i doğal tonuna (<code>0.0 st</code>) kaydırır.</li>
+<li><strong>Tek Tıkla Yumuşak Crossfade (<code>◄ A (3s)</code> / <code>50/50</code> / <code>B ► (3s)</code>):</strong> Sürüklemekle uğraşmadan 3 saniyede pürüzsüz geçiş yapar; artık CUE modundayken bile kulaklıkta crossfader anında duyulur.</li>
 <li><strong>Canlı Mix Kaydedici (MP3 320k &amp; WAV Lossless):</strong> Deck A + Deck B + FX mixini (isteğe bağlı <code>+ Mik</code> ile) sesi bozmadan <code>~/Music/SoundpadStudio_Mixes/</code> klasörüne kaydeder.</li>
 <li><strong>Arayüz Akıcılık &amp; Performans Güncellemesi:</strong> 4 saniyelik cihaz cache&#x27;i, mtime changelog cache&#x27;i, çakışmasız <code>0.5s</code> polling ve slider throttle ile kasma/ısınma giderildi.</li>
 <li><strong>Tek Tıkla Kurulum Scriptleri &amp; Açık Kaynak Topluluk Altyapısı:</strong> <code>install_macos.sh</code>, <code>install_windows.bat</code>, <code>install_linux.sh</code>, GitHub Actions CI, topluluk dokümanları ve statik web sitesi (<code>website/</code>) eklendi.</li>
@@ -164,27 +173,27 @@
 <ul>
 <li><strong>Pro DJ CUE (Headphone Preview) vs ON AIR (Mic / Discord) Routing:</strong> Independently toggle <strong>Headphone</strong> and <strong>ON AIR (Mic)</strong> on both Deck A and Deck B! Cue up Deck B privately in your headphones while Deck A plays live to Discord/Roblox, then switch Deck B <strong>ON AIR</strong> when your drop is ready.</li>
 <li><strong>Drag &amp; Drop Tracks to Deck A or Deck B:</strong> Grab any search/playlist track and drop it directly onto <strong>Deck A</strong> or <strong>Deck B</strong> (works on macOS SwiftUI and Windows/Linux Web UI).</li>
-<li><strong>DJ Timestamp &amp; CUE Point Controls:</strong> Jump <code>-10s</code>, <code>-5s</code>, <code>+5s</code>, <code>+10s</code>, type any exact <code>mm:ss</code> timestamp, and save/jump to a **CUE point (<code>SET CUE</code> / <code>▶ CUE</code>)** on both Deck A and Deck B.</li>
+<li><strong>DJ Timestamp &amp; CUE Point Controls:</strong> Jump <code>-10s</code>, <code>-5s</code>, <code>+5s</code>, <code>+10s</code>, type any exact <code>mm:ss</code> timestamp, and save/jump to a <strong>CUE point (<code>SET CUE</code> / <code>▶ CUE</code>)</strong> on both Deck A and Deck B.</li>
 <li><strong>Prominent Card-Based Patch Notes:</strong> Added a top-bar <strong>What&#x27;s New</strong> button with clean, language-filtered release cards.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
 <li><strong>Gerçek DJ Mikseri — Kulaklık CUE (Sadece Bana) &amp; ON AIR (Discord/Mic) Yönlendirme:</strong> Deck A ve Deck B için ayrı ayrı <strong>Kulaklık</strong> ve <strong>ON AIR (Mic)</strong> butonları! Deck A Discord/Roblox&#x27;ta canlı çalarken, Deck B&#x27;yi <strong>Sadece Bana (CUE)</strong> modunda kulaklığında dinleyip hazırlayabilir, tam zamanı gelince <strong>ON AIR</strong> açıp yayına verebilirsin.</li>
 <li><strong>Sürükle-Bırak ile Deck A / Deck B&#x27;ye Şarkı Atma:</strong> Arama veya playlist sonuçlarından herhangi bir şarkıyı tutup doğrudan <strong>Deck A</strong> veya <strong>Deck B</strong> üzerine sürükleyip bırakabilirsin (macOS + Windows/Linux).</li>
-<li><strong>DJ Dakika/Saniye &amp; CUE Noktası Kontrolleri:</strong> Her iki deck&#x27;te **<code>-10s</code> <code>-5s</code> <code>+5s</code> <code>+10s</code><strong> atlama, </strong><code>mm:ss</code><strong> ile tam dakikaya gitme ve </strong><code>CUE KAYDET</code> / <code>▶ CUE</code>** ile anında drop noktasına dönme eklendi.</li>
-<li><strong>Göz Önünde Kartlı Yama Notları:</strong> Üst bara **<code>✨ Yama Notları</code>** butonu ve dile göre filtrelenmiş okunaklı sürüm kartları eklendi.</li>
+<li><strong>DJ Dakika/Saniye &amp; CUE Noktası Kontrolleri:</strong> Her iki deck&#x27;te <strong><code>-10s</code> <code>-5s</code> <code>+5s</code> <code>+10s</code><strong> atlama, </strong><code>mm:ss</code><strong> ile tam dakikaya gitme ve </strong><code>CUE KAYDET</code> / <code>▶ CUE</code></strong> ile anında drop noktasına dönme eklendi.</li>
+<li><strong>Göz Önünde Kartlı Yama Notları:</strong> Üst bara <strong><code>✨ Yama Notları</code></strong> butonu ve dile göre filtrelenmiş okunaklı sürüm kartları eklendi.</li>
 </ul>
 <hr />
 <h2>v1.3.0 (2026-12-13)</h2>
 <h3>English</h3>
 <ul>
-<li><strong>DJ Mashup / Deck B Live Song Mixer:</strong> Play two songs simultaneously (e.g. <em>Sade – Kiss of Life</em> on Deck A + <em>MF DOOM – Doomsday</em> on Deck B)! Includes an equal-center <strong>Crossfader (Deck A ◄═══► Deck B)</strong>, <strong>Deck B Mode</strong> (<code>Full Mix</code>, <code>Vocal Focus</code> EQ, <code>Beat / Bass</code> EQ), independent **Deck B Pitch (<code>-12..+12 st</code>)<strong>, </strong>Deck B Volume<strong>, Seek Bar, and </strong>&quot;Mix in Deck B (Mashup)&quot;** in every track&#x27;s right-click / <code>⋯</code> menu.</li>
-<li><strong>In-App Patch Notes Viewer:</strong> Click the top-bar **<code>v1.3.0 • Notes</code>** badge (or Settings → Patch Notes) to read full bilingual EN/TR patch notes directly inside the app.</li>
+<li><strong>DJ Mashup / Deck B Live Song Mixer:</strong> Play two songs simultaneously (e.g. <em>Sade – Kiss of Life</em> on Deck A + <em>MF DOOM – Doomsday</em> on Deck B)! Includes an equal-center <strong>Crossfader (Deck A ◄═══► Deck B)</strong>, <strong>Deck B Mode</strong> (<code>Full Mix</code>, <code>Vocal Focus</code> EQ, <code>Beat / Bass</code> EQ), independent <strong>Deck B Pitch (<code>-12..+12 st</code>)<strong>, </strong>Deck B Volume<strong>, Seek Bar, and </strong>&quot;Mix in Deck B (Mashup)&quot;</strong> in every track&#x27;s right-click / <code>⋯</code> menu.</li>
+<li><strong>In-App Patch Notes Viewer:</strong> Click the top-bar <strong><code>v1.3.0 • Notes</code></strong> badge (or Settings → Patch Notes) to read full bilingual EN/TR patch notes directly inside the app.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
-<li><strong>DJ Mashup / Deck B Canlı Şarkı Mixleyici:</strong> Aynı anda 2 şarkıyı üst üste çalıp canlı mixle (örn. Deck A&#x27;da <em>Sade – Kiss of Life</em>, Deck B&#x27;de <em>MF DOOM – Doomsday</em>)! <strong>Crossfader (Deck A ◄═══► Deck B)</strong>, <strong>Deck B Modu</strong> (<code>Tam Şarkı</code>, <code>Vokal Öne Çıkar</code>, <code>Beat / Bass</code>), bağımsız **Deck B Pitch (<code>-12..+12 st</code>)<strong>, </strong>Deck B Ses<strong>, süre çubuğu ve şarkı menüsünde tek tık </strong>&quot;Deck B&#x27;de Mixle (Mashup)&quot;** eklendi.</li>
-<li><strong>Uygulama İçi Yama Notları Penceresi:</strong> Üst bardaki **<code>v1.3.0 • Notlar</code>** rozetine (veya Ayarlar → Yama Notları) tıklayarak tüm Türkçe/İngilizce yama notlarını direkt uygulama içinde okuyabilirsin.</li>
+<li><strong>DJ Mashup / Deck B Canlı Şarkı Mixleyici:</strong> Aynı anda 2 şarkıyı üst üste çalıp canlı mixle (örn. Deck A&#x27;da <em>Sade – Kiss of Life</em>, Deck B&#x27;de <em>MF DOOM – Doomsday</em>)! <strong>Crossfader (Deck A ◄═══► Deck B)</strong>, <strong>Deck B Modu</strong> (<code>Tam Şarkı</code>, <code>Vokal Öne Çıkar</code>, <code>Beat / Bass</code>), bağımsız <strong>Deck B Pitch (<code>-12..+12 st</code>)<strong>, </strong>Deck B Ses<strong>, süre çubuğu ve şarkı menüsünde tek tık </strong>&quot;Deck B&#x27;de Mixle (Mashup)&quot;</strong> eklendi.</li>
+<li><strong>Uygulama İçi Yama Notları Penceresi:</strong> Üst bardaki <strong><code>v1.3.0 • Notlar</code></strong> rozetine (veya Ayarlar → Yama Notları) tıklayarak tüm Türkçe/İngilizce yama notlarını direkt uygulama içinde okuyabilirsin.</li>
 </ul>
 <hr />
 <h2>v1.2.1 (2026-12-13)</h2>
@@ -195,7 +204,7 @@
 <li><strong>6 New Mic FX:</strong> <code>Darth Vader</code>, <code>Ghost</code>, <code>Telephone</code>, <code>Giant / Titan</code>, <code>Cyberpunk (Phaser + Glitch)</code>, <code>Podcast Pro</code> (Compressor + Warm EQ).</li>
 <li><strong>Version Badge &amp; Automatic GitHub Updater:</strong> Displays current app version (<code>v1.2.1</code>) in the top bar, automatically checks GitHub Releases on startup (<code>POST /check_update</code>), and supports one-click in-app updates (<code>POST /apply_update</code>) + direct Patch Notes access.</li>
 <li><strong>Give Feedback &amp; Report a Bug:</strong> Added top-bar feedback shortcut (<code>💬</code>) and Settings buttons linking directly to GitHub Issue Templates (<code>Bug Report</code> and <code>Feature Request</code>).</li>
-<li>**Bilingual Patch Notes (<code>CHANGELOG.md</code>):** Added full English &amp; Turkish release notes.</li>
+<li><strong>Bilingual Patch Notes (<code>CHANGELOG.md</code>):</strong> Added full English &amp; Turkish release notes.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
@@ -204,38 +213,38 @@
 <li><strong>6 Yeni Mikrofon Efekti:</strong> <code>Darth Vader</code>, <code>Hayalet (Ghost)</code>, <code>Eski Telefon</code>, <code>Dev / Titan</code>, <code>Cyberpunk</code>, <code>Yayıncı Pro (Podcast — Compressor + Sıcak EQ)</code>.</li>
 <li><strong>Sürüm Rozeti ve Otomatik GitHub Güncelleme Sistemi:</strong> Üst barda aktif sürüm (<code>v1.2.1</code>) görünür, açılışta GitHub Releases üzerinden yeni sürümü otomatik kontrol eder (<code>POST /check_update</code>) ve uygulama içinden tek tıkla güncelleme (<code>POST /apply_update</code>) + Yama Notları erişimi sunar.</li>
 <li><strong>Geri Bildirim ve Hata Bildirimi (GitHub Issues):</strong> Üst bara ve Ayarlar menüsüne doğrudan GitHub Hata Bildirimi / Özellik Önerisi şablonlarına yönlendiren butonlar eklendi.</li>
-<li>**İki Dilli Yama Notları (<code>CHANGELOG.md</code>):** Tüm sürümler için İngilizce ve Türkçe yama notları eklendi.</li>
+<li><strong>İki Dilli Yama Notları (<code>CHANGELOG.md</code>):</strong> Tüm sürümler için İngilizce ve Türkçe yama notları eklendi.</li>
 </ul>
 <hr />
 <h2>v1.2.0 (2026-12-13)</h2>
 <h3>English</h3>
 <ul>
-<li>**Cross-Platform Auto-Setup Audio Engine (<code>POST /auto_setup</code>):** Automatically detects the best real Headphones (<code>OUT</code>), Microphone (<code>MIC</code>), and Virtual Cable (<code>VB-Cable</code> on Windows, <code>BlackHole 2ch</code> on macOS, auto-created <code>Soundpad_SEND</code> via <code>pactl</code> on Linux).</li>
+<li><strong>Cross-Platform Auto-Setup Audio Engine (<code>POST /auto_setup</code>):</strong> Automatically detects the best real Headphones (<code>OUT</code>), Microphone (<code>MIC</code>), and Virtual Cable (<code>VB-Cable</code> on Windows, <code>BlackHole 2ch</code> on macOS, auto-created <code>Soundpad_SEND</code> via <code>pactl</code> on Linux).</li>
 <li><strong>Automatic 48 kHz / 44.1 kHz Sample-Rate Fallback &amp; Real-Time Resampling:</strong> Fixes silent/unopenable streams on Windows WASAPI and Linux PipeWire/PulseAudio 48 kHz devices.</li>
 <li><strong>Windows HostAPI &amp; Binary Fixes:</strong> Filters unstable <code>WDM-KS</code> devices on Windows, prioritizes WASAPI/DirectSound, resolves <code>.venv\Scripts\*.exe</code>, and opens <code>BH_IN</code> only when gain &gt; <code>0%</code>.</li>
 <li><strong>Music Playback Stability Overhaul:</strong> Added session generation IDs (eliminating track-switch race conditions), <code>ffmpeg</code> auto-reconnect (<code>-reconnect 1</code>), 4.1s backpressure buffering, and early-EOF auto-resume so tracks never drop or skip randomly.</li>
-<li>**Track Menu Icon (<code>⋯</code> / <code>⋮</code>) &amp; Expanded Windows/Linux Guides:** Added clickable menu icon next to tracks and full troubleshooting tables in <code>docs/GUIDE_WINDOWS.md</code> and <code>docs/GUIDE_LINUX.md</code>.</li>
+<li><strong>Track Menu Icon (<code>⋯</code> / <code>⋮</code>) &amp; Expanded Windows/Linux Guides:</strong> Added clickable menu icon next to tracks and full troubleshooting tables in <code>docs/GUIDE_WINDOWS.md</code> and <code>docs/GUIDE_LINUX.md</code>.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
-<li>**Çapraz Platform Otomatik Ses Kurulumu (<code>POST /auto_setup</code>):** Windows (<code>VB-Cable</code>), Linux (otomatik <code>pactl</code> <code>Soundpad_SEND</code>) ve macOS (<code>BlackHole 2ch</code>) için en iyi Kulaklık, Mikrofon ve Sanal Kablo cihazlarını otomatik seçer.</li>
+<li><strong>Çapraz Platform Otomatik Ses Kurulumu (<code>POST /auto_setup</code>):</strong> Windows (<code>VB-Cable</code>), Linux (otomatik <code>pactl</code> <code>Soundpad_SEND</code>) ve macOS (<code>BlackHole 2ch</code>) için en iyi Kulaklık, Mikrofon ve Sanal Kablo cihazlarını otomatik seçer.</li>
 <li><strong>Otomatik 48 kHz / 44.1 kHz Sample Rate &amp; Canlı Resampling:</strong> Windows WASAPI ve Linux PipeWire/PulseAudio 48 kHz cihazlarda ses gelmeme/açılmama sorunu kökten çözüldü.</li>
 <li><strong>Windows HostAPI &amp; Binary Düzeltmeleri:</strong> Sorunlu <code>WDM-KS</code> cihazları filtrelendi, <code>.venv\Scripts\*.exe</code> çözümlemesi eklendi, <code>BH_IN</code> sadece ses seviyesi &gt; <code>%0</code> iken açılıyor.</li>
 <li><strong>Müzik Akışı Stabilite İyileştirmesi:</strong> Nesil kimliği (<code>music_session_id</code>), <code>ffmpeg</code> otomatik yeniden bağlanma, 4.1 saniyelik kesintisiz tampon ve erken kopmada kaldığı saniyeden devam etme eklendi.</li>
-<li>**Şarkı Menü İkonu (<code>⋯</code> / <code>⋮</code>) ve Detaylı Windows/Linux Rehberleri:** Şarkıların yanına tıklanabilir menü ikonu ve kapsamlı sorun giderme tabloları eklendi.</li>
+<li><strong>Şarkı Menü İkonu (<code>⋯</code> / <code>⋮</code>) ve Detaylı Windows/Linux Rehberleri:</strong> Şarkıların yanına tıklanabilir menü ikonu ve kapsamlı sorun giderme tabloları eklendi.</li>
 </ul>
 <hr />
 <h2>v1.1.0 (2026-12-13)</h2>
 <h3>English</h3>
 <ul>
-<li>**Full Windows &amp; Linux Desktop UI (<code>web/index.html</code>, <code>launcher.py</code>, <code>start_windows.bat</code>, <code>start_linux.sh</code>):** Borderless Chrome/Edge/Chromium <code>--app</code> studio window served locally on <code>http://127.0.0.1:18492</code>.</li>
+<li><strong>Full Windows &amp; Linux Desktop UI (<code>web/index.html</code>, <code>launcher.py</code>, <code>start_windows.bat</code>, <code>start_linux.sh</code>):</strong> Borderless Chrome/Edge/Chromium <code>--app</code> studio window served locally on <code>http://127.0.0.1:18492</code>.</li>
 <li><strong>Track Right-Click Context Menu &amp; Play Queue:</strong> Play Now, Play Next, Add to Queue, and Copy Title &amp; Artist on both macOS SwiftUI and Windows/Linux UI.</li>
 <li><strong>3-Second Repeat-to-Stop &amp; Custom Global Stop Hotkey:</strong> Pressing the same soundpad clip within 3 seconds stops it; customizable extra global stop key alongside <code>Esc</code>.</li>
 <li><strong>Turkish UI Screenshots:</strong> Added Turkish screenshots (<code>docs/screenshots/tr/</code>) featuring <em>Wegh – Şefaat</em>.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
-<li>**Tam Windows ve Linux Masaüstü Arayüzü (<code>web/index.html</code>, <code>launcher.py</code>, <code>start_windows.bat</code>, <code>start_linux.sh</code>):** Adres çubuksuz uygulama penceresi modunda (<code>http://127.0.0.1:18492</code>) çalışan tam stüdyo arayüzü.</li>
+<li><strong>Tam Windows ve Linux Masaüstü Arayüzü (<code>web/index.html</code>, <code>launcher.py</code>, <code>start_windows.bat</code>, <code>start_linux.sh</code>):</strong> Adres çubuksuz uygulama penceresi modunda (<code>http://127.0.0.1:18492</code>) çalışan tam stüdyo arayüzü.</li>
 <li><strong>Şarkılara Sağ Tık Menüsü &amp; Çalma Sırası (Queue):</strong> Şimdi Çal, Hemen Sonra Çal, Sıraya Ekle ve Şarkı Adını Kopyala.</li>
 <li><strong>3 Saniye Kuralı &amp; Özel Genel Durdurma Tuşu:</strong> Aynı efekte 3 saniye içinde tekrar basınca 2. kez çalmaz, durdurur; <code>Esc</code> yanına özel durdurma tuşu atanabilir.</li>
 <li><strong>Türkçe Arayüz Ekran Görüntüleri:</strong> <code>README.tr.md</code> için <em>Wegh – Şefaat</em> ile Türkçe SS&#x27;ler eklendi.</li>
@@ -244,17 +253,17 @@
 <h2>v1.0.1 (2026-12-13)</h2>
 <h3>English</h3>
 <ul>
-<li>**Custom Soundboard Clip Names (<code>POST /rename</code>):** Rename clip display labels inline without renaming files on disk.</li>
+<li><strong>Custom Soundboard Clip Names (<code>POST /rename</code>):</strong> Rename clip display labels inline without renaming files on disk.</li>
 <li><strong>One-Click Press-to-Bind Hotkeys:</strong> Click <strong>Set Key</strong> and press any key (<code>Backspace</code> to clear, <code>Esc</code> to cancel).</li>
 <li><strong>Secure In-App Spotify API Credentials:</strong> Masked <code>SecureField</code> / password input saved locally to <code>config.json</code> (<code>0600</code> permissions), never leaked in API responses.</li>
 <li>**Turkish Guide (<code>README.tr.md</code>) &amp; English Retina Screenshots*<em> featuring </em>Rick Astley – Never Gonna Give You Up*.</li>
 </ul>
 <h3>Türkçe</h3>
 <ul>
-<li>**Özel Soundboard Klip İsimleri (<code>POST /rename</code>):** Dosya adını değiştirmeden klip adını kart üzerinden düzenleme.</li>
+<li><strong>Özel Soundboard Klip İsimleri (<code>POST /rename</code>):</strong> Dosya adını değiştirmeden klip adını kart üzerinden düzenleme.</li>
 <li><strong>Tek Tıkla Kısayol Tuşu Atama:</strong> <code>Tuş Ata</code> butonuna basıp klavyeden tuşa basmak yeterli.</li>
 <li><strong>Güvenli Spotify API Anahtar Paneli:</strong> Ayarlar&#x27;dan maskeli şekilde girilip sadece yerel <code>config.json</code> (<code>0600</code>) içine kaydedilir.</li>
-<li>**Türkçe Rehber (<code>README.tr.md</code>) ve İngilizce Retina Ekran Görüntüleri.**</li>
+<li><strong>Türkçe Rehber (<code>README.tr.md</code>) ve İngilizce Retina Ekran Görüntüleri.</strong></li>
 </ul>
 <hr />
 <h2>v1.0.0 (2026-12-13)</h2>
@@ -269,20 +278,33 @@
       <div class="doc-pager"><a class="pager-card" href="user-guide-tr"><span>← PREVIOUS</span><strong>Kullanım Kılavuzu (TR)</strong></a><a class="pager-card" style="text-align:right;" href="roadmap"><span>NEXT →</span><strong>Roadmap</strong></a></div>
     </div>
   </main>
-  <script>
-    function filterDocs(q) {
-      const term = (q || '').toLowerCase();
-      document.querySelectorAll('.doc-nav-link').forEach((a) => {
-        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
-      });
-    }
-    function copyCodeBlock(btn) {
-      const code = btn.parentElement.querySelector('code')?.textContent || '';
-      navigator.clipboard.writeText(code);
-      btn.textContent = 'COPIED ✓';
-      setTimeout(() => btn.textContent = 'COPY', 1500);
-    }
-  </script>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="../dj-mixer">DJ mixer</a>
+      <a href="../mic-effects">Mic effects</a>
+      <a href="../music-effects">Music effects</a>
+      <a href="../streaming">Streaming</a>
+      <a href="../recording-video">Recording &amp; video</a>
+      <a href="../docs/user-guide">User guide</a>
+      <a href="../troubleshooting">Troubleshooting</a>
+      <a href="../docs/changelog" aria-current="page">Changelog</a>
+      <a href="../docs/roadmap">Roadmap</a>
+      <a href="../docs/support">Support</a>
+      <a href="../docs/security">Security</a>
+      <a href="../docs/license">License</a>
+      <a href="../docs/third-party-notices">Third-party notices</a>
+      <a href="../docs/contributing">Contributing</a>
+      <a href="../docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <!-- /base:foot -->
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

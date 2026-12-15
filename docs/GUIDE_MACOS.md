@@ -63,7 +63,7 @@ In the **Audio Routing** panel:
 - **Discord (SEND):** `BlackHole 2ch`
 - **Virtual Input (BH_IN):** `BlackHole 2ch` (keep `BH_IN` gain at `0%` if `SEND` is also `BlackHole 2ch` to prevent feedback)
 - **Microphone (MIC):** Your real microphone
-- Toggle **Send to Discord / SEND line** ON.
+- Toggle **Broadcast (SEND)** ON.
 
 ### Step C — Configure Discord
 1. Open **Discord → Settings → Voice & Video**.

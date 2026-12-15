@@ -28,7 +28,7 @@
   - **5 Canlı Slider:** Şarkı Tonu / Pitch (`-12..+12 st`), Reverb, Bass Güçlendir, Su Altı Filtresi (LPF), 8D Çevresel Panning.
 - **Canlı Mikrofon FX (`LiveMicDSP` — Spotify Pedalboard DSP):**
   - **14 Hazır Preset:** `Temiz`, `Stüdyo Reverb`, `Hamam Yankısı`, `Polis Telsizi`, `Megafon`, `Tost Makinesi`, `Robot`, `Uzaylı`, `Kalın Ses`, `Şeytan`, `Sincap`, `Helyum`, `Mağara`, `Stadyum`
-  - **7 Canlı Slider:** Reverb, Ses Tonu (Pitch), Telsiz/Drive, Eko/Gecikme, Chorus, Robot Mod, Bitcrush + **Mikrofon Gürültü Kapısı (Noise Gate)** ve **Kendini Duy (Monitör)**.
+  - **7 Canlı Slider:** Reverb, Ses Tonu (Pitch), Telsiz/Drive, Eko/Gecikme, Chorus, Robot Mod, Bitcrush + **Mikrofon Gürültü Kapısı (Noise Gate)** ve **Kendini Dinle (Monitor)**.
 - **Soundpad Paneli:**
   - `.mp3`, `.wav`, `.ogg`, `.flac`, `.m4a` ve video dosyalarını (`.mp4`, `.mov`, `.mkv`, `.webm` otomatik MP3'e çevrilir) tek tıkla ekle.
   - **Özel Klip İsmi (Kalem ikonu `✎`):** Dosya adını bozmadan istediğin ismi ver.
@@ -61,10 +61,10 @@ open ~/Applications/"byk1lla Soundpad Studio.app"
 **Discord Ayarları (macOS):**
 1. **Audio MIDI Setup** uygulamasından Kulaklık, Mikrofon ve `BlackHole 2ch` cihazlarının hepsini **44.100 Hz** yap.
 2. Uygulama içinde:
-   - **Kulaklık (OUT):** Kendi kulaklığın
+   - **Kulaklık Çıkışı (OUT):** Kendi kulaklığın
    - **Discord (SEND):** `BlackHole 2ch`
    - **Mikrofon (MIC):** Gerçek mikrofonun
-   - **Discord / SEND hattına gönder:** Açık
+   - **Yayın (SEND):** Açık
 3. **Discord → Ayarlar → Ses ve Görüntü:**
    - **Giriş Aygıtı:** `BlackHole 2ch`
    - **Çıkış Aygıtı:** Kendi kulaklığın

@@ -19,6 +19,7 @@
     wet.pause();
     if (current) current.setAttribute('aria-pressed', 'false');
     current = null;
+    siteBg.playing = false;
     bar.classList.remove('on');
   }
   async function play(btn) {
@@ -30,6 +31,7 @@
     wet.src = `${base}/${btn.dataset.fx}.mp3`;
     listen(true);
     bar.classList.add('on');
+    siteBg.playing = true;
     try {
       await Promise.all([dry.play(), wet.play()]);
       if (current === btn) dry.currentTime = wet.currentTime;

@@ -12,7 +12,7 @@ Yerel çalışan ses stüdyosu: soundpad, mikrofon/müzik efektleri, çift deck 
 | macOS uygulaması | `SwiftApp/SoundpadStudio.swift` | Motoru `~/soundpad` klasöründen başlatır (yol sabit) |
 | Win/Linux penceresi | `launcher.py` | Motoru açar, web arayüzünü pencerede gösterir |
 | Paket kurulumu | `ensure_deps.py` | `requirements.txt` değiştiyse açılışta `.venv`'e kurar. Hash `.venv/.requirements.sha256` içinde. Yalnız stdlib |
-| Tanıtım sitesi | `website/` | Canlısı ayrı repo: `Soundpad-Studio/soundpad-studio.github.io`. Buradaki değişiklik oraya elle kopyalanır |
+| Tanıtım sitesi | `website/` | Canlısı ayrı repo: `Soundpad-Studio/soundpad-studio.github.io`. Buradaki değişiklik oraya elle kopyalanır. Üst menü ve alt bölüm `make_base.py` içinde; değişince `python3 website/make_base.py` bütün sayfalara basar |
 
 Arayüzler motoru 0,5 sn'de bir `GET /state` ile okur, `POST /<komut>` ile yönetir. POST için `X-Studio-Token` başlığı (`~/.byk1lla_api_token`) ya da web arayüzünün `sp_session` çerezi gerekir.
 

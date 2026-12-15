@@ -14,21 +14,30 @@
   <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="docs.css" />
 </head>
-<body class="docs-body">
+<body class="docs-body" data-bg="calm">
+  <!-- base:head -->
+  <canvas id="webglBg" aria-hidden="true"></canvas>
   <div class="noise"></div>
-  <header class="docs-header">
-    <a class="docs-brand" href="../">
-      <img src="../assets/soundpad_logo.png" alt="Soundpad Studio" />
-      <span>SOUNDPAD STUDIO // DOCS</span>
-      <span class="docs-badge">GUIDES</span>
-    </a>
-    <div style="display:flex;gap:10px;align-items:center;">
-      <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/USER_GUIDE.tr.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Ana menü">
+        <details name="top"><summary>Özellikler</summary><div class="drop"><a href="../tr/dj-mikser"><b>DJ mikser</b><span>İki deck, gizli ön dinleme, otomatik miks</span></a><a href="../tr/mikrofon-efektleri"><b>Mikrofon efektleri</b><span>Auto-Tune ve 20 efekt daha, önce/sonra dinle</span></a><a href="../tr/muzik-efektleri"><b>Müzik efektleri</b><span>Her şarkıya slowed, 8D, nightcore</span></a><a href="../tr/yayinci-kurulumu"><b>Yayıncılık</b><span>Discord, OBS overlay ve sohbetten tetikleme</span></a><a href="../tr/kayit-ve-video"><b>Kayıt ve video</b><span>WAV, MP3 ve dönen plak videosu</span></a></div></details>
+        <details name="top"><summary class="here">Kılavuzlar</summary><div class="drop"><a href="../docs/guide-macos"><b>macOS kurulumu</b><span>macOS 14 ve üstü, İngilizce</span></a><a href="../docs/guide-windows"><b>Windows kurulumu</b><span>Windows 10 ve 11, İngilizce</span></a><a href="../docs/guide-linux"><b>Linux kurulumu</b><span>PipeWire ya da PulseAudio, İngilizce</span></a><a href="../docs/user-guide-tr" aria-current="page"><b>Kullanım kılavuzu</b><span>Her sekme ve düğme anlatılıyor</span></a><a href="../docs/changelog"><b>Yama notları</b><span>Her sürümde ne değişti</span></a></div></details>
+        <a href="../tr/sorun-giderme">Sorun giderme</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="pill-btn" href="../docs/user-guide" hreflang="en" lang="en">English</a>
+        <a class="pill-btn go" href="../#installPanel">İndir</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menü"><i></i><i></i></button>
+      </div>
     </div>
   </header>
-  <main class="docs-layout">
-    <aside class="docs-sidebar"><input type="text" id="docSearch" class="doc-search" placeholder="Filter docs..." oninput="filterDocs(this.value)" />
+  <!-- /base:head -->
+  <main class="docs-layout" id="main">
+    <details class="docs-sidebar" open><summary>Tüm dokümanlar</summary><nav aria-label="Dokümanlar"><input type="text" id="docSearch" class="doc-search" aria-label="Doküman ara" placeholder="Doküman ara…" oninput="filterDocs(this.value)" />
 <div class="doc-group"><div class="doc-group-title">GUIDES</div>
 <a class="doc-nav-link" href="guide-macos">macOS 14+ Setup Guide</a>
 <a class="doc-nav-link" href="guide-windows">Windows 10/11 Setup Guide</a>
@@ -47,11 +56,11 @@
 <a class="doc-nav-link" href="contributing">Contributing Guidelines</a>
 <a class="doc-nav-link" href="code-of-conduct">Code of Conduct</a>
 <a class="doc-nav-link" href="support">Support Policy</a>
-</div></aside>
+</div></nav></details>
     <div class="doc-main">
       <div class="doc-crumb">
         <span>DOCS / GUIDES / KULLANIM KILAVUZU (TR)</span>
-        <span>SOURCE: docs/USER_GUIDE.tr.md</span>
+        <span class="crumb-act"><a href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/USER_GUIDE.tr.md" target="_blank" rel="noopener">SOURCE: docs/USER_GUIDE.tr.md</a><button type="button" class="fold-all" hidden></button></span>
       </div>
       <article class="doc-article"><h1>Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)</h1>
 <blockquote><strong>Dil:</strong> <a href="user-guide">English Guide (USER_GUIDE.md)</a> | <strong>Türkçe</strong></blockquote>
@@ -66,8 +75,8 @@ chmod +x install_macos.sh
 <p><code>install_macos.sh</code> Homebrew, Python 3, FFmpeg ve BlackHole 2ch&#x27;yi otomatik kurar, <code>.venv</code> oluşturur, <code>byk1lla Soundpad Studio.app</code> uygulamasını derleyip otomatik açar.</p>
 <h3>Windows 10/11</h3>
 <ol>
-<li>Repoyu indirin ve **<code>install_windows.bat</code>** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).</li>
-<li>Discord / Roblox / OBS&#x27;e ses göndermek için <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a> kurup uygulama içinden <strong>Otomatik Kur (Auto-Setup)</strong> butonuna basın.</li>
+<li>Repoyu indirin ve <strong><code>install_windows.bat</code></strong> dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).</li>
+<li>Discord / Roblox / OBS&#x27;e ses göndermek için <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a> kurup uygulama içinden <strong>Otomatik Diz</strong> butonuna basın.</li>
 </ol>
 <h3>Linux (PipeWire / PulseAudio)</h3>
 <div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
@@ -95,14 +104,14 @@ chmod +x install_linux.sh
 <li><strong>🎛 DJ Mix Modu:</strong> Yan yana <strong>Deck A | Deck B</strong> çift DJ masasına dönüşür:</li>
 <li><strong>Sürükle-Bırak:</strong> Arama, Beğenilenler veya Playlistlerden herhangi bir şarkıyı tutup <strong>Deck A</strong> veya <strong>Deck B</strong> dikdörtgenine bırak.</li>
 <li><strong>Sadece Bana (CUE) vs. ON AIR (Mic):</strong> Deck A Discord&#x27;da canlı çalarken, Deck B&#x27;yi <strong>Sadece Bana (CUE)</strong> modunda kulaklığında dinleyip hazırla; tam zamanı gelince <strong>ON AIR</strong> açıp yayına ver!</li>
-<li><strong>Tek Tıkla Yumuşak Geçiş:</strong> Sürüklemekle uğraşmadan **<code>◄ A (3s)</code><strong>, </strong><code>50/50</code><strong> veya </strong><code>B ► (3s)</code>** butonlarıyla 3 saniyede pürüzsüz geçiş yap.</li>
-<li><strong>CUE Noktası &amp; Dakika Atlama:</strong> <code>-10s / -5s / +5s / +10s</code>, <code>mm:ss</code> tam saniye girişi ve **<code>CUE</code> / <code>▶ CUE</code>** ile anında drop noktasına dön.</li>
+<li><strong>Tek Tıkla Yumuşak Geçiş:</strong> Sürüklemekle uğraşmadan <strong><code>◄ A (3s)</code><strong>, </strong><code>50/50</code><strong> veya </strong><code>B ► (3s)</code></strong> butonlarıyla 3 saniyede pürüzsüz geçiş yap.</li>
+<li><strong>CUE Noktası &amp; Dakika Atlama:</strong> <code>-10s / -5s / +5s / +10s</code>, <code>mm:ss</code> tam saniye girişi ve <strong><code>CUE</code> / <code>▶ CUE</code></strong> ile anında drop noktasına dön.</li>
 </ul>
 <hr />
 <h2>4. Auto-Mix (Playlist Mixleme)</h2>
 <ol>
 <li><strong>Beğenilenler</strong> veya herhangi bir <strong>Spotify Playlist</strong>&#x27;ini aç.</li>
-<li><em>Baştan Çal</em> yanındaki **<code>🎛 Playlisti Mixle</code>** butonuna bas.</li>
+<li><em>Baştan Çal</em> yanındaki <strong><code>🎛 Playlisti Mixle</code></strong> butonuna bas.</li>
 <li>Auto-DJ otomatik olarak:</li>
 </ol>
 <ul>
@@ -114,27 +123,27 @@ chmod +x install_linux.sh
 <h2>5. Canlı Mix Kaydetme &amp; Animasyonlu DJ Mix Video Çıktısı (<code>9:16</code> &amp; <code>16:9</code>)</h2>
 <p><strong>DJ Mix Modu</strong>&#x27;nda crossfader&#x27;ın hemen altında:</p>
 <ol>
-<li>**<code>MP3</code><strong> veya </strong><code>WAV</code><strong> seç; istersen </strong><code>+ Mik</code>** işaretleyip mikrofon efektlerini de kayda dahil et.</li>
-<li>**<code>● MİXİ KAYDET</code><strong> ile kaydı başlat, </strong><code>■ DURDUR</code>** ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (<code>.mixmeta.json</code>) yanına kaydedilir.</li>
-<li>**<code>9:16</code><strong> (Reels / TikTok / Shorts) veya </strong><code>16:9</code><strong> (YouTube / Discord) seçip </strong><code>🎬 Video Al</code>** butonuna bas:</li>
+<li><strong><code>MP3</code><strong> veya </strong><code>WAV</code><strong> seç; istersen </strong><code>+ Mik</code></strong> işaretleyip mikrofon efektlerini de kayda dahil et.</li>
+<li><strong><code>● MİXİ KAYDET</code><strong> ile kaydı başlat, </strong><code>■ DURDUR</code></strong> ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (<code>.mixmeta.json</code>) yanına kaydedilir.</li>
+<li><strong><code>9:16</code><strong> (Reels / TikTok / Shorts) veya </strong><code>16:9</code><strong> (YouTube / Discord) seçip </strong><code>🎬 Video Al</code></strong> butonuna bas:</li>
 </ol>
 <ul>
 <li><strong>3D Yazı-Tura Kapak Geçişi:</strong> Crossfader Deck A&#x27;dan Deck B&#x27;ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.</li>
 <li><strong>48 Bant FFT Spektrum:</strong> Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.</li>
 </ul>
 <ol>
-<li>Hazır olunca yeşil **<code>▶</code><strong> butonuyla MP4 videoyu direkt aç, ya da </strong><code>📁 Klasör</code>** ile <code>~/Music/SoundpadStudio_Mixes/</code> klasörüne git.</li>
+<li>Hazır olunca yeşil <strong><code>▶</code><strong> butonuyla MP4 videoyu direkt aç, ya da </strong><code>📁 Klasör</code></strong> ile <code>~/Music/SoundpadStudio_Mixes/</code> klasörüne git.</li>
 </ol>
 <hr />
 <h2>6. Streamer Elements: Canlı OBS / SIGIL Overlay &amp; SheekBot</h2>
-<p>Üst bardan **<code>📺 Streamer Elements</code>** sekmesine geç:</p>
+<p>Üst bardan <strong><code>📺 Streamer Elements</code></strong> sekmesine geç:</p>
 <ul>
-<li>**Canlı Yayın Overlay (<code>http://127.0.0.1:18492/overlay</code>):**</li>
+<li><strong>Canlı Yayın Overlay (<code>http://127.0.0.1:18492/overlay</code>):</strong></li>
 <li><strong>OBS Studio</strong> veya <strong>SIGIL</strong>&#x27;e <strong>Browser Source</strong> (<code>600 × 170</code>, <code>60 FPS</code>, şeffaf arka plan) olarak ekle.</li>
 <li>Dönen vinil plak, beat&#x27;e göre zıplayan albüm kapağı, Deck A → B arası canlı 3D yazı-tura dönüşü ve ses spektrumu gösterir.</li>
 <li>Tarayıcıda önizlemek için <code>?bg=dark&amp;always=1</code> parametresini kullanabilirsin.</li>
 <li><strong>SheekBot Canlı Yayın Entegrasyonu (Twitch / Kick / YouTube):</strong></li>
-<li><strong>Ayarlar → Entegrasyonlar</strong> kısmından dinleme yetkili SheekBot **app token (<code>sbk_...</code>)<strong> girip </strong>Kaydet &amp; Doğrula**&#x27;ya bas.</li>
+<li><strong>Ayarlar → Entegrasyonlar</strong> kısmından dinleme yetkili SheekBot <strong>app token (<code>sbk_...</code>)<strong> girip </strong>Kaydet &amp; Doğrula</strong>&#x27;ya bas.</li>
 <li><strong>Sesleri İndir</strong> ile SheekBot&#x27;un 72 hazır sesini yereline indir; izleyiciler port açmadan <code>!pad &lt;ses&gt;</code> ve <code>!fx &lt;efekt&gt;</code> tetikleyebilsin.</li>
 </ul>
 <hr />
@@ -142,7 +151,7 @@ chmod +x install_linux.sh
 <p>!<a href="screenshots/tr/settings-modal.png">Soundpad Studio Türkçe Ayarlar</a></p>
 <ul>
 <li>Spotify Beğenilenler ve Playlistlerin için <strong>Client ID / Client Secret</strong> bilgilerini buradan güvenle girebilirsin (yalnızca yerel <code>config.json</code> dosyasında <code>0600</code> izinle saklanır).</li>
-<li>Ses cihazı değiştirdiğinde <strong>Ses Akışlarını Sıfırla</strong> veya <strong>Otomatik Kur</strong> butonlarını kullanabilirsin.</li>
+<li>Ses cihazı değiştirdiğinde <strong>Ses Akışlarını Sıfırla</strong> veya <strong>Otomatik Diz</strong> butonlarını kullanabilirsin.</li>
 </ul>
 <hr />
 <h2>7. Video Rehberler (Yakında)</h2>
@@ -155,20 +164,33 @@ chmod +x install_linux.sh
       <div class="doc-pager"><a class="pager-card" href="user-guide"><span>← PREVIOUS</span><strong>User Guide (EN)</strong></a><a class="pager-card" style="text-align:right;" href="changelog"><span>NEXT →</span><strong>Changelog</strong></a></div>
     </div>
   </main>
-  <script>
-    function filterDocs(q) {
-      const term = (q || '').toLowerCase();
-      document.querySelectorAll('.doc-nav-link').forEach((a) => {
-        a.style.display = a.textContent.toLowerCase().includes(term) ? 'block' : 'none';
-      });
-    }
-    function copyCodeBlock(btn) {
-      const code = btn.parentElement.querySelector('code')?.textContent || '';
-      navigator.clipboard.writeText(code);
-      btn.textContent = 'COPIED ✓';
-      setTimeout(() => btn.textContent = 'COPY', 1500);
-    }
-  </script>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="../tr/dj-mikser">DJ mikser</a>
+      <a href="../tr/mikrofon-efektleri">Mikrofon efektleri</a>
+      <a href="../tr/muzik-efektleri">Müzik efektleri</a>
+      <a href="../tr/yayinci-kurulumu">Yayıncılık</a>
+      <a href="../tr/kayit-ve-video">Kayıt ve video</a>
+      <a href="../docs/user-guide-tr" aria-current="page">Kılavuz</a>
+      <a href="../tr/sorun-giderme">Sorun giderme</a>
+      <a href="../docs/changelog">Yama notları</a>
+      <a href="../docs/roadmap">Yol haritası</a>
+      <a href="../docs/support">Destek</a>
+      <a href="../docs/security">Güvenlik</a>
+      <a href="../docs/license">Lisans</a>
+      <a href="../docs/third-party-notices">Üçüncü taraf bildirimleri</a>
+      <a href="../docs/contributing">Katkı</a>
+      <a href="../docs/code-of-conduct">Davranış kuralları</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <!-- /base:foot -->
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
