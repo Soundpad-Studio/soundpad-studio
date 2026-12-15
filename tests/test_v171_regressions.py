@@ -35,7 +35,8 @@ function mk() {
 }
 const byId = id => els[id] || (els[id] = mk());
 const win = {addEventListener() {}, innerWidth: 1000, innerHeight: 800, location: {origin: 'http://x', search: ''}, open() {}};
-const ctx = {window: win, console, URLSearchParams, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, btoa,
+const asked = [];
+const ctx = {window: win, confirm: m => { asked.push(m); return asked.length > 1; }, console, URLSearchParams, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, btoa,
   navigator: {}, localStorage: {getItem: () => null, setItem() {}}, location: win.location, requestAnimationFrame() {},
   document: {getElementById: byId, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, createElement: mk,
              documentElement: mk(), body: mk(), activeElement: null},
@@ -59,7 +60,10 @@ for (const [name, st] of Object.entries(states)) {
   if (name === 'rename') { byId('renameInput').value = 'yeni'; fire('soundsGrid', 'keydown', undefined, {id: 'renameInput'}); }
   else { fire('musicListGrid', 'click'); fire('soundsGrid', 'click', 'play'); }
 }
-console.log(JSON.stringify({out, calls}));
+fire('soundsGrid', 'click', 'delete');  // ilk soruya hayır, ikinciye evet
+const afterNo = calls.filter(c => c[0] === '/delete').length;
+fire('soundsGrid', 'click', 'delete');
+console.log(JSON.stringify({out, calls, asked, afterNo}));
 """
 
 
@@ -111,6 +115,13 @@ class WebUiEscapingTests(unittest.TestCase):
             ["/rename", {"filename": fn, "label": "yeni"}],
         ):
             self.assertIn(want, calls)
+
+    def test_clip_is_deleted_only_after_confirmation(self):
+        res = self._run(APOSTROPHE)
+        self.assertEqual(len(res["asked"]), 2)
+        self.assertIn(APOSTROPHE, res["asked"][0])
+        self.assertEqual(res["afterNo"], 0)
+        self.assertEqual([c for c in res["calls"] if c[0] == "/delete"], [["/delete", {"filename": APOSTROPHE + ".mp3"}]])
 
 
 class EngineRegressionTests(unittest.TestCase):

@@ -608,6 +608,7 @@ final class StudioStore: ObservableObject {
     @Published var seekDraft: Double = 0.0
     @Published var hotkeyDrafts: [String: String] = [:]
     @Published var editingClipName: String? = nil
+    @Published var confirmingDeleteOf: String? = nil
     @Published var clipNameDraft: String = ""
     @Published var capturingHotkeyFor: String? = nil
     @Published var capturingStopHotkey: Bool = false
@@ -1151,15 +1152,24 @@ struct SoundCardView: View {
                     }
                 }
 
-                Button(action: {
-                    store.post("delete", payload: ["filename": fname])
-                }) {
+                Button(action: { store.confirmingDeleteOf = fname }) {
                     Image(systemName: "trash")
                         .font(.caption2)
                         .foregroundColor(.red.opacity(0.85))
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 4)
+                .confirmationDialog(
+                    store.tr("Delete this clip permanently?", "Bu klip kalıcı olarak silinsin mi?"),
+                    isPresented: Binding(get: { store.confirmingDeleteOf == fname }, set: { if !$0 { store.confirmingDeleteOf = nil } })
+                ) {
+                    Button(store.tr("Delete", "Sil"), role: .destructive) {
+                        store.post("delete", payload: ["filename": fname])
+                    }
+                    Button(store.tr("Cancel", "Vazgeç"), role: .cancel) {}
+                } message: {
+                    Text(store.tr("The file is removed from disk: ", "Dosya diskten kaldırılır: ") + fname)
+                }
             }
         }
         .padding(12)

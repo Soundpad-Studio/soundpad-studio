@@ -752,6 +752,7 @@ let clipItems = [];
 
 const I18N = {
   en: {
+    confirmDelete: "Delete this clip permanently? The file is removed from disk.",
     configWarn: "⚠ config.json could not be read, default settings are loaded. Your old file is kept as:",
     overlap: "Overlap", addAudio: "Add Audio / MP4", autoQueue: "Auto Queue", liveFollow: "Follow External Spotify",
     search: "Search", liked: "Liked Songs", playlists: "My Playlists", playlistsShort: "Playlists", playAll: "Play All",
@@ -778,6 +779,7 @@ const I18N = {
     soundpadClips: "SOUNDPAD CLIPS"
   },
   tr: {
+    confirmDelete: "Bu klip kalıcı olarak silinsin mi? Dosya diskten kaldırılır.",
     configWarn: "⚠ config.json okunamadı, varsayılan ayarlar yüklendi. Eski dosyanın adı:",
     overlap: "Üst üste çal", addAudio: "Ses / MP4 Ekle", autoQueue: "Otomatik sıra", liveFollow: "Harici Spoti takip",
     search: "Ara", liked: "Beğenilenler", playlists: "Playlistlerim", playlistsShort: "Playlistler", playAll: "Baştan Çal",
@@ -1562,7 +1564,7 @@ const CLIP_ACTIONS = {
   'rename-save': saveRename,
   'hotkey': startCaptureKey,
   'hotkey-clear': fn => api('hotkey', {filename: fn, hotkey: ''}),
-  'delete': fn => api('delete', {filename: fn}),
+  'delete': fn => { if (confirm(I18N[lang].confirmDelete + '\n\n' + ((state.labels || {})[fn] || fn))) api('delete', {filename: fn}); },
 };
 const soundsGrid = document.getElementById('soundsGrid');
 soundsGrid.addEventListener('click', e => {
