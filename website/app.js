@@ -97,7 +97,7 @@
     q3: "Gerçek zamanlı Auto-Tune nasıl çalışıyor?",
     a3: "<code>LiveMicDSP</code>, perdeni her ses bloğunda birkaç kez ölçer, en yakın C Majör / A Minör notasına oturtur ve sesi tam periyotlarla kaydırır; böylece ses çiftlenmez. Miktar ayarı ne kadar sert oturacağını belirler.",
     q4: "Twitch ve Kick izleyicileri klipleri nasıl tetikliyor?",
-    a4: "Ayarlar’a SheekBot token’ını gir; canlı <code>!pad</code> ve <code>!fx</code> olayları giden HTTPS bağlantısıyla gelir, modemde port açman gerekmez.",
+    a4: "Ayarlar’a <a href=\"https://sheekbot.com\" target=\"_blank\" rel=\"noopener\">SheekBot</a> token’ını gir; canlı <code>!pad</code> ve <code>!fx</code> olayları giden HTTPS bağlantısıyla gelir, modemde port açman gerekmez.",
     l1t: "GNU GPL-3.0 LİSANSI",
     l1d: "Ücretsiz ve açık kaynak copyleft lisans. İncele, çatalla, özgürce dağıt.",
     l2t: "GÜVENLİK VE GİZLİLİK",
@@ -479,8 +479,8 @@
     sheekbot: {
       titleEn: 'SheekBot Live SSE Chat Triggers',
       titleTr: 'SheekBot Canlı SSE Chat Tetikleyicileri',
-      descEn: 'Connect Twitch, Kick, or YouTube channel-point rewards and chat commands (!pad, !fx) over outbound HTTPS SSE—no router port forwarding required. Supports Last-Event-ID replay.',
-      descTr: 'Twitch, Kick veya YouTube kanal puanı ödüllerini ve chat komutlarını (!pad, !fx) port açmadan giden HTTPS SSE üzerinden bağla. Last-Event-ID ile kaçan tetiklemeleri yakalar.',
+      descEn: 'Connect Twitch, Kick, or YouTube channel-point rewards and chat commands (!pad, !fx) over outbound HTTPS SSE—no router port forwarding required. Supports Last-Event-ID replay. Get a token at <a href="https://sheekbot.com" target="_blank" rel="noopener" style="color:var(--orange);">SheekBot</a>.',
+      descTr: 'Twitch, Kick veya YouTube kanal puanı ödüllerini ve chat komutlarını (!pad, !fx) port açmadan giden HTTPS SSE üzerinden bağla. Last-Event-ID ile kaçan tetiklemeleri yakalar. Token için: <a href="https://sheekbot.com" target="_blank" rel="noopener" style="color:var(--orange);">SheekBot</a>.',
       code: `# SheekBot App Stream Endpoint\nGET https://sheekbot.com/api/app/v1/stream\nAuthorization: Bearer sbk_<43_CHAR_TOKEN>\nLast-Event-ID: <OPTIONAL_EVENT_ID>\n\n# Example Chat / Reward Triggers:\n!pad airhorn        -> Plays local or imported sheekbot_airhorn.mp3\n!fx autotune        -> Applies temporary Auto-Tune FX to mic\n!fx darth_vader     -> Applies Darth Vader FX for configured duration`
     },
     spotify: {

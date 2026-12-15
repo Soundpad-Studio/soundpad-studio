@@ -5,6 +5,7 @@
 ## Quick Facts
 - **Website:** https://soundpad-studio.github.io/
 - **Source Code:** https://github.com/Soundpad-Studio/soundpad-studio
+- **Chat bot integration:** SheekBot (Twitch, Kick, YouTube), https://sheekbot.com
 - **License:** GNU GPL-3.0 (Free & Open Source)
 - **Platforms:** macOS 14+ (Native SwiftUI + BlackHole 2ch), Windows 10/11 (Desktop Web UI + VB-Cable/WASAPI), Linux (Desktop Web UI + PipeWire/PulseAudio)
 - **Audio Engine:** Python 3.10+, Spotify Pedalboard, NumPy, SoundDevice (`44.1 kHz` / `48 kHz` auto-resampling), local loopback server on `127.0.0.1:18492`
