@@ -3266,7 +3266,6 @@ def _smooth_crossfade(
     start_val: float,
     end_val: float,
     duration_sec: float = 7.0,
-    respect_automix_stop: bool = True,
     cancel_check=None,
 ) -> bool:
     """25 Hz S-curve smooth crossfade — never mutates Pedalboard PitchShift mid-fade (zero clicks)."""
@@ -3274,8 +3273,6 @@ def _smooth_crossfade(
     steps = max(15, int(round(duration_sec / step_dt)))
     for i in range(1, steps + 1):
         if stop_event.is_set():
-            return False
-        if respect_automix_stop and automix_stop_event.is_set():
             return False
         if cancel_check is not None and cancel_check():
             return False
@@ -3302,12 +3299,12 @@ def _deck_remaining_sec(deck: str) -> float:
     return dur - pos if dur > 15.0 else 999.0
 
 
-def _automix_worker():
+def _automix_worker(stop_ev):
     global automix_active, automix_index, automix_lead, automix_status, music_paused, deck_b_paused
     loaded = False  # sıradaki parça öbür deck'te bekletiliyor mu
     fails = 0       # üst üste açılamayan parça
     try:
-        while not automix_stop_event.is_set() and not stop_event.is_set():
+        while not stop_ev.is_set() and not stop_event.is_set():
             lead = automix_lead
             next_deck = "B" if lead == "A" else "A"
             next_q = deck_b_pcm_queue if next_deck == "B" else music_pcm_queue
@@ -3319,8 +3316,12 @@ def _automix_worker():
 
             if not loaded:
                 if force or remaining <= AUTOMIX_PRELOAD_SEC:
-                    automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
-                    _play_track_on_deck(next_deck, next_tr, hold=True)
+                    # Deck'lere yalnız kilit altında ve durdurulmadıysak dokun: stop ile yarışmasın
+                    with automix_lock:
+                        if stop_ev.is_set():
+                            break
+                        automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
+                        _play_track_on_deck(next_deck, next_tr, hold=True)
                     loaded = True
                     continue
             elif deck_state[next_deck] == "failed":
@@ -3328,46 +3329,53 @@ def _automix_worker():
                 loaded = False
                 log_engine(f"Auto-Mix: açılamadı, atlanıyor: {next_tr.get('title', '')}")
                 if fails >= len(automix_tracks):
-                    automix_status = "Auto-Mix durdu: listedeki hiçbir şarkı açılamadı."
-                    log_engine(automix_status)
+                    with automix_lock:
+                        if not stop_ev.is_set():
+                            automix_status = "Auto-Mix durdu: listedeki hiçbir şarkı açılamadı."
+                            log_engine(automix_status)
                     break
                 continue
             elif (next_q.qsize() >= DECK_REBUFFER_BLOCKS or deck_state[next_deck] == "done") and (
                 force or (not lead_paused and remaining <= AUTOMIX_FADE_AT_SEC)
             ):
-                automix_force_next.clear()
                 bpm_in = _estimate_bpm_from_queue(next_q)
-                automix_status = f"Auto-DJ Yumuşak Geçiş: Deck {lead} → Deck {next_deck} ({int(bpm_in)} BPM)"
-                log_engine(automix_status)
-                if next_deck == "A":
-                    music_paused = False
-                else:
-                    deck_b_paused = False
-                deck_hold[next_deck] = False
+                with automix_lock:
+                    if stop_ev.is_set():
+                        break
+                    automix_force_next.clear()
+                    automix_status = f"Auto-DJ Yumuşak Geçiş: Deck {lead} → Deck {next_deck} ({int(bpm_in)} BPM)"
+                    log_engine(automix_status)
+                    if next_deck == "A":
+                        music_paused = False
+                    else:
+                        deck_b_paused = False
+                    deck_hold[next_deck] = False
                 _smooth_crossfade(
                     0.0 if lead == "A" else 1.0,
                     1.0 if lead == "A" else 0.0,
                     duration_sec=min(7.0, max(0.6, remaining)),
-                    respect_automix_stop=True,
+                    cancel_check=stop_ev.is_set,
                 )
-                if automix_stop_event.is_set():
-                    break
-                if lead == "A":
-                    stop_music_stream(clear_track_id=False)
-                else:
-                    stop_deck_b_stream(clear_info=False)
-                automix_lead = next_deck
-                automix_index = next_idx
+                with automix_lock:
+                    if stop_ev.is_set():
+                        break
+                    if lead == "A":
+                        stop_music_stream(clear_track_id=False)
+                    else:
+                        stop_deck_b_stream(clear_info=False)
+                    automix_lead = next_deck
+                    automix_index = next_idx
+                    automix_status = f"Auto-DJ (Deck {automix_lead} • {int(bpm_in)} BPM): {next_tr.get('title', '')[:28]}"
                 loaded, fails = False, 0
-                automix_status = f"Auto-DJ (Deck {automix_lead} • {int(bpm_in)} BPM): {next_tr.get('title', '')[:28]}"
             time.sleep(0.5)
     finally:
         with automix_lock:
-            automix_active = False
+            if automix_stop_event is stop_ev:  # yeni bir Auto-Mix başladıysa onunkini kapatma
+                automix_active = False
 
 
 def start_playlist_automix():
-    global automix_active, automix_tracks, automix_index, automix_lead, automix_status
+    global automix_active, automix_tracks, automix_index, automix_lead, automix_status, automix_stop_event
     items = list(track_list)
     if len(items) < 2:
         automix_status = "Auto-Mix için listede en az 2 şarkı olmalı."
@@ -3375,11 +3383,13 @@ def start_playlist_automix():
     stop_playlist_automix()
     if config.get("shuffle_mode", False):
         random.shuffle(items)
+    stop_ev = threading.Event()
     with automix_lock:
+        automix_stop_event.set()
+        automix_stop_event = stop_ev
         automix_tracks = items
         automix_index = 0
         automix_lead = "A"
-        automix_stop_event.clear()
         automix_force_next.clear()
         automix_active = True
         automix_status = f"Auto-Mix (Deck A): {items[0].get('title', '')[:32]}"
@@ -3391,7 +3401,7 @@ def start_playlist_automix():
         config["crossfader"] = 0.0
     save_config()
     _play_track_on_deck("A", items[0])
-    threading.Thread(target=_automix_worker, daemon=True).start()
+    threading.Thread(target=_automix_worker, args=(stop_ev,), daemon=True).start()
     log_engine(f"Playlist Auto-Mix başladı ({len(items)} şarkı)")
     return True
 
@@ -3399,10 +3409,15 @@ def start_playlist_automix():
 def stop_playlist_automix():
     global automix_active, automix_status
     automix_stop_event.set()
-    automix_force_next.clear()
     with automix_lock:
+        automix_force_next.clear()
         automix_active = False
         automix_status = ""
+        # Henüz duyulmamış ön yüklemeyi de kaldır
+        if deck_hold["A"]:
+            stop_music_stream(clear_track_id=True)
+        if deck_hold["B"]:
+            stop_deck_b_stream(clear_info=True)
 
 
 def _parse_ts_sec(raw) -> Optional[float]:
@@ -3521,7 +3536,6 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
                 0.0,
                 1.0,
                 duration_sec=fade_sec,
-                respect_automix_stop=False,
                 cancel_check=_is_cancelled,
             )
             if finished and not _is_cancelled():
@@ -4559,12 +4573,14 @@ class APIHandler(BaseHTTPRequestHandler):
                     active_sounds[:] = [s for s in active_sounds if s["name"] != safe]
         elif path == "/stop_all":
             cancel_smart_mix()
+            stop_playlist_automix()
             with audio_lock:
                 active_sounds.clear()
             stop_music_stream(clear_track_id=True)
             stop_deck_b_stream(clear_info=True)
         elif path == "/stop_music":
             cancel_smart_mix()
+            stop_playlist_automix()
             stop_music_stream(clear_track_id=True)
         elif path == "/deck_b_play":
             title = str(body.get("title", ""))[:200]
@@ -4597,6 +4613,7 @@ class APIHandler(BaseHTTPRequestHandler):
             deck_b_paused = target_paused
         elif path == "/deck_b_stop":
             cancel_smart_mix()
+            stop_playlist_automix()
             stop_deck_b_stream(clear_info=True)
         elif path == "/record_start":
             fmt = str(body.get("format", "wav")).strip().lower()
@@ -4643,7 +4660,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 return
             start_v = float(config.get("crossfader", 0.5))
             threading.Thread(
-                target=lambda: _smooth_crossfade(start_v, tgt, duration_sec=secs, respect_automix_stop=False),
+                target=lambda: _smooth_crossfade(start_v, tgt, duration_sec=secs),
                 daemon=True,
             ).start()
         elif path == "/deck_b_seek":

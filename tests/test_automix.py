@@ -4,6 +4,7 @@ import sys
 import threading
 import time
 import unittest
+import urllib.request
 from unittest import mock
 
 import numpy as np
@@ -20,6 +21,7 @@ class _Clock:
 
     def __init__(self):
         self.now = 1000.0
+        self.stopped = threading.Event()
 
     def time(self):
         return self.now
@@ -28,7 +30,7 @@ class _Clock:
 
     def sleep(self, sec):
         end = self.now + sec
-        while self.now < end and not eng.stop_event.is_set():
+        while self.now < end and not self.stopped.is_set():
             time.sleep(0.0005)
 
 
@@ -73,7 +75,7 @@ class AutoMixTests(unittest.TestCase):
 
         self.play_next = mock.Mock()
         for name, new in (
-            ("time", clock), ("stop_event", threading.Event()), ("_DeckReader", Reader), ("_pump_deck_audio", pump),
+            ("time", clock), ("stop_event", clock.stopped), ("_DeckReader", Reader), ("_pump_deck_audio", pump),
             ("play_next_in_list", self.play_next), ("save_config", mock.Mock()), ("auto_setup_devices", mock.Mock()),
             ("log_engine", mock.Mock()), ("_open_stream_with_sr", lambda inp, idx, ch, label: (None if inp else Out(), eng.SAMPLE_RATE)),
         ):
@@ -155,6 +157,38 @@ class AutoMixTests(unittest.TestCase):
         self.assertTrue(self._until(lambda: eng.automix_lead == "B", 160))
         self.assertEqual(self._first(1)[2], 0)
         self.play_next.assert_not_called()
+
+    def _post(self, path):
+        srv = eng.ThreadingHTTPServer(("127.0.0.1", 0), eng.APIHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                f"http://127.0.0.1:{srv.server_port}{path}", b"{}",
+                {"X-Studio-Token": eng.API_TOKEN, "Content-Type": "application/json"}), timeout=5).read()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_stop_buttons_also_stop_automix(self):
+        self._start((0, 70), (0, 70))
+        for path in ("/stop_all", "/stop_music", "/deck_b_stop"):
+            with self.subTest(path):
+                self.assertTrue(self._until(lambda: eng.deck_b_pcm_queue.qsize() > 100, 60))
+                self._post(path)
+                self.assertFalse(eng.automix_active)
+                self.assertEqual(eng.deck_state["B"], "stopped")
+                self.clock.sleep(60)
+                self.assertIsNone(self._first(1))
+                self.assertTrue(eng.start_playlist_automix())
+
+    def test_quick_off_on_leaves_one_worker(self):
+        self._start((0, 70), (0, 70))
+        for _ in range(5):
+            eng.stop_playlist_automix()
+            eng.start_playlist_automix()
+        self.clock.sleep(5)
+        self.assertEqual(len([t for t in threading.enumerate() if "_automix_worker" in t.name]), 1)
+        self.assertTrue(eng.automix_active)
 
 
 real = eng._play_track_on_deck
