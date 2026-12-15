@@ -55,7 +55,7 @@
       </div>
       <article class="doc-article"><h1>Soundpad Studio — Detaylı Kullanım Rehberi (Türkçe)</h1>
 <blockquote><strong>Dil:</strong> <a href="user-guide">English Guide (USER_GUIDE.md)</a> | <strong>Türkçe</strong></blockquote>
-<p><strong>Soundpad Studio v1.7.1</strong> için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!</p>
+<p><strong>Soundpad Studio v1.7.1</strong> için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!</p>
 <hr />
 <h2>1. Tek Tıkla Tak-Çalıştır Kurulum</h2>
 <h3>macOS 14+ (Native SwiftUI Uygulaması)</h3>
@@ -79,9 +79,9 @@ chmod +x install_linux.sh
 <p>!<a href="screenshots/tr/main-studio.png">Soundpad Studio Türkçe Ana Arayüz</a></p>
 <h3>Ses Akış Mimarisi</h3>
 <div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>flowchart LR
-    A[&quot;Deck A (Şarkı + 14 Müzik FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-DJ BPM Sync&quot;]
+    A[&quot;Deck A (Şarkı + 14 Müzik FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-Mix&quot;]
     B[&quot;Deck B (Mashup + Vokal/Beat EQ)&quot;] --&gt; CF
-    MIC[&quot;Mikrofon + 20 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Çift Hatlı Mikser&quot;]
+    MIC[&quot;Mikrofon + 21 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Çift Hatlı Mikser&quot;]
     PAD[&quot;Soundpad Klipleri + Kısayollar&quot;] --&gt; MIX
     CF --&gt; MIX
     MIX --&gt;|&quot;Kulaklık (OUT / CUE)&quot;| EAR[&quot;Sadece Senin Kulağın (Ön Dinleme)&quot;]
@@ -99,7 +99,7 @@ chmod +x install_linux.sh
 <li><strong>CUE Noktası &amp; Dakika Atlama:</strong> <code>-10s / -5s / +5s / +10s</code>, <code>mm:ss</code> tam saniye girişi ve **<code>CUE</code> / <code>▶ CUE</code>** ile anında drop noktasına dön.</li>
 </ul>
 <hr />
-<h2>4. BPM &amp; Pitch Uyumlu Auto-DJ (Playlist Mixleme)</h2>
+<h2>4. Auto-Mix (Playlist Mixleme)</h2>
 <ol>
 <li><strong>Beğenilenler</strong> veya herhangi bir <strong>Spotify Playlist</strong>&#x27;ini aç.</li>
 <li><em>Baştan Çal</em> yanındaki **<code>🎛 Playlisti Mixle</code>** butonuna bas.</li>
@@ -107,8 +107,8 @@ chmod +x install_linux.sh
 </ol>
 <ul>
 <li><strong>DJ Mix Modu</strong>&#x27;nu açar ve ilk şarkıyı <strong>Deck A</strong>&#x27;da başlatır.</li>
-<li>Şarkının bitimine 10 saniye kala (veya sen **<code>⏭ Şimdi Geç</code><strong> dediğinde) sıradaki şarkıyı </strong>Deck B**&#x27;ye yükler.</li>
-<li>İki şarkının <strong>BPM&#x27;ini tahmin edip</strong> gelen şarkının pitch&#x27;ini uyumlu hale getirir (<code>-3.5..+3.5 st</code>) ve 6 saniyelik yumuşak crossfade sırasında pitch&#x27;i doğal tonuna (<code>0.0 st</code>) kaydırır!</li>
+<li>Sıradaki şarkıyı bitişten yaklaşık 45 saniye önce <strong>Deck B</strong>'de hazırlar, 10 saniye kala (veya sen <code>⏭ Şimdi Geç</code> dediğinde) geçişi başlatır.</li>
+<li>İki şarkının <strong>BPM'ini tahmin edip gösterir</strong>; tempoyu ya da tonu eşitlemez. Çalan şarkının son saniyelerinde, en fazla 7 saniyelik yumuşak bir geçiş yapar.</li>
 </ul>
 <hr />
 <h2>5. Canlı Mix Kaydetme &amp; Animasyonlu DJ Mix Video Çıktısı (<code>9:16</code> &amp; <code>16:9</code>)</h2>
@@ -150,8 +150,8 @@ chmod +x install_linux.sh
 <blockquote></blockquote>
 <blockquote><strong>Planlanan Video Serisi:</strong></blockquote>
 <blockquote>1. <em>60 Saniyede Tak-Çalıştır Kurulum &amp; Discord/Roblox Ses Yönlendirme</em></blockquote>
-<blockquote>2. <em>DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-DJ BPM Mix</em></blockquote>
-<blockquote>3. <em>20 Mikrofon Efekti &amp; 14 Şarkı Efekti Canlı Demo</em></blockquote></article>
+<blockquote>2. <em>DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-Mix</em></blockquote>
+<blockquote>3. <em>21 Mikrofon Efekti &amp; 14 Şarkı Efekti Canlı Demo</em></blockquote></article>
       <div class="doc-pager"><a class="pager-card" href="user-guide"><span>← PREVIOUS</span><strong>User Guide (EN)</strong></a><a class="pager-card" style="text-align:right;" href="changelog"><span>NEXT →</span><strong>Changelog</strong></a></div>
     </div>
   </main>

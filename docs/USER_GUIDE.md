@@ -2,7 +2,7 @@
 
 > **Language:** **English** | [Türkçe Rehber (USER_GUIDE.tr.md)](USER_GUIDE.tr.md)
 
-Welcome to the complete visual guide for **Soundpad Studio v1.7.1**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-DJ BPM Beatmatching**, **Live Mix Recording (WAV/MP3)**, **20 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
+Welcome to the complete visual guide for **Soundpad Studio v1.7.1**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-Mix Playlists**, **Live Mix Recording (WAV/MP3)**, **21 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
 
 ---
 
@@ -39,9 +39,9 @@ chmod +x install_linux.sh
 ### Audio Signal Flow
 ```mermaid
 flowchart LR
-    A["Deck A (Music + 14 FX)"] --> CF["Crossfader / Auto-DJ BPM Sync"]
+    A["Deck A (Music + 14 FX)"] --> CF["Crossfader / Auto-Mix"]
     B["Deck B (Mashup + Vocal/Beat EQ)"] --> CF
-    MIC["Hardware Mic + 20 Pedalboard FX"] --> MIX["44.1 kHz Dual-Bus Mixer"]
+    MIC["Hardware Mic + 21 Pedalboard FX"] --> MIX["44.1 kHz Dual-Bus Mixer"]
     PAD["Soundpad Clips + Hotkeys"] --> MIX
     CF --> MIX
     MIX -->|"Headphones (OUT / CUE)"| EAR["Your Ears (Private CUE)"]
@@ -79,15 +79,15 @@ At the top-left of the Music section, switch anytime between:
 
 ---
 
-## 5. Auto-DJ Playlist Mixer (BPM Beatmatch & Pitch Glide)
+## 5. Auto-Mix a Playlist
 
 1. Open **Liked Songs** or any **Spotify Playlist**.
 2. Click **`🎛 Auto-Mix Playlist`** next to *Play All*.
 3. Soundpad Studio automatically:
    - Opens **DJ Mix Mode** and starts Track #1 on **Deck A**.
-   - With 10 seconds remaining (or immediately when you click **`⏭ Mix Next`**), loads Track #2 on **Deck B**.
-   - Estimates both tracks' **BPM** and pitch-matches the incoming track (`-3.5` to `+3.5 st`) so the tempos lock together.
-   - Performs a smooth **6-second crossfade** while gliding the incoming track's pitch gently back to `0.0 st`.
+   - Prepares Track #2 on **Deck B** about 45 seconds before the end and starts the fade with 10 seconds left (or when you click **`⏭ Mix Next`**).
+   - Estimates and shows both tracks' **BPM**. It does not change their tempo or pitch to match.
+   - Fades to the next track over the last seconds of the current one (up to **7 seconds**).
 
 ---
 
@@ -117,9 +117,9 @@ Switch to the **`📺 Streamer Elements`** tab at the top of the studio:
 
 ---
 
-## 7. Live Mic FX (20 Presets) & Music FX (14 Presets)
+## 7. Live Mic FX (21 Presets) & Music FX (14 Presets)
 
-- **20 Mic FX Presets:** `Clean`, `Studio Reverb`, `Bath Echo`, `Police Radio`, `Megaphone`, `Toaster`, `Robot`, `Alien`, `Deep Voice`, `Demon`, `Chipmunk`, `Helium`, `Cave`, `Stadium`, `Darth Vader`, `Ghost`, `Telephone`, `Giant / Titan`, `Cyberpunk`, `Podcast Pro`.
+- **21 Mic FX Presets:** `Clean`, `Studio Reverb`, `Bath Echo`, `Police Radio`, `Megaphone`, `Toaster`, `Robot`, `Alien`, `Deep Voice`, `Demon`, `Chipmunk`, `Helium`, `Cave`, `Stadium`, `Darth Vader`, `Ghost`, `Telephone`, `Giant / Titan`, `Cyberpunk`, `Podcast Pro`, `Auto-Tune`.
 - **14 Music FX Presets:** `Clean`, `Slowed + Reverb`, `Nightcore`, `Bass Boost`, `Underwater`, `8D Audio`, `Lo-Fi Radio`, `Concert Hall`, `Vaporwave`, `Outside Club`, `Psychedelic`, `Mega Bass`, `Vintage Phone`, `Cathedral`.
 
 ---
@@ -148,5 +148,5 @@ Switch to the **`📺 Streamer Elements`** tab at the top of the studio:
 >
 > **Planned Demo Videos:**
 > 1. *60-Second One-Click Setup & Discord Routing (macOS / Windows / Linux)*
-> 2. *DJ Mix Mode: CUE Preview → ON AIR Drop + Auto-DJ BPM Beatmatching*
-> 3. *20 Live Voice Changer FX & 14 Music FX Showcase*
+> 2. *DJ Mix Mode: CUE Preview → ON AIR Drop + Auto-Mix Playlists*
+> 3. *21 Live Voice Changer FX & 14 Music FX Showcase*

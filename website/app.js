@@ -49,7 +49,7 @@
     n3: "03 // MÜZİK EFEKTLERİ",
     n4: "04 // YAYIN",
     n5: "05 // İÇERİK",
-    c1: "01 // MACOS NATIVE SWIFTUI — MİKSER, FX &amp; SOUNDBOARD",
+    c1: "01 // WEB ARAYÜZÜ (WIN/LINUX) — DJ MIX MODU &amp; MÜZİK EFEKTLERİ",
     c2: "02 // WEB ARAYÜZÜ (WIN/LINUX) — 21 MİKROFON EFEKTİ, AUTO-TUNE &amp; YÖNLENDİRME",
     c3: "03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE",
     c4: "04 // AYARLAR — SPOTIFY API, DSP &amp; MOTOR LOGLARI",
@@ -111,6 +111,27 @@
     f3: "YAMA NOTLARI",
     f4: "DAVRANIŞ KURALLARI",
     f5: "DESTEK",
+    f6: "SORUN GİDERME",
+    how: "Nasıl çalıştığına bak →",
+    hear: "Efektleri dinle →",
+    aT: "Buraya ne için geldin?",
+    a1h: "Yayın ya da arkadaşlarla oyun",
+    a1p: "Sesini, müziği ve klipleri Discord’a ve OBS’e gönder. Overlay ekle, sohbet ses tetiklesin.",
+    a1l: "DISCORD VE OBS’İ KUR →",
+    a2h: "Miks yapmak ya da söylemek",
+    a2p: "İki şarkıyı birleştir, kurmadan önce her efekti dinle, sonucu kaydedip videoya çevir.",
+    a2l: "DJ MİKSER SAYFASINI AÇ →",
+    a3h: "Üstüne bir şey yazmak",
+    a3p: "Stüdyoyu Stream Deck’ten ya da bir script’ten yerel HTTP API ile yönet. Kaynak kod GPL-3.0 ile açık.",
+    a3l: "YEREL API’YE BAK →",
+    q5: "Yayın duymadan şarkı hazırlayabilir miyim?",
+    a5: "Evet. O deck’te ON AIR’i kapat, Kulaklık’ı aç. ON AIR yapana kadar yalnız sen duyarsın. <a href=\"dj-mixer\" data-tr-href=\"tr/dj-mikser\">İki deck nasıl çalışır</a>",
+    q6: "Slowed ya da 8D sürümü kaydedebilir miyim?",
+    a6: "Evet. Efektler WAV ya da MP3 kaydına girer, ondan video da çıkarabilirsin. Canlı efektler tonu değiştirir, hızı değil. <a href=\"recording-video\" data-tr-href=\"tr/kayit-ve-video\">Kayıt ve video</a>",
+    q7: "İki şarkının BPM’ini eşitliyor mu?",
+    a7: "Hayır. BPM’i tahmin edip gösterir ve şarkılar arasında yumuşak geçer, ama tempolarını ya da tonlarını eşitlemez.",
+    q8: "Bir şey çalışmıyor, nereye bakayım?",
+    a8: "<a href=\"troubleshooting\" data-tr-href=\"tr/sorun-giderme\">Sorun giderme sayfasından</a> başla: ses gelmemesi, mikrofon, Discord, Bluetooth kulaklık ve Spotify girişi orada.",
   };
   // JS'in sonradan bastığı metinler
   const DYN = {
@@ -130,6 +151,10 @@
     btn.textContent = lang === 'en' ? 'TR' : 'EN';
     btn.setAttribute('aria-label', lang === 'en' ? 'Türkçe' : 'English');
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.innerHTML = label(el.dataset.i18n); });
+    document.querySelectorAll('[data-tr-href]').forEach((el) => {
+      el.dataset.enHref ??= el.getAttribute('href');
+      el.setAttribute('href', lang === 'tr' ? el.dataset.trHref : el.dataset.enHref);
+    });
     paintAudioButtons();
     window.updateDeckUi();
     window.setDevTab(curDevTab, document.querySelector('.dev-tab.active'));
@@ -215,7 +240,7 @@
     const now = audioCtx.currentTime;
     const cf = crossfaderVal / 100.0;
 
-    // Deck A: Warm Sade-inspired chord / bass | Deck B: Punchy MF DOOM / hip-hop lead
+    // Deck A: sıcak akor / bas | Deck B: sert hip-hop lead
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();

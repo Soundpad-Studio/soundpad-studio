@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streaming setup: Discord, OBS overlay and chat commands | Soundpad Studio</title>
+  <meta name="description" content="Send your microphone, music and sound clips to Discord and OBS with Soundpad Studio. Virtual cable settings for macOS, Windows and Linux, the OBS overlay and SheekBot chat commands." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/streaming" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/streaming" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/yayinci-kurulumu" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/streaming" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/streaming" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Streaming setup: Discord, OBS overlay and chat commands" />
+  <meta property="og:description" content="Send your microphone, music and sound clips to Discord and OBS with Soundpad Studio. Virtual cable settings for macOS, Windows and Linux, the OBS overlay and SheekBot chat commands." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/overlay-en.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Streaming setup", "item": "https://soundpad-studio.github.io/streaming"}]}</script>
+  <link rel="icon" type="image/png" href="assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="features.css" />
+</head>
+<body class="feat">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="f-head">
+    <div class="container f-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+      <div class="nav-actions">
+        <a class="pill-btn" href="tr/yayinci-kurulumu" hreflang="tr" lang="tr">Türkçe</a>
+        <a class="pill-btn go" href="./#installPanel">Download</a>
+      </div>
+    </div>
+    <nav class="container f-tabs" aria-label="Features"><a href="dj-mixer">DJ mixer</a><a href="mic-effects">Mic effects</a><a href="music-effects">Music effects</a><a href="streaming" aria-current="page">Streaming setup</a><a href="recording-video">Recording and video</a><a href="troubleshooting">Troubleshooting</a></nav>
+  </header>
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>From your desk to Discord and OBS</h1><p>One virtual cable carries your voice, music and sound clips to any app that accepts a microphone. Your headphones stay separate, so you can prepare things nobody else hears.</p></div></section>
+
+<section class="f-sec"><div class="container"><h2>The path your sound takes</h2><div class="f-route"><ul><li><b>Microphone</b><span>with voice effects</span></li><li><b>Deck A and B</b><span>with music effects</span></li><li><b>Soundboard</b><span>your clips</span></li></ul><div class="arr" aria-hidden="true">→</div><div class="hub"><b>Soundpad Studio</b><span>mixes everything on your computer</span></div><div class="arr" aria-hidden="true">→</div><ul><li class="out-a"><b>Headphones (OUT)</b><span>what you hear, cue included</span></li><li class="out-b"><b>Virtual cable (SEND)</b><span>what Discord, OBS and games hear</span></li></ul></div><figure class="f-shot ui"><img src="assets/shots/routing-en.webp" width="1600" height="180" loading="lazy" alt="The Audio Routing panel. The example shows a Mac." /><figcaption>The Audio Routing panel. The example shows a Mac.</figcaption></figure></div></section>
+<section class="f-sec"><div class="container"><h2>Choose the cable for your system</h2><div class="f-table" tabindex="0" role="region" aria-label="System"><table><thead><tr><th scope="col">System</th><th scope="col">Cable</th><th scope="col">SEND in the app</th><th scope="col">Input in Discord</th></tr></thead><tbody><tr><th scope="row">macOS</th><td>BlackHole 2ch</td><td>BlackHole 2ch</td><td>BlackHole 2ch</td></tr><tr><th scope="row">Windows</th><td>VB-Audio Virtual Cable</td><td>CABLE Input</td><td>CABLE Output</td></tr><tr><th scope="row">Linux</th><td>created by <code>start_linux.sh</code></td><td>Soundpad_SEND</td><td>Monitor of Soundpad_SEND</td></tr></tbody></table></div><p style="margin-top:22px">Full guides: <a href="docs/guide-macos">macOS</a>, <a href="docs/guide-windows">Windows</a>, <a href="docs/guide-linux">Linux</a>.</p></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Discord in four steps</h2><p>The same steps work for games and calls: pick the cable as the microphone there.</p></div><div><ol class="f-steps"><li><div>In Soundpad Studio set OUT to your headphones, MIC to your real microphone and SEND to the cable from the table. Turn the SEND line on.</div></li><li><div>In Discord open Settings, then Voice &amp; Video. Set Input Device to the cable.</div></li><li><div>Set Output Device to your real headphones, never to the cable.</div></li><li><div>Turn off Krisp noise suppression and echo cancellation. They treat music as noise and remove it.</div></li></ol></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>An overlay for OBS</h2><p>The overlay shows the current song, the active effect, the clip you just played and a spectrum. It has a transparent background.</p><p>Add a <strong>Browser Source</strong> in OBS with the address below and make it the size of your canvas.</p><p><code>http://127.0.0.1:18492/overlay</code></p><p>You can arrange the pieces in the app and copy the finished link, or write the options yourself.</p></div><div><figure class="f-shot"><img src="assets/shots/overlay-en.webp" width="1280" height="720" loading="lazy" alt="The overlay on a dark background. In OBS the background is transparent." /><figcaption>The overlay on a dark background. In OBS the background is transparent.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container"><h2>Arrange it, then copy the link</h2><figure class="f-shot ui"><img src="assets/shots/overlay-editor-en.webp" width="1600" height="742" loading="lazy" alt="The overlay editor in the app." /><figcaption>The overlay editor in the app.</figcaption></figure><div style="margin-top:28px"><div class="f-table" tabindex="0" role="region" aria-label="Option"><table><thead><tr><th scope="col">Option</th><th scope="col">Values</th></tr></thead><tbody><tr><th scope="row"><code>theme</code></th><td><code>glass</code>, <code>neon</code>, <code>gradient</code>, <code>dots</code>, <code>stripes</code>, <code>solid</code></td></tr><tr><th scope="row"><code>accent</code></th><td><code>auto</code>, <code>green</code>, <code>purple</code>, <code>cyan</code>, <code>rose</code>, <code>amber</code>, <code>white</code></td></tr><tr><th scope="row"><code>font</code></th><td><code>system</code>, <code>mono</code>, <code>rounded</code>, <code>serif</code></td></tr><tr><th scope="row"><code>x</code>, <code>y</code>, <code>scale</code></th><td>Position in pixels, size from 0.5 to 2</td></tr><tr><th scope="row"><code>vinyl</code>, <code>spec</code>, <code>prog</code>, <code>bounce</code></th><td><code>0</code> turns off the record, spectrum, progress bar or bounce</td></tr><tr><th scope="row"><code>always=1</code></th><td>Keeps the overlay visible when nothing plays</td></tr></tbody></table></div></div><p style="margin-top:20px">Example: <code>http://127.0.0.1:18492/overlay?theme=neon&amp;accent=cyan&amp;x=40&amp;y=40&amp;scale=1.2</code></p></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Let chat press the buttons</h2><p>With SheekBot, viewers can play a clip or change your voice from chat. The app connects outwards, so you do not open a port on your router.</p><p>Paste your app token (it starts with <code>sbk_</code>) in the SheekBot tab.</p></div><div><div class="f-table" tabindex="0" role="region" aria-label="Command"><table><thead><tr><th scope="col">Command</th><th scope="col">What happens</th></tr></thead><tbody><tr><th scope="row"><code>!pad airhorn</code></th><td>Plays the clip with that name from your own soundboard.</td></tr><tr><th scope="row"><code>!fx robot</code></th><td>Turns the effect on for 15 seconds, then puts your old voice back. The limit is 300 seconds.</td></tr></tbody></table></div><div class="f-note"><p>Commands can only play clips you already have. A command that arrives more than 8 seconds late is ignored.</p></div></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>The soundboard</h2><p>Load mp3, wav, ogg, flac or m4a files, or a video and the app takes the sound from it. A file can be up to 24 MB.</p><p>Give clips a single key, loop them or change their pitch. Six can play at once, and <strong>Esc</strong> stops them all. In the web interface the keys work while its window is in front.</p></div><div><figure class="f-shot ui"><img src="assets/shots/pads-en.webp" width="1600" height="410" loading="lazy" alt="The soundboard in the web interface." /><figcaption>The soundboard in the web interface.</figcaption></figure></div></div></section>
+    <div class="container f-next"><a class="big" href="recording-video"><span>Next</span>Recording and video</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
+  </main>
+  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="docs/user-guide">USER GUIDE</a><a href="docs/changelog">CHANGELOG</a><a href="docs/support">SUPPORT</a></div></div></footer>
+  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
+  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

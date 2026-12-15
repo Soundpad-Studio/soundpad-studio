@@ -11,6 +11,14 @@
 - **Voice FX (21 Presets):** Clean, Studio Reverb, Bath Echo, Police Radio, Megaphone, Toaster, Robot (Ring Mod), Alien, Deep Voice, Demon, Chipmunk, Helium, Cave, Stadium, Darth Vader, Ghost, Telephone, Giant/Titan, Cyberpunk, Podcast Pro, and Real-Time Auto-Tune (autocorrelation pitch detection + C Major/A Minor scale snap).
 - **Music FX (14 Presets):** Clean, Slowed + Reverb, Nightcore, Bass Boost, Underwater (LPF), 8D Surround, Lo-Fi Radio, Concert Hall, Vaporwave, Outside Club, Psychedelic, Mega Bass, Vintage Phone, Cathedral.
 
+## Feature Pages (EN / TR)
+- [DJ mixer](https://soundpad-studio.github.io/dj-mixer) / [DJ mikser](https://soundpad-studio.github.io/tr/dj-mikser)
+- [Mic effects](https://soundpad-studio.github.io/mic-effects) / [Mikrofon efektleri](https://soundpad-studio.github.io/tr/mikrofon-efektleri)
+- [Music effects](https://soundpad-studio.github.io/music-effects) / [Müzik efektleri](https://soundpad-studio.github.io/tr/muzik-efektleri)
+- [Streaming setup](https://soundpad-studio.github.io/streaming) / [Yayıncı kurulumu](https://soundpad-studio.github.io/tr/yayinci-kurulumu)
+- [Recording and video](https://soundpad-studio.github.io/recording-video) / [Kayıt ve video](https://soundpad-studio.github.io/tr/kayit-ve-video)
+- [Troubleshooting](https://soundpad-studio.github.io/troubleshooting) / [Sorun giderme](https://soundpad-studio.github.io/tr/sorun-giderme)
+
 ## Documentation & Guides
 - [macOS Setup Guide](https://soundpad-studio.github.io/docs/guide-macos)
 - [Windows Setup Guide](https://soundpad-studio.github.io/docs/guide-windows)

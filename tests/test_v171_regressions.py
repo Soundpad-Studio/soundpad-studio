@@ -229,6 +229,36 @@ class WebsiteDownloadTests(unittest.TestCase):
             self.assertNotIn("api.github.com", f.read())  # motorsuz DMG'ye yönlendiren kod
 
 
+class WebsiteFeaturePageTests(unittest.TestCase):
+    SITE = os.path.join(ROOT, "website")
+
+    def _pages(self):
+        for folder in ("", "tr"):
+            for name in sorted(os.listdir(os.path.join(self.SITE, folder))):
+                if name.endswith(".html"):
+                    with open(os.path.join(self.SITE, folder, name), encoding="utf-8") as f:
+                        yield folder, name, f.read()
+
+    def test_links_and_files_exist(self):
+        for folder, name, html in self._pages():
+            targets = re.findall(r'(?:href|src|poster|data-tr-href)="([^"]+)"', html)
+            targets += [f"/assets/demos/{d}.mp3" for d in re.findall(r'data-(?:fx|dry)="([^"]+)"', html)]
+            for target in targets:
+                path = target.split("#")[0]
+                if not path or re.match(r"[a-z]+:", path):
+                    continue
+                full = os.path.join(self.SITE, path[1:]) if path.startswith("/") else os.path.join(self.SITE, folder, path)
+                full = os.path.normpath(full)
+                found = os.path.isfile(full) or os.path.isfile(full + ".html") or os.path.isfile(os.path.join(full, "index.html"))
+                self.assertTrue(found, f"{folder}/{name}: {target}")
+
+    def test_every_mic_preset_has_a_demo_in_both_languages(self):
+        for page in ("mic-effects.html", "tr/mikrofon-efektleri.html"):
+            with open(os.path.join(self.SITE, page), encoding="utf-8") as f:
+                demos = set(re.findall(r'data-fx="mic-([^"]+)"', f.read()))
+            self.assertEqual(demos, eng.MIC_PRESETS - {"clean"}, page)
+
+
 class EngineLogTests(unittest.TestCase):
     def test_launcher_writes_the_log_the_engine_reads(self):
         self.assertEqual(launcher.LOG_PATH, eng.LOG_PATH)

@@ -145,13 +145,13 @@
           <div class="decks-pair">
             <div class="deck-unit on-a" id="deckUnitA">
               <div class="deck-meta"><span>DECK A</span><span style="color:#1fe38a;">ON AIR</span></div>
-              <div class="deck-name">Kiss of Life</div>
-              <div class="deck-sub">Sade • 1:12</div>
+              <div class="deck-name">Night Shift</div>
+              <div class="deck-sub">Demo Trio • 1:12</div>
             </div>
             <div class="deck-unit" id="deckUnitB">
               <div class="deck-meta"><span>DECK B</span><span id="deckBTag">CUE</span></div>
-              <div class="deck-name">Doomsday</div>
-              <div class="deck-sub">MF DOOM • 0:07</div>
+              <div class="deck-name">Neon Shore</div>
+              <div class="deck-sub">Sample Band • 0:07</div>
             </div>
           </div>
           <div class="xfader-box">
@@ -199,37 +199,72 @@
       </div>
     </div>
 
+    <!-- Üç giriş kapısı -->
+    <section id="start" class="section" style="padding-bottom:0;">
+      <div class="container">
+        <h2 class="sec-title" data-i18n="aT">What are you here to do?</h2>
+        <div class="guides-grid">
+          <a class="guide-card" href="streaming" data-tr-href="tr/yayinci-kurulumu">
+            <div>
+              <h3 data-i18n="a1h">Stream or play with friends</h3>
+              <p data-i18n="a1p">Send your voice, music and clips to Discord and OBS. Add an overlay and let chat trigger sounds.</p>
+            </div>
+            <span data-i18n="a1l" class="guide-link">SET UP DISCORD &amp; OBS →</span>
+          </a>
+          <a class="guide-card" href="dj-mixer" data-tr-href="tr/dj-mikser">
+            <div>
+              <h3 data-i18n="a2h">Mix or sing</h3>
+              <p data-i18n="a2p">Blend two songs, hear every effect before you install, record the result and turn it into a video.</p>
+            </div>
+            <span data-i18n="a2l" class="guide-link">OPEN THE DJ MIXER PAGE →</span>
+          </a>
+          <a class="guide-card" href="#developers">
+            <div>
+              <h3 data-i18n="a3h">Build on top of it</h3>
+              <p data-i18n="a3p">Control the studio from a Stream Deck or a script over the local HTTP API. The source is open under GPL-3.0.</p>
+            </div>
+            <span data-i18n="a3l" class="guide-link">SEE THE LOCAL API →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <!-- Bento Features -->
     <section id="features" class="section">
       <div class="container">
         <div class="sec-label" data-i18n="s1k">STUDIO ARCHITECTURE</div>
         <h2 class="sec-title" data-i18n="s1t">Built like hardware. Engineered for low-latency live audio.</h2>
         <div class="bento">
-          <article class="b-card wide">
+          <a class="b-card wide" href="dj-mixer" data-tr-href="tr/dj-mikser">
             <span data-i18n="n1" class="b-num">01 // DJ ENGINE</span>
             <h3 data-i18n="b1t">Dual-Deck DJ &amp; Smart Mix</h3>
             <p data-i18n="b1d">Load tracks onto Deck A &amp; B, preview privately in headphones (CUE), blend via Crossfader, or fire automated Smart Mix transitions.</p>
-          </article>
-          <article class="b-card wide">
+            <span class="guide-link" data-i18n="how">See how it works →</span>
+          </a>
+          <a class="b-card wide" href="mic-effects" data-tr-href="tr/mikrofon-efektleri">
             <span data-i18n="n2" class="b-num">02 // VOICE DSP</span>
             <h3 data-i18n="b2t">21 Mic FX + Live Auto-Tune</h3>
             <p data-i18n="b2d">Real-time autocorrelation pitch snap, Pedalboard reverb/chorus/echo, Robot ring-mod, Bitcrush, and Noise Gate.</p>
-          </article>
-          <article class="b-card">
+            <span class="guide-link" data-i18n="hear">Listen to the effects →</span>
+          </a>
+          <a class="b-card" href="music-effects" data-tr-href="tr/muzik-efektleri">
             <span data-i18n="n3" class="b-num">03 // MUSIC FX</span>
             <h3 data-i18n="b3t">14 Live Music FX</h3>
             <p data-i18n="b3d">Shape Spotify, YouTube, or local tracks live: Slowed + Reverb, Nightcore, 8D Surround, Bass Boost &amp; Underwater LPF.</p>
-          </article>
-          <article class="b-card">
+            <span class="guide-link" data-i18n="hear">Listen to the effects →</span>
+          </a>
+          <a class="b-card" href="streaming" data-tr-href="tr/yayinci-kurulumu">
             <span data-i18n="n4" class="b-num">04 // STREAMING</span>
             <h3 data-i18n="b4t">Streamer Elements &amp; SheekBot</h3>
             <p data-i18n="b4d">Drag-and-drop OBS/SIGIL overlay canvas plus Twitch/Kick/YouTube !pad &amp; !fx chat triggers with zero port forwarding.</p>
-          </article>
-          <article class="b-card">
+            <span class="guide-link" data-i18n="how">See how it works →</span>
+          </a>
+          <a class="b-card" href="recording-video" data-tr-href="tr/kayit-ve-video">
             <span data-i18n="n5" class="b-num">05 // CONTENT</span>
             <h3 data-i18n="b5t">3D Vinyl Mix Video Exporter</h3>
             <p data-i18n="b5d">Render 9:16 Shorts/Reels &amp; 16:9 YouTube MP4s with a 3D angled turntable, S-tonearm, picture-disc vinyl swap &amp; captions.</p>
-          </article>
+            <span class="guide-link" data-i18n="how">See how it works →</span>
+          </a>
         </div>
       </div>
     </section>
@@ -241,8 +276,8 @@
         <h2 class="sec-title" data-i18n="s2t">Native SwiftUI on macOS. Matching Desktop Web UI on Windows &amp; Linux.</h2>
         <div class="shots-grid">
           <div class="shot-card" data-cursor="ZOOM">
-            <img src="assets/main-studio.webp" width="2240" height="1852" alt="Soundpad Studio macOS Native SwiftUI Main Interface" loading="lazy" />
-            <div data-i18n="c1" class="shot-cap">01 // MACOS NATIVE SWIFTUI — MIXER, FX &amp; SOUNDBOARD</div>
+            <img src="assets/shots/studio-en.webp" width="1600" height="1653" alt="Soundpad Studio web interface in DJ Mix Mode with two decks and music effects" loading="lazy" />
+            <div data-i18n="c1" class="shot-cap">01 // WEB UI (WIN/LINUX) — DJ MIX MODE &amp; MUSIC FX</div>
           </div>
           <div class="shot-card" data-cursor="ZOOM">
             <img src="assets/webui-mic-autotune.png" width="1024" height="884" alt="Soundpad Studio Web UI 21 Mic FX with Live Auto-Tune and Audio Routing" loading="lazy" />
@@ -398,6 +433,22 @@ curl -X POST -H "X-Studio-Token: $TOKEN" \
             <h3 data-i18n="q4">How do Twitch &amp; Kick viewers trigger clips?</h3>
             <p data-i18n="a4">Connect your SheekBot token in Settings to receive live <code>!pad</code> and <code>!fx</code> SSE events over outbound HTTPS without opening any router ports.</p>
           </article>
+          <article class="faq-item">
+            <h3 data-i18n="q5">Can I prepare a song without my stream hearing it?</h3>
+            <p data-i18n="a5">Yes. Turn ON AIR off and Headphone on for that deck. Only you hear it until you switch it ON AIR. <a href="dj-mixer" data-tr-href="tr/dj-mikser">How the two decks work</a></p>
+          </article>
+          <article class="faq-item">
+            <h3 data-i18n="q6">Can I save a slowed or 8D version?</h3>
+            <p data-i18n="a6">Yes. Effects are part of the recording, as WAV or MP3, and you can export a video from it. Live effects change pitch, not speed. <a href="recording-video" data-tr-href="tr/kayit-ve-video">Recording and video</a></p>
+          </article>
+          <article class="faq-item">
+            <h3 data-i18n="q7">Does it match the BPM of two songs?</h3>
+            <p data-i18n="a7">No. It estimates and shows BPM, and fades between songs, but it does not change their tempo or key to match.</p>
+          </article>
+          <article class="faq-item">
+            <h3 data-i18n="q8">Something does not work. Where do I look?</h3>
+            <p data-i18n="a8">Start with the <a href="troubleshooting" data-tr-href="tr/sorun-giderme">troubleshooting page</a>: no sound, microphone, Discord, Bluetooth headphones and Spotify login are covered there.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -435,6 +486,7 @@ curl -X POST -H "X-Studio-Token: $TOKEN" \
       <div style="display:flex;gap:18px;flex-wrap:wrap;">
         <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a>
         <a data-i18n="f1" href="docs/user-guide">USER GUIDE</a>
+        <a data-i18n="f6" href="troubleshooting" data-tr-href="tr/sorun-giderme">TROUBLESHOOTING</a>
         <a data-i18n="f2" href="docs/roadmap">ROADMAP</a>
         <a data-i18n="f3" href="docs/changelog">CHANGELOG</a>
         <a data-i18n="f4" href="docs/code-of-conduct">CODE OF CONDUCT</a>

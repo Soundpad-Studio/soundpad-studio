@@ -55,7 +55,7 @@
       </div>
       <article class="doc-article"><h1>Soundpad Studio — Complete User Guide</h1>
 <blockquote><strong>Language:</strong> <strong>English</strong> | <a href="user-guide-tr">Türkçe Rehber (USER_GUIDE.tr.md)</a></blockquote>
-<p>Welcome to the complete visual guide for <strong>Soundpad Studio v1.7.1</strong>. This guide walks you through one-click installation, virtual audio routing, <strong>Normal Mode vs. DJ Mix Mode</strong>, <strong>Auto-DJ BPM Beatmatching</strong>, <strong>Live Mix Recording (WAV/MP3)</strong>, <strong>20 Mic FX</strong>, <strong>14 Music FX</strong>, and <strong>Soundpad shortcuts</strong>.</p>
+<p>Welcome to the complete visual guide for <strong>Soundpad Studio v1.7.1</strong>. This guide walks you through one-click installation, virtual audio routing, <strong>Normal Mode vs. DJ Mix Mode</strong>, <strong>Auto-Mix Playlists</strong>, <strong>Live Mix Recording (WAV/MP3)</strong>, <strong>21 Mic FX</strong>, <strong>14 Music FX</strong>, and <strong>Soundpad shortcuts</strong>.</p>
 <hr />
 <h2>1. One-Click Installation (&quot;Plug &amp; Play&quot;)</h2>
 <h3>macOS 14+ (Native SwiftUI App)</h3>
@@ -80,9 +80,9 @@ chmod +x install_linux.sh
 <p>!<a href="screenshots/main-studio.png">Soundpad Studio Main Window</a></p>
 <h3>Audio Signal Flow</h3>
 <div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>flowchart LR
-    A[&quot;Deck A (Music + 14 FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-DJ BPM Sync&quot;]
+    A[&quot;Deck A (Music + 14 FX)&quot;] --&gt; CF[&quot;Crossfader / Auto-Mix&quot;]
     B[&quot;Deck B (Mashup + Vocal/Beat EQ)&quot;] --&gt; CF
-    MIC[&quot;Hardware Mic + 20 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Dual-Bus Mixer&quot;]
+    MIC[&quot;Hardware Mic + 21 Pedalboard FX&quot;] --&gt; MIX[&quot;44.1 kHz Dual-Bus Mixer&quot;]
     PAD[&quot;Soundpad Clips + Hotkeys&quot;] --&gt; MIX
     CF --&gt; MIX
     MIX --&gt;|&quot;Headphones (OUT / CUE)&quot;| EAR[&quot;Your Ears (Private CUE)&quot;]
@@ -120,7 +120,7 @@ chmod +x install_linux.sh
 <li><strong>DJ Timestamps &amp; CUE Points:</strong> Nudge <code>-10s / -5s / +5s / +10s</code>, type <code>mm:ss</code> to jump instantly, and save/jump to your drop with **<code>SET CUE</code> / <code>▶ CUE</code>**.</li>
 </ul>
 <hr />
-<h2>5. Auto-DJ Playlist Mixer (BPM Beatmatch &amp; Pitch Glide)</h2>
+<h2>5. Auto-Mix a Playlist</h2>
 <ol>
 <li>Open <strong>Liked Songs</strong> or any <strong>Spotify Playlist</strong>.</li>
 <li>Click **<code>🎛 Auto-Mix Playlist</code>*<em> next to </em>Play All*.</li>
@@ -128,9 +128,9 @@ chmod +x install_linux.sh
 </ol>
 <ul>
 <li>Opens <strong>DJ Mix Mode</strong> and starts Track #1 on <strong>Deck A</strong>.</li>
-<li>With 10 seconds remaining (or immediately when you click **<code>⏭ Mix Next</code><strong>), loads Track #2 on </strong>Deck B**.</li>
-<li>Estimates both tracks&#x27; <strong>BPM</strong> and pitch-matches the incoming track (<code>-3.5</code> to <code>+3.5 st</code>) so the tempos lock together.</li>
-<li>Performs a smooth <strong>6-second crossfade</strong> while gliding the incoming track&#x27;s pitch gently back to <code>0.0 st</code>.</li>
+<li>Prepares Track #2 on <strong>Deck B</strong> about 45 seconds before the end and starts the fade with 10 seconds left (or when you click <code>⏭ Mix Next</code>).</li>
+<li>Estimates and shows both tracks' <strong>BPM</strong>. It does not change their tempo or pitch to match.</li>
+<li>Fades to the next track over the last seconds of the current one (up to <strong>7 seconds</strong>).</li>
 </ul>
 <hr />
 <h2>6. Live Mix Recorder &amp; Animated DJ Mix Video Export (<code>9:16</code> &amp; <code>16:9</code>)</h2>
@@ -161,9 +161,9 @@ chmod +x install_linux.sh
 <li>Viewers can trigger <code>!pad &lt;sound&gt;</code> and <code>!fx &lt;preset&gt;</code> live via SSE without opening any router ports.</li>
 </ul>
 <hr />
-<h2>7. Live Mic FX (20 Presets) &amp; Music FX (14 Presets)</h2>
+<h2>7. Live Mic FX (21 Presets) &amp; Music FX (14 Presets)</h2>
 <ul>
-<li><strong>20 Mic FX Presets:</strong> <code>Clean</code>, <code>Studio Reverb</code>, <code>Bath Echo</code>, <code>Police Radio</code>, <code>Megaphone</code>, <code>Toaster</code>, <code>Robot</code>, <code>Alien</code>, <code>Deep Voice</code>, <code>Demon</code>, <code>Chipmunk</code>, <code>Helium</code>, <code>Cave</code>, <code>Stadium</code>, <code>Darth Vader</code>, <code>Ghost</code>, <code>Telephone</code>, <code>Giant / Titan</code>, <code>Cyberpunk</code>, <code>Podcast Pro</code>.</li>
+<li><strong>21 Mic FX Presets:</strong> <code>Clean</code>, <code>Studio Reverb</code>, <code>Bath Echo</code>, <code>Police Radio</code>, <code>Megaphone</code>, <code>Toaster</code>, <code>Robot</code>, <code>Alien</code>, <code>Deep Voice</code>, <code>Demon</code>, <code>Chipmunk</code>, <code>Helium</code>, <code>Cave</code>, <code>Stadium</code>, <code>Darth Vader</code>, <code>Ghost</code>, <code>Telephone</code>, <code>Giant / Titan</code>, <code>Cyberpunk</code>, <code>Podcast Pro</code>, <code>Auto-Tune</code>.</li>
 <li><strong>14 Music FX Presets:</strong> <code>Clean</code>, <code>Slowed + Reverb</code>, <code>Nightcore</code>, <code>Bass Boost</code>, <code>Underwater</code>, <code>8D Audio</code>, <code>Lo-Fi Radio</code>, <code>Concert Hall</code>, <code>Vaporwave</code>, <code>Outside Club</code>, <code>Psychedelic</code>, <code>Mega Bass</code>, <code>Vintage Phone</code>, <code>Cathedral</code>.</li>
 </ul>
 <hr />
@@ -187,8 +187,8 @@ chmod +x install_linux.sh
 <blockquote></blockquote>
 <blockquote><strong>Planned Demo Videos:</strong></blockquote>
 <blockquote>1. <em>60-Second One-Click Setup &amp; Discord Routing (macOS / Windows / Linux)</em></blockquote>
-<blockquote>2. <em>DJ Mix Mode: CUE Preview → ON AIR Drop + Auto-DJ BPM Beatmatching</em></blockquote>
-<blockquote>3. <em>20 Live Voice Changer FX &amp; 14 Music FX Showcase</em></blockquote></article>
+<blockquote>2. <em>DJ Mix Mode: CUE Preview → ON AIR Drop + Auto-Mix Playlists</em></blockquote>
+<blockquote>3. <em>21 Live Voice Changer FX &amp; 14 Music FX Showcase</em></blockquote></article>
       <div class="doc-pager"><a class="pager-card" href="guide-linux"><span>← PREVIOUS</span><strong>Linux PipeWire Setup Guide</strong></a><a class="pager-card" style="text-align:right;" href="user-guide-tr"><span>NEXT →</span><strong>Kullanım Kılavuzu (TR)</strong></a></div>
     </div>
   </main>

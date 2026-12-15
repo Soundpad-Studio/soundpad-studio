@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sorun giderme: ses yok, Discord, Bluetooth, Spotify | Soundpad Studio</title>
+  <meta name="description" content="macOS, Windows ve Linux&#x27;ta sık görülen Soundpad Studio sorunlarının çözümü: ses gelmiyor, mikrofon çalışmıyor, Discord duymuyor, Bluetooth kulaklık, çalmayan müzik, Spotify girişi." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/tr/sorun-giderme" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/troubleshooting" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/sorun-giderme" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/troubleshooting" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/tr/sorun-giderme" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Sorun giderme: ses yok, Discord, Bluetooth, Spotify" />
+  <meta property="og:description" content="macOS, Windows ve Linux&#x27;ta sık görülen Soundpad Studio sorunlarının çözümü: ses gelmiyor, mikrofon çalışmıyor, Discord duymuyor, Bluetooth kulaklık, çalmayan müzik, Spotify girişi." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/routing-tr.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Sorun giderme", "item": "https://soundpad-studio.github.io/tr/sorun-giderme"}]}, {"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "tr", "mainEntity": [{"@type": "Question", "name": "Kulaklığımdan ses gelmiyor", "acceptedAnswer": {"@type": "Answer", "text": "Kulaklık (OUT) gerçek kulaklığın olmalı, BlackHole ya da CABLE Input değil. Sonra ses kaydırıcılarına ve deck'teki Kulaklık şalterine bak.Windows'ta WASAPI ya da DirectSound yazan seçeneği tercih et."}}, {"@type": "Question", "name": "AirPods takınca ses yanlış cihazdan geliyor", "acceptedAnswer": {"@type": "Answer", "text": "v1.7.1'den beri cihazlar hatırlanıyor. Mac'te kalıcı kimlikleriyle, Windows ve Linux'ta adlarıyla. Cihaz listesi açılışta okunur, o yüzden önce kulaklığı bağla, sonra uygulamayı yeniden başlat.Hâlâ yanlışsa Ses Yönlendirme'den cihazı bir kez seç."}}, {"@type": "Question", "name": "Bluetooth kulaklıkta müzik telefon gibi duyuluyor", "acceptedAnswer": {"@type": "Answer", "text": "Kulaklığın kendi mikrofonu kullanılınca olur. MIC olarak başka bir mikrofon seç, örneğin MacBook'unkini."}}, {"@type": "Question", "name": "Ses cızırdıyor ya da tonu kayık", "acceptedAnswer": {"@type": "Answer", "text": "Kulaklık, mikrofon ve sanal kablo aynı örnekleme hızında olsun. Mac'te Ses MIDI Ayarları'ndan 44.100 Hz yap. Windows'ta Ses Denetim Masası, Özellikler, Gelişmiş bölümünde."}}, {"@type": "Question", "name": "Mikrofon çalışmıyor", "acceptedAnswer": {"@type": "Answer", "text": "Sistem engelliyor olabilir. macOS: Sistem Ayarları, Gizlilik ve Güvenlik, Mikrofon. Windows: Ayarlar, Gizlilik ve güvenlik, Mikrofon; masaüstü uygulamalarına izin ver.Mikrofon kazancı %0'ın üstünde mi bak, Ayarlar'daki Gürültü Kapısı'nı da %0 yapıp dene."}}, {"@type": "Question", "name": "Kendi efektimi duymuyorum", "acceptedAnswer": {"@type": "Answer", "text": "Mikrofon efektleri kartında Kendini Duy'u aç. Kendi sesin dikkatini dağıtmasın diye normalde kapalıdır."}}, {"@type": "Question", "name": "Discord hiçbir şey duymuyor", "acceptedAnswer": {"@type": "Answer", "text": "Üç şeye bak: SEND hattı açık mı, SEND sanal kablo mu, Discord'un girişi o kablonun öbür ucu mu. Sistemine göre tablo burada."}}, {"@type": "Question", "name": "Müzik Discord'da kesiliyor ya da boğuk", "acceptedAnswer": {"@type": "Answer", "text": "Discord'da Krisp gürültü engellemeyi ve yankı engellemeyi kapat. Bunlar konuşma için yapılmış, müziği siliyor."}}, {"@type": "Question", "name": "Karşı taraf yankı duyuyor", "acceptedAnswer": {"@type": "Answer", "text": "Discord'un çıkışı gerçek kulaklığın olmalı. SEND ile sanal giriş (BH_IN) aynı cihazsa BH_IN kazancını %0'da tut."}}, {"@type": "Question", "name": "BlackHole listede yok", "acceptedAnswer": {"@type": "Answer", "text": "Kurduktan sonra Mac'in ses servisini sudo killall coreaudiod ile yeniden başlat, ardından uygulamayı kapatıp aç."}}, {"@type": "Question", "name": "Linux: iki ses de kulaklığıma gidiyor", "acceptedAnswer": {"@type": "Answer", "text": "pavucontrol'ü aç, Playback sekmesine gel. İlk Python akışını kulaklığına, ikincisini Soundpad_SEND'e yönlendir."}}, {"@type": "Question", "name": "Linux: yeniden başlatınca sanal mikrofon kayboldu", "acceptedAnswer": {"@type": "Answer", "text": "Uygulamayı ./start_linux.sh ile aç. Soundpad_SEND'i yeniden oluşturur."}}, {"@type": "Question", "name": "Şarkı çalmıyor", "acceptedAnswer": {"@type": "Answer", "text": "ffmpeg kurulu mu bak: ffmpeg -version. Kuruluysa yt-dlp eskimiş olabilir. Uygulama klasöründe güncelle:.venv/bin/pip install -U yt-dlpWindows'ta: .venv\\Scripts\\pip install -U yt-dlp"}}, {"@type": "Question", "name": "Spotify “redirect URI” geçersiz diyor", "acceptedAnswer": {"@type": "Answer", "text": "Spotify geliştirici panelindeki uygulamana tam olarak şu adresi ekle: http://127.0.0.1:8888/callback. Sonra kendi Client ID ve secret'ını gir, Ayarlar'dan motoru yeniden başlat."}}, {"@type": "Question", "name": "Yüklediğim videonun sesi yok", "acceptedAnswer": {"@type": "Answer", "text": "Büyük ihtimalle platform telif yüzünden kapattı. Dosyayı bilgisayarında aç, orada ses varsa dışa aktarma sağlamdır."}}, {"@type": "Question", "name": "Loglar nerede?", "acceptedAnswer": {"@type": "Answer", "text": "Uygulamada Ayarlar'ı (⚙) aç. macOS ve Linux'ta tail -f /tmp/byk1lla_engine.log da çalışır."}}, {"@type": "Question", "name": "Hatayı nasıl bildiririm?", "acceptedAnswer": {"@type": "Answer", "text": "Ayarlar'daki hata bildir düğmesini kullan, son log satırlarını ekler. Göndermeden önce oku. GitHub'da kayıt da açabilirsin."}}]}]</script>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../features.css" />
+</head>
+<body class="feat">
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="f-head">
+    <div class="container f-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+      <div class="nav-actions">
+        <a class="pill-btn" href="../troubleshooting" hreflang="en" lang="en">English</a>
+        <a class="pill-btn go" href="../#installPanel">İndir</a>
+      </div>
+    </div>
+    <nav class="container f-tabs" aria-label="Özellikler"><a href="dj-mikser">DJ mikser</a><a href="mikrofon-efektleri">Mikrofon efektleri</a><a href="muzik-efektleri">Müzik efektleri</a><a href="yayinci-kurulumu">Yayıncı kurulumu</a><a href="kayit-ve-video">Kayıt ve video</a><a href="sorun-giderme" aria-current="page">Sorun giderme</a></nav>
+  </header>
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Sorunu bul, düzelt</h1><p>Derdini anlatan cümleden başla. Emin değilsen önce Ses Yönlendirme panelindeki <strong>En İyi Cihazları Otomatik Diz</strong> düğmesine bas, eksik cihazları o doldurur.</p></div></section>
+
+<div class="container"><div class="q-nav"><a href="#sound">Ses ve cihazlar</a><a href="#mic">Mikrofon</a><a href="#discord">Discord, OBS ve oyunlar</a><a href="#music">Müzik, Spotify ve video</a><a href="#report">Hâlâ olmadıysa</a></div></div>
+<section class="f-sec" id="sound"><div class="container f-two"><h2>Ses ve cihazlar</h2><div class="q-list">
+<details><summary>Kulaklığımdan ses gelmiyor</summary><div class="a"><p><strong>Kulaklık (OUT)</strong> gerçek kulaklığın olmalı, BlackHole ya da CABLE Input değil. Sonra ses kaydırıcılarına ve deck'teki Kulaklık şalterine bak.</p><p>Windows'ta WASAPI ya da DirectSound yazan seçeneği tercih et.</p></div></details>
+<details><summary>AirPods takınca ses yanlış cihazdan geliyor</summary><div class="a"><p>v1.7.1'den beri cihazlar hatırlanıyor. Mac'te kalıcı kimlikleriyle, Windows ve Linux'ta adlarıyla. Cihaz listesi açılışta okunur, o yüzden önce kulaklığı bağla, sonra uygulamayı yeniden başlat.</p><p>Hâlâ yanlışsa Ses Yönlendirme'den cihazı bir kez seç.</p></div></details>
+<details><summary>Bluetooth kulaklıkta müzik telefon gibi duyuluyor</summary><div class="a"><p>Kulaklığın kendi mikrofonu kullanılınca olur. <strong>MIC</strong> olarak başka bir mikrofon seç, örneğin MacBook'unkini.</p></div></details>
+<details><summary>Ses cızırdıyor ya da tonu kayık</summary><div class="a"><p>Kulaklık, mikrofon ve sanal kablo aynı örnekleme hızında olsun. Mac'te Ses MIDI Ayarları'ndan 44.100 Hz yap. Windows'ta Ses Denetim Masası, Özellikler, Gelişmiş bölümünde.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="mic"><div class="container f-two"><h2>Mikrofon</h2><div class="q-list">
+<details><summary>Mikrofon çalışmıyor</summary><div class="a"><p>Sistem engelliyor olabilir. macOS: Sistem Ayarları, Gizlilik ve Güvenlik, Mikrofon. Windows: Ayarlar, Gizlilik ve güvenlik, Mikrofon; masaüstü uygulamalarına izin ver.</p><p>Mikrofon kazancı %0'ın üstünde mi bak, Ayarlar'daki Gürültü Kapısı'nı da %0 yapıp dene.</p></div></details>
+<details><summary>Kendi efektimi duymuyorum</summary><div class="a"><p>Mikrofon efektleri kartında <strong>Kendini Duy</strong>'u aç. Kendi sesin dikkatini dağıtmasın diye normalde kapalıdır.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="discord"><div class="container f-two"><h2>Discord, OBS ve oyunlar</h2><div class="q-list">
+<details><summary>Discord hiçbir şey duymuyor</summary><div class="a"><p>Üç şeye bak: SEND hattı açık mı, SEND sanal kablo mu, Discord'un girişi o kablonun öbür ucu mu. <a href="yayinci-kurulumu">Sistemine göre tablo</a> burada.</p></div></details>
+<details><summary>Müzik Discord'da kesiliyor ya da boğuk</summary><div class="a"><p>Discord'da Krisp gürültü engellemeyi ve yankı engellemeyi kapat. Bunlar konuşma için yapılmış, müziği siliyor.</p></div></details>
+<details><summary>Karşı taraf yankı duyuyor</summary><div class="a"><p>Discord'un çıkışı gerçek kulaklığın olmalı. SEND ile sanal giriş (BH_IN) aynı cihazsa BH_IN kazancını %0'da tut.</p></div></details>
+<details><summary>BlackHole listede yok</summary><div class="a"><p>Kurduktan sonra Mac'in ses servisini <code>sudo killall coreaudiod</code> ile yeniden başlat, ardından uygulamayı kapatıp aç.</p></div></details>
+<details><summary>Linux: iki ses de kulaklığıma gidiyor</summary><div class="a"><p><code>pavucontrol</code>'ü aç, Playback sekmesine gel. İlk Python akışını kulaklığına, ikincisini <code>Soundpad_SEND</code>'e yönlendir.</p></div></details>
+<details><summary>Linux: yeniden başlatınca sanal mikrofon kayboldu</summary><div class="a"><p>Uygulamayı <code>./start_linux.sh</code> ile aç. <code>Soundpad_SEND</code>'i yeniden oluşturur.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="music"><div class="container f-two"><h2>Müzik, Spotify ve video</h2><div class="q-list">
+<details><summary>Şarkı çalmıyor</summary><div class="a"><p>ffmpeg kurulu mu bak: <code>ffmpeg -version</code>. Kuruluysa yt-dlp eskimiş olabilir. Uygulama klasöründe güncelle:</p><p><code>.venv/bin/pip install -U yt-dlp</code></p><p>Windows'ta: <code>.venv\Scripts\pip install -U yt-dlp</code></p></div></details>
+<details><summary>Spotify “redirect URI” geçersiz diyor</summary><div class="a"><p>Spotify geliştirici panelindeki uygulamana tam olarak şu adresi ekle: <code>http://127.0.0.1:8888/callback</code>. Sonra kendi Client ID ve secret'ını gir, Ayarlar'dan motoru yeniden başlat.</p></div></details>
+<details><summary>Yüklediğim videonun sesi yok</summary><div class="a"><p>Büyük ihtimalle platform telif yüzünden kapattı. Dosyayı bilgisayarında aç, orada ses varsa dışa aktarma sağlamdır.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="report"><div class="container f-two"><h2>Hâlâ olmadıysa</h2><div class="q-list">
+<details><summary>Loglar nerede?</summary><div class="a"><p>Uygulamada Ayarlar'ı (⚙) aç. macOS ve Linux'ta <code>tail -f /tmp/byk1lla_engine.log</code> da çalışır.</p></div></details>
+<details><summary>Hatayı nasıl bildiririm?</summary><div class="a"><p>Ayarlar'daki hata bildir düğmesini kullan, son log satırlarını ekler. Göndermeden önce oku. <a href="https://github.com/Soundpad-Studio/soundpad-studio/issues">GitHub'da kayıt</a> da açabilirsin.</p></div></details>
+</div></div></section>
+    <div class="container f-next"><a class="big" href="dj-mikser"><span>Sıradaki</span>DJ mikser</a><a class="mag-btn primary" href="../#installPanel">Ücretsiz indir</a></div>
+  </main>
+  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="../docs/user-guide-tr">KILAVUZ</a><a href="../docs/changelog">YAMA NOTLARI</a><a href="../docs/support">DESTEK</a></div></div></footer>
+  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
+  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

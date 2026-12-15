@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yayıncı kurulumu: Discord, OBS overlay ve sohbet komutları | Soundpad Studio</title>
+  <meta name="description" content="Soundpad Studio ile mikrofonunu, müziği ve ses kliplerini Discord&#x27;a ve OBS&#x27;e gönder. macOS, Windows ve Linux için sanal kablo ayarları, OBS overlay ve SheekBot komutları." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/tr/yayinci-kurulumu" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/streaming" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/yayinci-kurulumu" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/streaming" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/tr/yayinci-kurulumu" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Yayıncı kurulumu: Discord, OBS overlay ve sohbet komutları" />
+  <meta property="og:description" content="Soundpad Studio ile mikrofonunu, müziği ve ses kliplerini Discord&#x27;a ve OBS&#x27;e gönder. macOS, Windows ve Linux için sanal kablo ayarları, OBS overlay ve SheekBot komutları." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/overlay-tr.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Yayıncı kurulumu", "item": "https://soundpad-studio.github.io/tr/yayinci-kurulumu"}]}</script>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../features.css" />
+</head>
+<body class="feat">
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="f-head">
+    <div class="container f-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="Soundpad Studio" /><span>SOUNDPAD STUDIO</span></a>
+      <div class="nav-actions">
+        <a class="pill-btn" href="../streaming" hreflang="en" lang="en">English</a>
+        <a class="pill-btn go" href="../#installPanel">İndir</a>
+      </div>
+    </div>
+    <nav class="container f-tabs" aria-label="Özellikler"><a href="dj-mikser">DJ mikser</a><a href="mikrofon-efektleri">Mikrofon efektleri</a><a href="muzik-efektleri">Müzik efektleri</a><a href="yayinci-kurulumu" aria-current="page">Yayıncı kurulumu</a><a href="kayit-ve-video">Kayıt ve video</a><a href="sorun-giderme">Sorun giderme</a></nav>
+  </header>
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Masandan Discord'a ve OBS'e</h1><p>Tek bir sanal kablo sesini, müziği ve klipleri mikrofon kabul eden her uygulamaya taşır. Kulaklığın ayrı kalır, kimsenin duymadığı şeyleri orada hazırlarsın.</p></div></section>
+
+<section class="f-sec"><div class="container"><h2>Sesin izlediği yol</h2><div class="f-route"><ul><li><b>Mikrofon</b><span>ses efektleriyle</span></li><li><b>Deck A ve B</b><span>müzik efektleriyle</span></li><li><b>Soundpad</b><span>kliplerin</span></li></ul><div class="arr" aria-hidden="true">→</div><div class="hub"><b>Soundpad Studio</b><span>hepsini bilgisayarında karıştırır</span></div><div class="arr" aria-hidden="true">→</div><ul><li class="out-a"><b>Kulaklık (OUT)</b><span>senin duyduğun, ön dinleme dahil</span></li><li class="out-b"><b>Sanal kablo (SEND)</b><span>Discord'un, OBS'in ve oyunların duyduğu</span></li></ul></div><figure class="f-shot ui"><img src="../assets/shots/routing-tr.webp" width="1600" height="180" loading="lazy" alt="Ses Yönlendirme paneli. Örnek bir Mac&#x27;ten." /><figcaption>Ses Yönlendirme paneli. Örnek bir Mac'ten.</figcaption></figure></div></section>
+<section class="f-sec"><div class="container"><h2>Sistemine göre kabloyu seç</h2><div class="f-table" tabindex="0" role="region" aria-label="Sistem"><table><thead><tr><th scope="col">Sistem</th><th scope="col">Kablo</th><th scope="col">Uygulamada SEND</th><th scope="col">Discord'da giriş</th></tr></thead><tbody><tr><th scope="row">macOS</th><td>BlackHole 2ch</td><td>BlackHole 2ch</td><td>BlackHole 2ch</td></tr><tr><th scope="row">Windows</th><td>VB-Audio Virtual Cable</td><td>CABLE Input</td><td>CABLE Output</td></tr><tr><th scope="row">Linux</th><td><code>start_linux.sh</code> kurar</td><td>Soundpad_SEND</td><td>Monitor of Soundpad_SEND</td></tr></tbody></table></div><p style="margin-top:22px">Ayrıntılı rehberler (İngilizce): <a href="../docs/guide-macos">macOS</a>, <a href="../docs/guide-windows">Windows</a>, <a href="../docs/guide-linux">Linux</a>.</p></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Dört adımda Discord</h2><p>Aynı adımlar oyunlarda ve görüşmelerde de geçerli: orada mikrofon olarak kabloyu seç.</p></div><div><ol class="f-steps"><li><div>Soundpad Studio'da OUT'a kulaklığını, MIC'e gerçek mikrofonunu, SEND'e tablodaki kabloyu seç. SEND hattını aç.</div></li><li><div>Discord'da Ayarlar, Ses ve Görüntü bölümüne gir. Giriş Aygıtı'nı kablo yap.</div></li><li><div>Çıkış Aygıtı'nı gerçek kulaklığın yap, asla kablo seçme.</div></li><li><div>Krisp gürültü engellemeyi ve yankı engellemeyi kapat. Müziği gürültü sanıp siliyorlar.</div></li></ol></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>OBS için overlay</h2><p>Overlay çalan şarkıyı, açık efekti, son çaldığın klibi ve spektrumu gösterir. Arka planı saydamdır.</p><p>OBS'te <strong>Tarayıcı Kaynağı</strong> ekle, aşağıdaki adresi yaz ve boyutunu tuvalinle aynı yap.</p><p><code>http://127.0.0.1:18492/overlay</code></p><p>Parçaları uygulamada yerleştirip hazır bağlantıyı kopyalayabilir ya da seçenekleri kendin yazabilirsin.</p></div><div><figure class="f-shot"><img src="../assets/shots/overlay-tr.webp" width="1280" height="720" loading="lazy" alt="Overlay&#x27;in koyu zeminde görünüşü. OBS&#x27;te zemin saydamdır." /><figcaption>Overlay'in koyu zeminde görünüşü. OBS'te zemin saydamdır.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container"><h2>Yerleştir, bağlantıyı kopyala</h2><figure class="f-shot ui"><img src="../assets/shots/overlay-editor-tr.webp" width="1600" height="742" loading="lazy" alt="Uygulamadaki overlay düzenleyici." /><figcaption>Uygulamadaki overlay düzenleyici.</figcaption></figure><div style="margin-top:28px"><div class="f-table" tabindex="0" role="region" aria-label="Seçenek"><table><thead><tr><th scope="col">Seçenek</th><th scope="col">Değerler</th></tr></thead><tbody><tr><th scope="row"><code>theme</code></th><td><code>glass</code>, <code>neon</code>, <code>gradient</code>, <code>dots</code>, <code>stripes</code>, <code>solid</code></td></tr><tr><th scope="row"><code>accent</code></th><td><code>auto</code>, <code>green</code>, <code>purple</code>, <code>cyan</code>, <code>rose</code>, <code>amber</code>, <code>white</code></td></tr><tr><th scope="row"><code>font</code></th><td><code>system</code>, <code>mono</code>, <code>rounded</code>, <code>serif</code></td></tr><tr><th scope="row"><code>x</code>, <code>y</code>, <code>scale</code></th><td>Piksel olarak konum, 0.5 ile 2 arası boyut</td></tr><tr><th scope="row"><code>vinyl</code>, <code>spec</code>, <code>prog</code>, <code>bounce</code></th><td><code>0</code> yazınca plak, spektrum, ilerleme çubuğu ya da zıplama kapanır</td></tr><tr><th scope="row"><code>always=1</code></th><td>Hiçbir şey çalmazken de görünür</td></tr></tbody></table></div></div><p style="margin-top:20px">Örnek: <code>http://127.0.0.1:18492/overlay?theme=neon&amp;accent=cyan&amp;x=40&amp;y=40&amp;scale=1.2</code></p></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Düğmelere sohbet bassın</h2><p>SheekBot ile izleyiciler sohbetten klip çalabilir ya da sesini değiştirebilir. Bağlantıyı uygulama dışarı doğru kurar, modemde port açmazsın.</p><p><code>sbk_</code> ile başlayan uygulama anahtarını SheekBot sekmesine yapıştır.</p></div><div><div class="f-table" tabindex="0" role="region" aria-label="Komut"><table><thead><tr><th scope="col">Komut</th><th scope="col">Ne olur</th></tr></thead><tbody><tr><th scope="row"><code>!pad airhorn</code></th><td>Kendi soundpad'inde o adı taşıyan klibi çalar.</td></tr><tr><th scope="row"><code>!fx robot</code></th><td>Efekti 15 saniye açar, sonra eski sesine döner. Üst sınır 300 saniye.</td></tr></tbody></table></div><div class="f-note"><p>Komutlar yalnızca sende zaten olan klipleri çalabilir. 8 saniyeden geç gelen komut yok sayılır.</p></div></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Soundpad</h2><p>mp3, wav, ogg, flac ya da m4a yükle. Video da olur, uygulama içinden sesi alır. Dosya en fazla 24 MB olabilir.</p><p>Kliplere tek tuş ata, döngüye al, tonunu değiştir. Aynı anda altı klip çalabilir, <strong>Esc</strong> hepsini susturur. Web arayüzünde tuşlar, pencere öndeyken çalışır.</p></div><div><figure class="f-shot ui"><img src="../assets/shots/pads-tr.webp" width="1600" height="410" loading="lazy" alt="Web arayüzünde soundpad." /><figcaption>Web arayüzünde soundpad.</figcaption></figure></div></div></section>
+    <div class="container f-next"><a class="big" href="kayit-ve-video"><span>Sıradaki</span>Kayıt ve video</a><a class="mag-btn primary" href="../#installPanel">Ücretsiz indir</a></div>
+  </main>
+  <footer class="footer"><div class="container footer-row"><span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;"><a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a><a href="../docs/user-guide-tr">KILAVUZ</a><a href="../docs/changelog">YAMA NOTLARI</a><a href="../docs/support">DESTEK</a></div></div></footer>
+  <script>const tabs = document.querySelector('.f-tabs'); tabs.scrollLeft = tabs.querySelector('[aria-current]').offsetLeft - 60;
+  try { localStorage.setItem('sp_site_lang', document.documentElement.lang); } catch (_) { /* depolama kapalı: ana sayfa İngilizce açılır */ }</script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
