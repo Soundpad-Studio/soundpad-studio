@@ -25,6 +25,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 from urllib.parse import urlparse
 
+if __name__ == "__main__":
+    import ensure_deps
+    ensure_deps.ensure()  # üçüncü taraf import'lardan önce olmalı
+
 import numpy as np
 import sounddevice as sd
 
@@ -1732,6 +1736,17 @@ def apply_github_update():
                     subprocess.run([git_bin, "reset", "--keep", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
                 with state_lock:
                     update_info["message"] = "Update rolled back: Python syntax check failed."
+                return
+
+            with state_lock:
+                update_info["message"] = "Installing Python packages..."
+            deps = subprocess.run([sys.executable, os.path.join(BASE_DIR, "ensure_deps.py")], cwd=BASE_DIR, capture_output=True, text=True, timeout=620)
+            if deps.returncode != 0:
+                log_engine(f"Güncelleme geri alındı, pip: {(deps.stderr or deps.stdout).strip()[-400:]}")
+                if prev_head:
+                    subprocess.run([git_bin, "reset", "--keep", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                with state_lock:
+                    update_info["message"] = "Update rolled back: Python packages could not be installed."
                 return
 
             if PLATFORM_NAME == "macos" and shutil.which("swiftc"):

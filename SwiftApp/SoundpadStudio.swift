@@ -578,6 +578,8 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Up to date", with: "Güncel")
             .replacingOccurrences(of: "Update available:", with: "Yeni sürüm mevcut:")
             .replacingOccurrences(of: "Pulling latest code from GitHub...", with: "GitHub'dan son kod çekiliyor...")
+            .replacingOccurrences(of: "Installing Python packages...", with: "Python paketleri kuruluyor...")
+            .replacingOccurrences(of: "Update rolled back: Python packages could not be installed.", with: "Güncelleme geri alındı: Python paketleri kurulamadı.")
             .replacingOccurrences(of: "Recompiling macOS app...", with: "macOS uygulaması yeniden derleniyor...")
             .replacingOccurrences(of: "Updated! Restarting engine...", with: "Güncellendi! Motor yeniden başlatılıyor...")
             .replacingOccurrences(of: "Open GitHub Releases to download latest ZIP.", with: "Son ZIP paketini indirmek için GitHub Releases sayfasını açın.")

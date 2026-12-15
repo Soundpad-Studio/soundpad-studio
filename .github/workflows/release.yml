@@ -28,7 +28,7 @@ jobs:
 
       - name: Verify Python syntax & run tests
         run: |
-          python3 -m py_compile engine_server.py launcher.py mix_video_exporter.py
+          python3 -m py_compile engine_server.py launcher.py ensure_deps.py mix_video_exporter.py
           python3 -m unittest discover -s tests -v
 
       - name: Build macOS .app bundle

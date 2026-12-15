@@ -10,6 +10,8 @@ import time
 import urllib.request
 import webbrowser
 
+import ensure_deps
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENGINE_SCRIPT = os.path.join(BASE_DIR, "engine_server.py")
 ENGINE_URL = "http://127.0.0.1:18492"
@@ -98,6 +100,8 @@ def open_app_window():
 
 
 if __name__ == "__main__":
+    if not engine_alive():
+        ensure_deps.ensure()  # kurulum sürerken start_engine'in 10 sn'lik beklemesi dolmasın
     start_engine()
     open_app_window()
     print(f"Soundpad Studio is running at {ENGINE_URL}")

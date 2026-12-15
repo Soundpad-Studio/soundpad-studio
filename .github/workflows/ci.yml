@@ -40,8 +40,8 @@ jobs:
 
       - name: Validate Python syntax & undefined names (pyflakes)
         run: |
-          python -m py_compile engine_server.py launcher.py mix_video_exporter.py
-          pyflakes engine_server.py launcher.py mix_video_exporter.py make_icon.py tests
+          python -m py_compile engine_server.py launcher.py ensure_deps.py mix_video_exporter.py
+          pyflakes engine_server.py launcher.py ensure_deps.py mix_video_exporter.py make_icon.py tests
 
       - name: Run automated test suite
         run: python -m unittest discover -s tests -v

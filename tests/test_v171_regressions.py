@@ -15,6 +15,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import engine_server as eng
+import ensure_deps
 import launcher
 
 APOSTROPHE = "Don't Stop Me Now"
@@ -238,6 +239,72 @@ class EngineLogTests(unittest.TestCase):
             procs[0].wait(20)
             with mock.patch.object(eng, "LOG_PATH", log):
                 self.assertIn("ş ğ İ", eng._get_engine_logs())
+
+
+class EnsureDepsTests(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.req = os.path.join(d.name, "requirements.txt")
+        self._write("numpy\n")
+        for p in (mock.patch.object(ensure_deps, "REQUIREMENTS", self.req),
+                  mock.patch.object(ensure_deps, "MARKER", os.path.join(d.name, "marker")),
+                  mock.patch.object(ensure_deps.sys, "prefix", d.name), mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop("SOUNDPAD_DEPS_FAILED", None)
+        p = mock.patch.object(ensure_deps.subprocess, "run")
+        self.pip = p.start()
+        self.addCleanup(p.stop)
+
+    def _write(self, text):
+        with open(self.req, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+    def test_pip_runs_only_when_requirements_change(self):
+        self.assertTrue(ensure_deps.ensure())
+        self.assertTrue(ensure_deps.ensure())
+        self._write("numpy\r\n")  # yalnız satır sonu farkı
+        self.assertTrue(ensure_deps.ensure())
+        self.assertEqual(self.pip.call_count, 1)
+        self._write("numpy\npillow\n")
+        self.assertTrue(ensure_deps.ensure())
+        self.assertEqual(self.pip.call_count, 2)
+
+    def test_offline_start_continues_and_retries_next_time(self):
+        self.pip.side_effect = subprocess.CalledProcessError(1, "pip")
+        self.assertFalse(ensure_deps.ensure())
+        self.assertFalse(ensure_deps.ensure())  # launcher'dan sonra açılan motor beklemesin
+        self.assertEqual(self.pip.call_count, 1)
+        os.environ.pop("SOUNDPAD_DEPS_FAILED")  # yeni açılış
+        self.pip.side_effect = None
+        self.assertTrue(ensure_deps.ensure())
+
+    def test_system_python_is_left_alone(self):
+        with mock.patch.object(ensure_deps.sys, "base_prefix", sys.prefix):
+            self.assertTrue(ensure_deps.ensure())
+        self.pip.assert_not_called()
+
+    def test_engine_installs_before_third_party_imports(self):
+        with open(os.path.join(ROOT, "engine_server.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertLess(src.index("ensure_deps.ensure()"), src.index("import numpy"))
+
+    def test_update_is_rolled_back_when_packages_fail(self):
+        calls = []
+
+        def run(cmd, *a, **k):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, int("ensure_deps.py" in cmd[-1]), "abc123\n", "ağ yok")
+        with mock.patch.object(eng.subprocess, "run", side_effect=run), \
+                mock.patch.object(eng.os.path, "isdir", return_value=True), \
+                mock.patch.object(eng.shutil, "which", return_value="git"), \
+                mock.patch.object(eng, "_restart_engine_process") as restart, \
+                mock.patch.object(eng.threading, "Thread", side_effect=lambda target, daemon: mock.Mock(start=target)):
+            eng.apply_github_update()
+        restart.assert_not_called()
+        self.assertIn(["git", "reset", "--keep", "abc123"], calls)
+        self.assertIn("packages", eng.update_info["message"])
 
 
 class BrokenConfigTests(unittest.TestCase):

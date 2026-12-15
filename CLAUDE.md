@@ -11,6 +11,7 @@ Yerel çalışan ses stüdyosu: soundpad, mikrofon/müzik efektleri, çift deck 
 | Web arayüzü | `web/index.html`, `web/overlay.html` | Build yok. `/` ve `/overlay` olarak sunulur |
 | macOS uygulaması | `SwiftApp/SoundpadStudio.swift` | Motoru `~/soundpad` klasöründen başlatır (yol sabit) |
 | Win/Linux penceresi | `launcher.py` | Motoru açar, web arayüzünü pencerede gösterir |
+| Paket kurulumu | `ensure_deps.py` | `requirements.txt` değiştiyse açılışta `.venv`'e kurar. Hash `.venv/.requirements.sha256` içinde. Yalnız stdlib |
 | Tanıtım sitesi | `website/` | Canlısı ayrı repo: `Soundpad-Studio/soundpad-studio.github.io`. Buradaki değişiklik oraya elle kopyalanır |
 
 Arayüzler motoru 0,5 sn'de bir `GET /state` ile okur, `POST /<komut>` ile yönetir. POST için `X-Studio-Token` başlığı (`~/.byk1lla_api_token`) ya da web arayüzünün `sp_session` çerezi gerekir.
@@ -21,7 +22,7 @@ Arayüzler motoru 0,5 sn'de bir `GET /state` ile okur, `POST /<komut>` ile yöne
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pyflakes   # ayrıca ffmpeg gerekir
 .venv/bin/python engine_server.py                      # motor + web arayüzü
 .venv/bin/python -m unittest discover -s tests         # testler (web arayüzü testleri için node gerekir)
-.venv/bin/pyflakes engine_server.py launcher.py mix_video_exporter.py make_icon.py tests
+.venv/bin/pyflakes engine_server.py launcher.py ensure_deps.py mix_video_exporter.py make_icon.py tests
 swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o build/SoundpadStudio
 python3 -m http.server 8080 -d website                 # site önizleme
 ```
