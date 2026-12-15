@@ -10,6 +10,8 @@ import unittest
 from html.parser import HTMLParser
 from unittest import mock
 
+import numpy as np
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import engine_server as eng
@@ -151,6 +153,52 @@ class EngineRegressionTests(unittest.TestCase):
             self.assertEqual(found, {eng.APP_VERSION}, rel)
         with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
             self.assertIn(f"## v{eng.APP_VERSION} ", f.read())
+
+
+class RecordingSafetyTests(unittest.TestCase):
+    """İçinde ses olan kayıt hiçbir hatada silinmez."""
+
+    def _record(self, ffmpeg):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with mock.patch.object(eng, "RECORDINGS_DIR", tmp.name), \
+                mock.patch.object(eng, "last_recording_path", ""), \
+                mock.patch.object(eng.subprocess, "run", side_effect=ffmpeg):
+            eng.start_mix_recording("mp3")
+            worker = eng.recording_thread
+            for _ in range(20):
+                eng.recording_queue.put(np.full((eng.FRAMES, 2), 0.3, dtype="float32"))
+            eng.stop_mix_recording()
+            worker.join(10)
+            return eng.last_recording_path
+
+    def _assert_audio_kept(self, path):
+        self.assertTrue(path.endswith(".wav"), path)
+        data, _ = eng.sf.read(path)
+        self.assertEqual(len(data), 20 * eng.FRAMES)
+        self.assertEqual([f for f in os.listdir(os.path.dirname(path)) if f.endswith(".mp3")], [])
+
+    def test_ffmpeg_missing_keeps_wav(self):
+        self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
+
+    def test_ffmpeg_timeout_keeps_wav(self):
+        def slow(cmd, **_):
+            open(cmd[-1], "wb").close()  # yarım MP3
+            raise subprocess.TimeoutExpired("ffmpeg", 120)
+        self._assert_audio_kept(self._record(slow))
+
+    def test_ffmpeg_error_exit_keeps_wav(self):
+        self._assert_audio_kept(self._record(lambda cmd, **_: subprocess.CompletedProcess(cmd, 1)))
+
+    def test_wav_survives_when_it_cannot_be_renamed(self):
+        real = os.replace
+
+        def locked(src, dst):
+            if ".tmp_mix_" in src:
+                raise PermissionError(13, "kilitli")
+            return real(src, dst)
+        with mock.patch.object(eng.os, "replace", side_effect=locked):
+            self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
 
 
 if __name__ == "__main__":

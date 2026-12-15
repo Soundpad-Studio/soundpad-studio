@@ -2806,11 +2806,24 @@ def _save_mix_sidecar(audio_path: str):
         log_engine(f"Mix sidecar kayıt hatası: {e}")
 
 
+def _rescue_recording(temp_wav: str, final_path: str) -> str:
+    """Yarım kalan MP3'ü at, kaydın kendisi olan WAV'ı görünür adla sakla. Kaydın son yolunu döndürür."""
+    wav_path = os.path.splitext(final_path)[0] + ".wav"
+    try:
+        if final_path != wav_path and os.path.exists(final_path):
+            os.remove(final_path)
+        os.replace(temp_wav, wav_path)
+        return wav_path
+    except OSError as e:
+        log_engine(f"Kayıt yeniden adlandırılamadı, geçici dosyada duruyor: {temp_wav} ({e})")
+        return temp_wav
+
+
 def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
     global recording_status, last_recording_path, recording_start_ts
+    got_audio = False
     try:
         os.makedirs(RECORDINGS_DIR, exist_ok=True)
-        got_audio = False
         with sf.SoundFile(temp_wav, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="PCM_16") as wf:
             while True:
                 blk = recording_queue.get()
@@ -2840,10 +2853,8 @@ def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
                 last_recording_path = final_path
                 recording_status = f"Kaydedildi: {os.path.basename(final_path)}"
             else:
-                fallback_wav = os.path.splitext(final_path)[0] + ".wav"
-                os.replace(temp_wav, fallback_wav)
-                last_recording_path = fallback_wav
-                recording_status = f"FFmpeg MP3 hatası — WAV kaydedildi: {os.path.basename(fallback_wav)}"
+                last_recording_path = _rescue_recording(temp_wav, final_path)
+                recording_status = f"FFmpeg MP3 hatası — WAV kaydedildi: {os.path.basename(last_recording_path)}"
         else:
             os.replace(temp_wav, final_path)
             last_recording_path = final_path
@@ -2854,11 +2865,17 @@ def _recording_writer_worker(fmt: str, temp_wav: str, final_path: str):
     except Exception as e:
         recording_status = f"Kayıt hatası: {e}"
         log_engine(f"Mix kayıt hatası: {e}")
-        try:
-            if os.path.exists(temp_wav):
+        if not os.path.exists(temp_wav):
+            return
+        if got_audio:
+            last_recording_path = _rescue_recording(temp_wav, final_path)
+            recording_status = f"Kayıt hatası, WAV saklandı: {os.path.basename(last_recording_path)} ({e})"
+            _save_mix_sidecar(last_recording_path)
+        else:
+            try:
                 os.remove(temp_wav)
-        except OSError:
-            pass
+            except OSError as rm_err:
+                log_engine(f"Boş geçici kayıt silinemedi: {rm_err}")
 
 
 def start_mix_recording(fmt: str = "wav", include_mic: bool = False):
