@@ -1681,7 +1681,7 @@ def apply_github_update():
             py_chk = subprocess.run([sys.executable, "-m", "py_compile", os.path.abspath(__file__)], capture_output=True, text=True, timeout=15)
             if py_chk.returncode != 0:
                 if prev_head:
-                    subprocess.run([git_bin, "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                    subprocess.run([git_bin, "reset", "--keep", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
                 with state_lock:
                     update_info["message"] = "Update rolled back: Python syntax check failed."
                 return
@@ -1705,7 +1705,7 @@ def apply_github_update():
                         except OSError:
                             pass
                         if prev_head:
-                            subprocess.run([git_bin, "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                            subprocess.run([git_bin, "reset", "--keep", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
                         with state_lock:
                             update_info["message"] = "Update rolled back: Swift compilation failed."
                         return
@@ -1729,7 +1729,7 @@ def apply_github_update():
         except Exception as e:
             if prev_head and shutil.which("git"):
                 try:
-                    subprocess.run([shutil.which("git"), "reset", "--hard", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
+                    subprocess.run([shutil.which("git"), "reset", "--keep", prev_head], cwd=BASE_DIR, capture_output=True, timeout=15)
                 except Exception:
                     pass
             with state_lock:

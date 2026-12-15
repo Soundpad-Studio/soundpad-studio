@@ -201,5 +201,49 @@ class RecordingSafetyTests(unittest.TestCase):
             self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
 
 
+@unittest.skipUnless(shutil.which("git"), "git bulunamadı")
+class UpdaterKeepsLocalWorkTests(unittest.TestCase):
+    def test_rollback_keeps_uncommitted_changes(self):
+        real_run = subprocess.run
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            up, clone = os.path.join(d, "up"), os.path.join(d, "clone")
+
+            def git(cwd, *args):
+                return real_run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", *args],
+                                cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+            def write(root, name, text):
+                with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            os.mkdir(up)
+            git(up, "init", "-q", "-b", "main")
+            write(up, "kod.txt", "1")
+            write(up, "benim.txt", "orijinal")
+            git(up, "add", "-A")
+            git(up, "commit", "-qm", "1")
+            git(d, "clone", "-q", up, clone)
+            old_head = git(clone, "rev-parse", "HEAD")
+            write(up, "kod.txt", "2")
+            git(up, "commit", "-qam", "2")
+            write(clone, "benim.txt", "commit edilmemiş iş")
+
+            def slow_network(cmd, *a, **k):
+                res = real_run(cmd, *a, **k)
+                if "pull" in cmd:
+                    raise subprocess.TimeoutExpired("git pull", 30)
+                return res
+
+            with mock.patch.object(eng, "BASE_DIR", clone), \
+                    mock.patch.object(eng, "_restart_engine_process") as restart, \
+                    mock.patch.object(eng.subprocess, "run", side_effect=slow_network), \
+                    mock.patch.object(eng.threading, "Thread", side_effect=lambda target, daemon: mock.Mock(start=target)):
+                eng.apply_github_update()
+            restart.assert_not_called()
+            self.assertEqual(git(clone, "rev-parse", "HEAD"), old_head)
+            with open(os.path.join(clone, "benim.txt"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "commit edilmemiş iş")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
