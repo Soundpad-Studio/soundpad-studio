@@ -23,17 +23,17 @@
 
 ## 2. Download & Launch (One-Click Auto Setup)
 
-Download `SoundpadStudio-Windows-Linux-v1.2.0.zip` from [GitHub Releases](https://github.com/byk1lla/soundpad-studio/releases) (or clone the repo):
+Download `Soundpad-Studio-v*-Win-Linux.zip` from [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases) (or clone the repo):
 
 ```powershell
-git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git $HOME\soundpad
 cd $HOME\soundpad
 ```
 
 Double-click **`start_windows.bat`** (or run `.\start_windows.bat` in PowerShell).
 
 What happens automatically:
-- Creates `.venv` and installs `numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`.
+- Creates `.venv` and installs `numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`, `pillow`.
 - Auto-detects your **real Headphones (`OUT`)**, **real Microphone (`MIC`)**, and **`CABLE Input` (`SEND`)** — filtering out broken Windows `WDM-KS` entries and automatically adapting to **48 kHz or 44.1 kHz** WASAPI devices!
 - Opens the full Studio UI window (`http://127.0.0.1:18492`).
 

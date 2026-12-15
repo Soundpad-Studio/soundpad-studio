@@ -24,7 +24,7 @@
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_MACOS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/GUIDE_MACOS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
     </div>
   </header>
   <main class="docs-layout">
@@ -74,13 +74,13 @@ brew install python ffmpeg blackhole-2ch</code></pre></div>
 <blockquote><code>`</code></blockquote>
 <hr />
 <h2>2. Clone &amp; Build</h2>
-<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x build.sh
 ./build.sh</code></pre></div>
 <p><code>build.sh</code> automatically:</p>
 <ol>
-<li>Creates <code>.venv</code> and installs <code>requirements.txt</code> (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>).</li>
+<li>Creates <code>.venv</code> and installs <code>requirements.txt</code> (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>, <code>pillow</code>).</li>
 <li>Verifies <code>engine_server.py</code> syntax.</li>
 <li>Builds <code>~/Applications/byk1lla Soundpad Studio.app</code> using <code>swiftc -O -framework MediaPlayer</code>.</li>
 <li>Creates <code>config.json</code> from <code>config.example.json</code> if missing.</li>

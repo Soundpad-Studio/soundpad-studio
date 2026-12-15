@@ -28,8 +28,8 @@ Before opening an issue, please check the step-by-step guide for your operating 
 
 ## 3. Reporting Bugs & Requesting Features
 
-- **Bug Reports:** [Open a Bug Report](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md)
-- **Feature Requests & Ideas:** [Open a Feature Request](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md)
+- **Bug Reports:** [Open a Bug Report](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=bug_report.md)
+- **Feature Requests & Ideas:** [Open a Feature Request](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md)
 - **Security Vulnerabilities:** Do **not** open a public issue. Follow [SECURITY.md](SECURITY.md).
 
 ---

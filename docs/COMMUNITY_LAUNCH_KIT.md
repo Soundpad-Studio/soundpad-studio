@@ -36,7 +36,7 @@ This document outlines the branding metadata, international community launch str
   > - Native macOS 14+ SwiftUI app + cross-platform local Web UI for Windows/Linux
   > - Hardened localhost API (random token, CSRF/Host checks, zero telemetry, GPL-3.0)
   >
-  > **Repo:** https://github.com/byk1lla/soundpad-studio
+  > **Repo:** https://github.com/Soundpad-Studio/soundpad-studio
   > I'd love feedback from anyone willing to test Windows (VB-Cable) or Linux (PipeWire) setups or review the audio engine!
 
 ### Hacker News (`Show HN`)

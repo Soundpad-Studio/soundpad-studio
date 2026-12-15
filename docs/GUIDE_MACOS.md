@@ -30,14 +30,14 @@ brew install python ffmpeg blackhole-2ch
 ## 2. Clone & Build
 
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x build.sh
 ./build.sh
 ```
 
 `build.sh` automatically:
-1. Creates `.venv` and installs `requirements.txt` (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`).
+1. Creates `.venv` and installs `requirements.txt` (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`, `pillow`).
 2. Verifies `engine_server.py` syntax.
 3. Builds `~/Applications/byk1lla Soundpad Studio.app` using `swiftc -O -framework MediaPlayer`.
 4. Creates `config.json` from `config.example.json` if missing.

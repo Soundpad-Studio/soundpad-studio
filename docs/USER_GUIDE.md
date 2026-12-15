@@ -10,7 +10,7 @@ Welcome to the complete visual guide for **Soundpad Studio v1.6.0**. This guide 
 
 ### macOS 14+ (Native SwiftUI App)
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_macos.sh
 ./install_macos.sh
@@ -24,7 +24,7 @@ chmod +x install_macos.sh
 
 ### Linux (PipeWire / PulseAudio)
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_linux.sh
 ./install_linux.sh

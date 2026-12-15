@@ -24,7 +24,7 @@
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/GUIDE_LINUX.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
     </div>
   </header>
   <main class="docs-layout">
@@ -66,15 +66,15 @@ sudo apt install -y python3 python3-venv python3-pip ffmpeg libportaudio2 libsnd
 <div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>sudo dnf install -y python3 ffmpeg portaudio libsndfile pulseaudio-utils pavucontrol</code></pre></div>
 <hr />
 <h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
-<p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> or clone:</p>
-<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+<p>Download <code>Soundpad-Studio-v*-Win-Linux.zip</code> from <a href="https://github.com/Soundpad-Studio/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> or clone:</p>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x start_linux.sh
 ./start_linux.sh</code></pre></div>
 <p>What <code>start_linux.sh</code> does automatically:</p>
 <ol>
 <li>Creates the **<code>Soundpad_SEND</code>** virtual microphone sink on PipeWire (<code>pipewire-pulse</code>) or PulseAudio via <code>pactl</code>.</li>
-<li>Creates <code>.venv</code> and installs all Python audio &amp; DSP packages (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>).</li>
+<li>Creates <code>.venv</code> and installs all Python audio &amp; DSP packages (<code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>, <code>pillow</code>).</li>
 <li>Starts <code>engine_server.py</code> (which auto-selects your best devices and adapts to 48 kHz / 44.1 kHz streams automatically).</li>
 <li>Opens the full <strong>byk1lla Soundpad Studio</strong> UI (<code>http://127.0.0.1:18492</code>) in a borderless Chrome/Chromium/Brave app window.</li>
 </ol>

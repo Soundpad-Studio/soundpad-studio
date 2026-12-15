@@ -2,7 +2,7 @@
 
 This roadmap tracks what has been built, what is actively being refined, and what is planned next. We avoid guessing release dates; items move forward as they are implemented and verified.
 
-Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTING.md) or open a [Feature Request](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md).
+Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTING.md) or open a [Feature Request](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md).
 
 ---
 

@@ -49,7 +49,7 @@ brew install python ffmpeg blackhole-2ch
 sudo killall coreaudiod
 
 # 2. Projeyi indir ve tek komutla derle
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x build.sh
 ./build.sh
@@ -82,7 +82,7 @@ Detaylı İngilizce rehber: [docs/GUIDE_MACOS.md](docs/GUIDE_MACOS.md)
 2. [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) indirip `VBCABLE_Setup_x64.exe`'yi Yönetici olarak kur ve bilgisayarı yeniden başlat.
 3. Projeyi indir ve **`start_windows.bat`** dosyasını çalıştır:
    ```powershell
-   git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+   git clone https://github.com/Soundpad-Studio/soundpad-studio.git $HOME\soundpad
    cd $HOME\soundpad
    .\start_windows.bat
    ```
@@ -105,7 +105,7 @@ Detaylı Windows rehberi: [docs/GUIDE_WINDOWS.md](docs/GUIDE_WINDOWS.md)
    ```
 3. Projeyi indir ve **`start_linux.sh`** ile tam stüdyo arayüzünü başlat:
    ```bash
-   git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+   git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
    cd ~/soundpad
    chmod +x start_linux.sh
    ./start_linux.sh
@@ -128,8 +128,8 @@ Spotify olmadan da YouTube/SoundCloud üzerinden arama yapıp çalabilirsin. Ken
 ## Yama Notları ve Geri Bildirim
 
 - **Yama Notları (TR / EN):** [CHANGELOG.md](CHANGELOG.md)
-- **Hata Bildir (Bug Report):** [GitHub Hata Bildirimi Aç](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md)
-- **Öneri / Geri Bildirim:** [Özellik Öner](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md)
+- **Hata Bildir (Bug Report):** [GitHub Hata Bildirimi Aç](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=bug_report.md)
+- **Öneri / Geri Bildirim:** [Özellik Öner](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md)
 
 ---
 

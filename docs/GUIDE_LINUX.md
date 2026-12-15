@@ -26,10 +26,10 @@ sudo dnf install -y python3 ffmpeg portaudio libsndfile pulseaudio-utils pavucon
 
 ## 2. Download & Launch (One-Click Auto Setup)
 
-Download `SoundpadStudio-Windows-Linux-v1.2.0.zip` from [GitHub Releases](https://github.com/byk1lla/soundpad-studio/releases) or clone:
+Download `Soundpad-Studio-v*-Win-Linux.zip` from [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases) or clone:
 
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x start_linux.sh
 ./start_linux.sh
@@ -37,7 +37,7 @@ chmod +x start_linux.sh
 
 What `start_linux.sh` does automatically:
 1. Creates the **`Soundpad_SEND`** virtual microphone sink on PipeWire (`pipewire-pulse`) or PulseAudio via `pactl`.
-2. Creates `.venv` and installs all Python audio & DSP packages (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`).
+2. Creates `.venv` and installs all Python audio & DSP packages (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`, `pillow`).
 3. Starts `engine_server.py` (which auto-selects your best devices and adapts to 48 kHz / 44.1 kHz streams automatically).
 4. Opens the full **byk1lla Soundpad Studio** UI (`http://127.0.0.1:18492`) in a borderless Chrome/Chromium/Brave app window.
 

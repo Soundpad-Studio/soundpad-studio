@@ -24,7 +24,7 @@
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
       <a class="pill-btn" href="../">← HOME</a>
-      <a class="pill-btn" href="https://github.com/byk1lla/soundpad-studio/blob/main/docs/GUIDE_WINDOWS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
+      <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio/blob/main/docs/GUIDE_WINDOWS.md" target="_blank" rel="noopener">GITHUB SOURCE</a>
     </div>
   </header>
   <main class="docs-layout">
@@ -83,13 +83,13 @@
 </ul>
 <hr />
 <h2>2. Download &amp; Launch (One-Click Auto Setup)</h2>
-<p>Download <code>SoundpadStudio-Windows-Linux-v1.2.0.zip</code> from <a href="https://github.com/byk1lla/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> (or clone the repo):</p>
-<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+<p>Download <code>Soundpad-Studio-v*-Win-Linux.zip</code> from <a href="https://github.com/Soundpad-Studio/soundpad-studio/releases" target="_blank" rel="noopener">GitHub Releases</a> (or clone the repo):</p>
+<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>git clone https://github.com/Soundpad-Studio/soundpad-studio.git $HOME\soundpad
 cd $HOME\soundpad</code></pre></div>
 <p>Double-click **<code>start_windows.bat</code>** (or run <code>.\start_windows.bat</code> in PowerShell).</p>
 <p>What happens automatically:</p>
 <ul>
-<li>Creates <code>.venv</code> and installs <code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>.</li>
+<li>Creates <code>.venv</code> and installs <code>numpy</code>, <code>sounddevice</code>, <code>soundfile</code>, <code>pedalboard</code>, <code>spotipy</code>, <code>yt-dlp</code>, <code>pillow</code>.</li>
 <li>Auto-detects your **real Headphones (<code>OUT</code>)<strong>, </strong>real Microphone (<code>MIC</code>)<strong>, and </strong><code>CABLE Input</code> (<code>SEND</code>)** — filtering out broken Windows <code>WDM-KS</code> entries and automatically adapting to <strong>48 kHz or 44.1 kHz</strong> WASAPI devices!</li>
 <li>Opens the full Studio UI window (<code>http://127.0.0.1:18492</code>).</li>
 </ul>
