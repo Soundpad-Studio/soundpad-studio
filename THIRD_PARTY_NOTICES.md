@@ -12,6 +12,7 @@ This project depends on the following open-source libraries (installed separatel
 | **Pedalboard** | **GPL-3.0** (Spotify) | Studio-grade live microphone & music DSP effects | https://github.com/spotify/pedalboard |
 | **Spotipy** | MIT | Optional Spotify Web API search, Liked Songs, and playlist loading | https://github.com/spotipy-dev/spotipy |
 | **yt-dlp** | Unlicense | Audio stream resolution for playback | https://github.com/yt-dlp/yt-dlp |
+| **Pillow** | MIT-CMU (HPND) | Frame rendering for the mix video exporter | https://github.com/python-pillow/Pillow |
 
 ---
 

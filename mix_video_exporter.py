@@ -150,7 +150,7 @@ def _load_cover_image(art_url: str, fallback_accent: tuple[int, int, int], label
     url = (art_url or "").strip()
     if url.startswith(("http://", "https://")):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "SoundpadStudio/1.6.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "SoundpadStudio"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 raw = r.read(8 * 1024 * 1024)
             im = Image.open(BytesIO(raw)).convert("RGB")
@@ -197,36 +197,6 @@ def _load_studio_logo(size: int) -> Image.Image:
     out.paste(im, (0, 0), mask)
     ImageDraw.Draw(out).rounded_rectangle([1, 1, size - 2, size - 2], radius=rad, outline=(255, 255, 255, 72), width=2)
     return out
-
-
-def _prepare_cover_card(img: Image.Image, card_size: int, radius: int) -> Image.Image:
-    """Square-crop cover art, round corners, and add soft 3D drop shadow + glass rim."""
-    w, h = img.size
-    side = min(w, h)
-    left = (w - side) // 2
-    top = (h - side) // 2
-    sq = img.crop((left, top, left + side, top + side)).resize((card_size, card_size), Image.Resampling.LANCZOS)
-
-    mask = Image.new("L", (card_size, card_size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, card_size - 1, card_size - 1], radius=radius, fill=255)
-
-    pad = 24
-    full_sz = card_size + pad * 2
-    card = Image.new("RGBA", (full_sz, full_sz), (0, 0, 0, 0))
-
-    # Soft shadow layer
-    shadow = Image.new("RGBA", (full_sz, full_sz), (0, 0, 0, 0))
-    sdraw = ImageDraw.Draw(shadow)
-    sdraw.rounded_rectangle([pad, pad + 8, pad + card_size - 1, pad + card_size + 7], radius=radius, fill=(0, 0, 0, 165))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=16))
-    card.alpha_composite(shadow)
-
-    # Art layer
-    art_rgba = Image.new("RGBA", (card_size, card_size), (0, 0, 0, 0))
-    art_rgba.paste(sq.convert("RGBA"), (0, 0), mask)
-    ImageDraw.Draw(art_rgba).rounded_rectangle([1, 1, card_size - 2, card_size - 2], radius=radius, outline=(255, 255, 255, 72), width=2)
-    card.alpha_composite(art_rgba, (pad, pad))
-    return card
 
 
 def _prepare_vinyl_disc(cover_img: Image.Image, disc_size: int) -> Image.Image:
@@ -795,8 +765,8 @@ def _draw_crossfader_rail(
     x1: int,
     y: int,
     cf: float,
-    accent_a: Tuple[int, int, int],
-    accent_b: Tuple[int, int, int],
+    accent_a: tuple[int, int, int],
+    accent_b: tuple[int, int, int],
     font_mono,
 ):
     """Draw a machined DJ hardware crossfader slot with calibrated ticks and aluminum cap."""
@@ -915,9 +885,6 @@ def render_mix_video(
     bg_b = _prepare_ambient_bg(img_b, width, height) if has_b else bg_a
 
     card_size = 360 if aspect_norm == "landscape" else 430
-    card_radius = 28 if aspect_norm == "landscape" else 32
-    card_a = _prepare_cover_card(img_a, card_size, card_radius)
-    card_b = _prepare_cover_card(img_b, card_size, card_radius) if has_b else card_a
 
     vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 1.16))
     vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 1.16)) if has_b else vinyl_a
@@ -1210,7 +1177,7 @@ def render_mix_video(
         cy_logo = int(height * (0.34 if aspect_norm == "landscape" else 0.33))
         h1 = "MIXED WITH SOUNDPAD STUDIO"
         pill_os = "FREE & OPEN SOURCE  •  GPL-3.0"
-        url_txt = "github.com/byk1lla/soundpad-studio"
+        url_txt = "github.com/Soundpad-Studio/soundpad-studio"
         plat_txt = "macOS  •  Windows  •  Linux"
 
         for oi in range(outro_frames):
@@ -1288,7 +1255,7 @@ def render_mix_video(
                 f"Tracklist: {mix_headline}\n"
                 f"Artists: {artist_line}\n\n"
                 f"Mixed live in Soundpad Studio (Free & Open Source):\n"
-                f"https://github.com/byk1lla/soundpad-studio\n\n"
+                f"https://github.com/Soundpad-Studio/soundpad-studio\n\n"
                 f"#djmix #mashup #soundpadstudio #transitions #shorts #reels #tiktok #musicproducer\n"
             )
             with open(caption_path, "w", encoding="utf-8") as cf_out:

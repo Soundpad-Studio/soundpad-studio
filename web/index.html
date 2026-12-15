@@ -744,6 +744,10 @@ let isSeeking = false;
 let capturingHotkeyFor = null;
 let capturingStopHotkey = false;
 let editingClipName = null;
+// Ekranda çizili kartlar; data-index bunlara bakar (kullanıcı verisi HTML attribute'una gömülmez).
+let listKind = 'tracks';
+let listItems = [];
+let clipItems = [];
 
 const I18N = {
   en: {
@@ -1383,7 +1387,7 @@ function renderAll(st) {
     lastDeviceSig = devSig;
     const fill = (id, list, val) => {
       const el = document.getElementById(id);
-      el.innerHTML = (list || []).map(d => `<option value="${d.index}">[${d.index}] ${d.name}</option>`).join('');
+      el.innerHTML = (list || []).map(d => `<option value="${Number(d.index)}">[${Number(d.index)}] ${esc(d.name)}</option>`).join('');
       el.value = val;
     };
     fill('selOut', st.devices.outputs, st.out_device);
@@ -1406,12 +1410,14 @@ function renderAll(st) {
     const sig = 'pl|' + st.playlists.length + '|' + filterQ;
     if (sig !== lastListSig) {
       lastListSig = sig;
-      grid.innerHTML = st.playlists.filter(p => !filterQ || p.name.toLowerCase().includes(filterQ)).map(p => `
-        <div class="track-card" onclick='api("spotify_playlist_tracks", ${JSON.stringify({id:p.id,name:p.name,art:p.art})})'>
-          <img class="track-art" src="${p.art || ''}" alt="" />
+      listKind = 'playlists';
+      listItems = st.playlists.filter(p => !filterQ || p.name.toLowerCase().includes(filterQ));
+      grid.innerHTML = listItems.map((p, i) => `
+        <div class="track-card" data-index="${i}">
+          <img class="track-art" src="${esc(p.art)}" alt="" />
           <div style="flex:1;min-width:0;">
             <div class="ellipsis" style="font-size:12px;font-weight:700;">${esc(p.name)}</div>
-            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${p.count} ${lang==='tr'?'parça':'tracks'}</div>
+            <div class="ellipsis" style="font-size:11px;color:var(--muted);">${Number(p.count) || 0} ${lang==='tr'?'parça':'tracks'}</div>
           </div>
           <span style="color:var(--green);">›</span>
         </div>
@@ -1441,17 +1447,19 @@ function renderAll(st) {
     const sig = 'tr|' + st.active_list_title + '|' + st.current_track + '|' + filtered.length + '|' + filterQ;
     if (sig !== lastListSig) {
       lastListSig = sig;
+      listKind = 'tracks';
+      listItems = filtered;
       grid.innerHTML = filtered.map((tr, i) => {
         const isCur = st.current_track && tr.title === st.current_track;
-        return `<div class="track-card ${isCur?'playing':''}" draggable="true" ondragstart='onTrackDragStart(event, ${JSON.stringify(tr)})' onclick='api("play_track", ${JSON.stringify(tr)})' oncontextmenu='openTrackCtx(event, ${JSON.stringify(tr)})'>
+        return `<div class="track-card ${isCur?'playing':''}" draggable="true" data-index="${i}">
           <span style="font-size:11px;color:var(--muted);width:18px;text-align:right;">${i+1}</span>
-          <img class="track-art" src="${tr.art || ''}" alt="" />
+          <img class="track-art" src="${esc(tr.art)}" alt="" />
           <div style="flex:1;min-width:0;">
             <div class="ellipsis" style="font-size:12px;font-weight:700;color:${isCur?'var(--green)':'var(--text)'};">${esc(tr.title)}</div>
             <div class="ellipsis" style="font-size:11px;color:var(--muted);">${esc(tr.artist)} • ${fmtTime(tr.duration)}</div>
           </div>
           <span style="color:var(--green);">${isCur?'|||':'▶'}</span>
-          <button class="small" style="padding:3px 7px;background:transparent;border:none;color:var(--muted);font-size:15px;" onclick='event.stopPropagation();openTrackCtx(event, ${JSON.stringify(tr)})' title="Options">⋮</button>
+          <button class="small" style="padding:3px 7px;background:transparent;border:none;color:var(--muted);font-size:15px;" data-act="menu" title="Options">⋮</button>
         </div>`;
       }).join('');
     }
@@ -1470,7 +1478,8 @@ function renderAll(st) {
     if (!clips.length) {
       sg.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:14px 0;">${t('noClips')}</div>`;
     } else {
-      sg.innerHTML = clips.map(fn => {
+      clipItems = clips;
+      sg.innerHTML = clips.map((fn, i) => {
         const isPl = (st.playing || []).includes(fn);
         const isLoop = !!(st.loops || {})[fn];
         const hk = ((st.hotkeys || {})[fn] || '').toUpperCase();
@@ -1478,34 +1487,33 @@ function renderAll(st) {
         const dur = (st.durations || {})[fn] || 0;
         const isEdit = editingClipName === fn;
         const isCap = capturingHotkeyFor === fn;
-        const encFn = JSON.stringify(fn);
-        return `<div class="sound-card ${isPl?'playing':''}">
+        return `<div class="sound-card ${isPl?'playing':''}" data-index="${i}">
           ${isEdit ? `
             <div class="row">
-              <input type="text" id="renameInput" style="flex:1;" value="${esc(label)}" placeholder="${t('clipName')}" onkeydown="if(event.key==='Enter')saveRename(${encFn})" />
-              <button class="small primary-green" onclick='saveRename(${encFn})'>✓</button>
+              <input type="text" id="renameInput" style="flex:1;" value="${esc(label)}" placeholder="${t('clipName')}" />
+              <button class="small primary-green" data-act="rename-save">✓</button>
               <button class="small" onclick="editingClipName=null;renderAll(state)">✕</button>
             </div>
           ` : `
             <div class="row">
-              <button class="${isPl?'primary-green':'primary-blue'}" style="flex:1;justify-content:flex-start;min-width:0;" onclick='api("play",{filename:${encFn}})'>
+              <button class="${isPl?'primary-green':'primary-blue'}" style="flex:1;justify-content:flex-start;min-width:0;" data-act="play">
                 <span>${isPl?'|||':'▶'}</span>
                 <div style="text-align:left;min-width:0;flex:1;">
                   <div class="ellipsis">${esc(label)}</div>
                   <div style="font-size:10px;opacity:0.8;">${dur>0?fmtTime(dur):t('soundClip')}</div>
                 </div>
               </button>
-              <button class="small" onclick='startRename(${encFn})' title="Rename">✎</button>
-              <button class="small primary-red" onclick='api("stop_sound",{filename:${encFn}})'>■</button>
+              <button class="small" data-act="rename" title="Rename">✎</button>
+              <button class="small primary-red" data-act="stop">■</button>
             </div>
           `}
           <div class="row between">
-            <label class="toggle" style="font-size:11px;"><input type="checkbox" ${isLoop?'checked':''} onchange='api("loop",{filename:${encFn},enabled:this.checked})' /> Loop</label>
+            <label class="toggle" style="font-size:11px;"><input type="checkbox" ${isLoop?'checked':''} data-act="loop" /> Loop</label>
             <div class="row" style="gap:4px;">
               ${isCap ? `<button class="small primary-orange" onclick="capturingHotkeyFor=null;renderAll(state)">⌨ ${t('pressKey')}</button>`
-                      : `<button class="small" onclick='startCaptureKey(${encFn})'>⌨ ${hk || t('setKey')}</button>`}
-              ${hk && !isCap ? `<button class="small" onclick='api("hotkey",{filename:${encFn},hotkey:""})'>✕</button>` : ''}
-              <button class="small" style="color:var(--red);" onclick='api("delete",{filename:${encFn}})'>🗑</button>
+                      : `<button class="small" data-act="hotkey">⌨ ${esc(hk || t('setKey'))}</button>`}
+              ${hk && !isCap ? `<button class="small" data-act="hotkey-clear">✕</button>` : ''}
+              <button class="small" style="color:var(--red);" data-act="delete">🗑</button>
             </div>
           </div>
         </div>`;
@@ -1519,7 +1527,40 @@ function startRename(fn) { capturingHotkeyFor = null; editingClipName = fn; rend
 function saveRename(fn) { const i = document.getElementById('renameInput'); api('rename', {filename: fn, label: i ? i.value.trim() : ''}); editingClipName = null; }
 function startCaptureKey(fn) { editingClipName = null; capturingStopHotkey = false; capturingHotkeyFor = fn; renderAll(state); }
 
+function cardItem(e, items) {
+  const card = e.target.closest('[data-index]');
+  return card ? items[Number(card.dataset.index)] : undefined;
+}
+
 // Event listeners
+const musicGrid = document.getElementById('musicListGrid');
+musicGrid.addEventListener('click', e => {
+  const item = cardItem(e, listItems);
+  if (!item) return;
+  if (listKind === 'playlists') { api('spotify_playlist_tracks', {id: item.id, name: item.name, art: item.art}); return; }
+  // stopPropagation: window'daki click dinleyicisi menüyü hemen kapatmasın
+  if (e.target.closest('[data-act="menu"]')) { e.stopPropagation(); openTrackCtx(e, item); return; }
+  api('play_track', item);
+});
+musicGrid.addEventListener('contextmenu', e => { const tr = cardItem(e, listItems); if (tr && listKind === 'tracks') openTrackCtx(e, tr); });
+musicGrid.addEventListener('dragstart', e => { const tr = cardItem(e, listItems); if (tr && listKind === 'tracks') onTrackDragStart(e, tr); });
+const CLIP_ACTIONS = {
+  'play': fn => api('play', {filename: fn}),
+  'stop': fn => api('stop_sound', {filename: fn}),
+  'rename': startRename,
+  'rename-save': saveRename,
+  'hotkey': startCaptureKey,
+  'hotkey-clear': fn => api('hotkey', {filename: fn, hotkey: ''}),
+  'delete': fn => api('delete', {filename: fn}),
+};
+const soundsGrid = document.getElementById('soundsGrid');
+soundsGrid.addEventListener('click', e => {
+  const act = CLIP_ACTIONS[e.target.closest('[data-act]')?.dataset.act];
+  const fn = cardItem(e, clipItems);
+  if (act && fn) act(fn);
+});
+soundsGrid.addEventListener('change', e => { const fn = cardItem(e, clipItems); if (fn && e.target.dataset.act === 'loop') api('loop', {filename: fn, enabled: e.target.checked}); });
+soundsGrid.addEventListener('keydown', e => { const fn = cardItem(e, clipItems); if (fn && e.target.id === 'renameInput' && e.key === 'Enter') saveRename(fn); });
 document.getElementById('musicSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 document.getElementById('deckBInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadDeckB(); });
 document.getElementById('crossfaderSlider').oninput = e => setSetting('crossfader', Number(e.target.value));

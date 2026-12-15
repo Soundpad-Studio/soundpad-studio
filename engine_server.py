@@ -6,6 +6,7 @@ import json
 import math
 import os
 import queue
+import random
 import re
 import secrets
 import shutil
@@ -43,7 +44,6 @@ try:
     from pedalboard import (
         Pedalboard,
         Reverb as PBReverb,
-        PitchShift as PBPitchShift,
         Distortion as PBDistortion,
         HighpassFilter,
         LowpassFilter,
@@ -1049,7 +1049,6 @@ def play_next_in_list(step=1):
     if not track_list:
         return False
     if config.get("shuffle_mode", False) and len(track_list) > 1:
-        import random
         c=[i for i,t in enumerate(track_list) if t.get("title") != current_music_title]
         ni=random.choice(c) if c else 0
     else:
@@ -1071,7 +1070,7 @@ def _sanitize_media_url(raw: str) -> str:
 
 
 def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", _retry=0):
-    global current_music_proc, current_music_title, current_music_artist, current_music_art
+    global current_music_title, current_music_artist, current_music_art
     global current_music_track_id, current_music_query, current_music_duration, current_music_pos
     global music_status_text, music_paused, music_session_id
 
@@ -1290,7 +1289,7 @@ def stop_deck_b_stream(clear_info=False):
 
 
 def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
-    global deck_b_proc, deck_b_query, deck_b_title, deck_b_artist, deck_b_art
+    global deck_b_query, deck_b_title, deck_b_artist, deck_b_art
     global deck_b_duration, deck_b_pos, deck_b_paused, deck_b_status, deck_b_session_id
 
     q = (query_text or "").strip()
@@ -1915,7 +1914,6 @@ def auto_setup_devices(force=False):
 
     cur_out = int(config.get("out_device", -1))
     cur_mic = int(config.get("mic_device", -1))
-    cur_send = int(config.get("send_device", -1))
 
     needs_setup = force or (cur_out not in out_ids) or (cur_mic not in in_ids)
     if not needs_setup:
@@ -2822,7 +2820,7 @@ def _dump_replay_buffer_mix() -> str:
 
 def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
     """Render an animated DJ mix MP4 video from the latest recorded mix or live replay buffer."""
-    global video_export_active, video_export_progress, video_export_status, last_video_path
+    global video_export_active, video_export_progress, video_export_status
     with video_export_lock:
         if video_export_active:
             return False
@@ -2898,22 +2896,22 @@ def open_last_video_file():
     if not os.path.exists(target):
         return
     try:
-        if PLATFORM == "macos":
+        if PLATFORM_NAME == "macos":
             subprocess.Popen(["open", target])
-        elif PLATFORM == "windows":
+        elif PLATFORM_NAME == "windows":
             os.startfile(target)
         else:
             subprocess.Popen(["xdg-open", target])
-    except Exception:
-        pass
+    except Exception as e:
+        log_engine(f"Video açılamadı: {e}")
 
 
 def open_bug_log_file():
     """Write a clean, secret-free diagnostic bug_report.txt and open it in the OS default text viewer."""
     report_path = os.path.join(tempfile.gettempdir(), "soundpad_studio_bug_report.txt")
     lines = [
-        f"Soundpad Studio Diagnostic Bug Report",
-        f"=====================================",
+        "Soundpad Studio Diagnostic Bug Report",
+        "=====================================",
         f"Version:   v{APP_VERSION}",
         f"Platform:  {PLATFORM_NAME} ({sys.platform})",
         f"Python:    {sys.version.split()[0]}",
@@ -3284,10 +3282,6 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
 
 def spotify_watcher_worker():
     global music_status_text
-    _cf_prev = [1.0, 0.0, 1.0, 0.0]
-    _lp_a = np.zeros(2, dtype="float32")
-    _lp_b = np.zeros(2, dtype="float32")
-    _bass_alpha = float(1.0 - math.exp(-2.0 * math.pi * 180.0 / float(SAMPLE_RATE)))
     while not stop_event.is_set():
         try:
             if not config.get("live_follow", False):
@@ -3676,7 +3670,7 @@ _sheekbot_importing = False
 
 def import_sheekbot_sounds():
     """Download and cache SheekBot built-in sounds (/api/app/v1/sounds) into SOUNDS_DIR."""
-    global sheekbot_status, _sheekbot_importing
+    global _sheekbot_importing
     with _sheekbot_import_lock:
         if _sheekbot_importing:
             return
