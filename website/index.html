@@ -392,7 +392,7 @@ curl -X POST -H "X-Studio-Token: $TOKEN" \
           </article>
           <article class="faq-item">
             <h3 data-i18n="q3">How does real-time Auto-Tune work?</h3>
-            <p data-i18n="a3"><code>LiveMicDSP</code> uses fast autocorrelation pitch detection with C Major / A Minor scale quantization and a Hann-windowed dual-tap shifter for zero-crackling live vocal tuning.</p>
+            <p data-i18n="a3"><code>LiveMicDSP</code> measures your pitch several times per audio block, snaps it to the nearest C Major / A Minor note and shifts the voice in whole pitch periods, so it is not doubled. The amount slider sets how hard it snaps.</p>
           </article>
           <article class="faq-item">
             <h3 data-i18n="q4">How do Twitch &amp; Kick viewers trigger clips?</h3>

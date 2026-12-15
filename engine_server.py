@@ -450,66 +450,99 @@ class LiveMicDSP:
         self.ps_phase = 0.0
         self._pb_sig = None
         self._pb_board = None
-        # Gerçek zamanlı Auto-Tune (YIN/otokorelasyon perde tespiti + C Majör/A Minör scale snap)
+        # Gerçek zamanlı Auto-Tune
         self.at_len = 1536
-        self.at_buf = np.zeros(self.at_len, dtype=np.float32)
-        self.at_semi = 0.0
+        self.at_buf = np.zeros((self.at_len, 2), dtype=np.float32)
+        self.at_semi = 0.0      # bloğun sonunda uygulanan düzeltme
+        self.at_raw = 0.0       # miktarla ölçeklenmemiş düzeltme
+        self.at_note = None     # tutulan nota
+        self.at_period = 200.0
+        self.at_delay = self.at_len / 2.0
 
-    def _detect_autotune_semi(self, x: np.ndarray, autotune_amt: float) -> float:
-        mono = np.mean(x, axis=1).astype(np.float32) if x.ndim == 2 else x.astype(np.float32)
-        n = mono.shape[0]
-        if n >= self.at_len:
-            self.at_buf[:] = mono[-self.at_len:]
-        else:
-            self.at_buf[:-n] = self.at_buf[n:]
-            self.at_buf[-n:] = mono
+    def _autotune_pitch(self, win: np.ndarray):
+        """Pencerenin ortasındaki perde: (midi, periyot). Ses yoksa ya da perdesizse None."""
+        ds = win.reshape(-1, 2).mean(axis=1)  # 2x küçültme
+        ds = ds - ds.mean()
+        if float(np.sqrt(np.mean(ds * ds))) < 0.008:
+            return None
+        n = len(ds)
+        sr_ds = self.sr / 2.0
+        lo, hi = int(sr_ds / 1000.0), min(n // 2, int(sr_ds / 75.0))
+        ac = np.fft.irfft(np.abs(np.fft.rfft(ds, 2 * n)) ** 2)[:hi + 2]
+        # Örtüşen kısmın enerjisine böl: yoksa kısa periyotlar kayrılıp perde tiz ölçülüyor
+        e = np.concatenate(([0.0], np.cumsum(ds * ds)))
+        lags = np.arange(hi + 2)
+        r = 2.0 * ac / (e[n - lags] + e[n] - e[lags] + 1e-9)
+        peaks = np.flatnonzero((r[lo:hi] > r[lo - 1:hi - 1]) & (r[lo:hi] >= r[lo + 1:hi + 1])) + lo
+        if not len(peaks) or r[peaks].max() < 0.6:
+            return None
+        i = int(peaks[np.argmax(r[peaks] > 0.88 * r[peaks].max())])  # ilk güçlü tepe: oktav altına düşme
+        y0, y1, y2 = r[i - 1:i + 2]
+        period = 2.0 * (i + 0.5 * (y2 - y0) / (2.0 * y1 - y0 - y2 + 1e-12))
+        return 69.0 + 12.0 * math.log2(self.sr / period / 440.0), period
 
-        rms = float(np.sqrt(np.mean(mono * mono)))
-        if rms < 0.012:
-            # Sessizlikte perdeyi sıfıra doğru yumuşakça söndür
-            self.at_semi *= 0.85
-            return self.at_semi
+    def _autotune(self, x: np.ndarray, amt: float) -> np.ndarray:
+        """Sesi C Majör / A Minör dizisinin en yakın notasına oturtur.
 
-        # 2x downsample ile hızlı vektörize otokorelasyon (24kHz'de 75Hz..685Hz)
-        ds = self.at_buf[::2]
-        ds = ds - float(np.mean(ds))
-        sr_ds = float(self.sr) * 0.5
-        min_lag = max(12, int(sr_ds / 685.0))
-        max_lag = min(len(ds) // 2 - 2, int(sr_ds / 75.0))
-        if max_lag <= min_lag + 4:
-            return self.at_semi
+        Okuma gecikmesi analiz penceresinin yarısı kadardır; böylece düzeltme, ölçüldüğü anın
+        sesine denk gelir. Hız farkı tam periyot atlanarak kapatılır, ses çiftlenmez.
+        """
+        n, H, D = len(x), self.at_len, self.at_len // 2
+        buf = np.concatenate((self.at_buf, x))
+        self.at_buf = buf[-H:].copy()
+        mono = buf.mean(axis=1)
 
-        ac = np.correlate(ds, ds, mode="full")[len(ds) - 1:]
-        e0 = float(ac[0])
-        if e0 <= 1e-6:
-            return self.at_semi
-        seg = ac[min_lag:max_lag + 1] / e0
-        best_rel = int(np.argmax(seg))
-        if float(seg[best_rel]) < 0.42:
-            self.at_semi *= 0.90
-            return self.at_semi
+        # Miktar = oturma hızı: 0.9 ve üstü anında (robotik), düşükken vibrato korunur
+        speed = min(1.0, (amt / 0.9) ** 4)
+        hops = max(1, n // 256)
+        at = [0.0]
+        semi = [self.at_semi]
+        for k in range(1, hops + 1):
+            end = n * k // hops
+            found = self._autotune_pitch(mono[end:end + H])
+            if found is None:
+                self.at_note = None
+                self.at_raw = 0.0
+            else:
+                midi, self.at_period = found
+                note = min((o * 12 + pc for o in range(11) for pc in (0, 2, 4, 5, 7, 9, 11)), key=lambda c: abs(c - midi))
+                # İki nota arasında titremesin: yenisi belirgin yakın değilse eskide kal (oktav farkı önemsiz)
+                if self.at_note is not None:
+                    held = self.at_note + 12 * round((note - self.at_note) / 12.0)
+                    if abs(held - midi) < abs(note - midi) + 0.3:
+                        note = held
+                self.at_note = note
+                self.at_raw += (note - midi - self.at_raw) * speed
+            at.append(end)
+            semi.append(self.at_raw * min(1.0, 2.0 * amt))
+        self.at_semi = semi[-1]
 
-        lag = min_lag + best_rel
-        # Parabolik enterpolasyon ile alt-örneklem hassasiyeti
-        if 0 < best_rel < len(seg) - 1:
-            y0, y1, y2 = float(seg[best_rel - 1]), float(seg[best_rel]), float(seg[best_rel + 1])
-            denom = 2.0 * (2.0 * y1 - y0 - y2)
-            if abs(denom) > 1e-6:
-                lag = lag + (y2 - y0) / denom
+        ratio = 2.0 ** (np.interp(np.arange(n), at, semi) / 12.0)
+        delay = self.at_delay + np.cumsum(1.0 - ratio)
+        pos = H + np.arange(n)
 
-        f0 = sr_ds / max(1.0, float(lag))
-        midi = 69.0 + 12.0 * math.log2(max(20.0, f0) / 440.0)
-        # C Major / A Minor (doğal melodik Auto-Tune dizisi)
-        scale_pcs = (0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0)
-        oct_base = math.floor(midi / 12.0) * 12.0
-        candidates = [oct_base + pc + off for off in (-12.0, 0.0, 12.0) for pc in scale_pcs]
-        target_midi = min(candidates, key=lambda c: abs(c - midi))
-        delta = max(-4.0, min(4.0, target_midi - midi))
+        def read(d, i, j):
+            p = pos[i:j] - d[i:j]
+            i0 = np.floor(p).astype(np.int64)
+            f = (p - i0)[:, None]
+            return buf[i0] * (1.0 - f) + buf[i0 + 1] * f
 
-        # autotune_amt yükseldikçe T-Pain tarzı hızlı step-snap, düşükken yumuşak düzeltme
-        glide = 0.14 + 0.56 * max(0.0, min(1.0, autotune_amt))
-        self.at_semi = self.at_semi * (1.0 - glide) + delta * glide
-        return self.at_semi
+        fade = min(128, n)
+        out = read(delay, 0, n)
+        i = 0
+        while True:
+            over = np.flatnonzero(np.abs(delay[i:n - fade + 1] - D) > 0.75 * self.at_period)
+            if not len(over):
+                break
+            i += int(over[0])
+            old = read(delay, i, i + fade)
+            delay[i:] -= round((delay[i] - D) / self.at_period) * self.at_period
+            out[i:] = read(delay, i, n)
+            g = np.linspace(0.0, 1.0, fade)[:, None]
+            out[i:i + fade] = old * (1.0 - g) + out[i:i + fade] * g
+            i += fade
+        self.at_delay = float(delay[-1])
+        return out.astype(np.float32)
 
     def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
         n = x.shape[0]
@@ -612,13 +645,10 @@ class LiveMicDSP:
         x = block.astype(np.float32, copy=True)
         n = x.shape[0]
 
-        # Önce canlı Auto-Tune + dual-tap pitch shift uygula
-        at_semi = self._detect_autotune_semi(x, autotune_amt) * autotune_amt if autotune_amt > 0.01 else 0.0
-        total_semi = pitch_semi + at_semi
-        # Auto-Tune açıkken shifter'ı hep devrede tut: düzeltme 0'a yaklaşınca
-        # kuru sese zıplamak (~25-50 ms gecikme farkı) çıtırtı yapıyordu.
-        if autotune_amt > 0.01 or abs(total_semi) >= 0.05:
-            x = self._pitch_shift_realtime(x, total_semi)
+        if autotune_amt > 0.01:
+            x = self._autotune(x, autotune_amt)
+        if abs(pitch_semi) >= 0.05:
+            x = self._pitch_shift_realtime(x, pitch_semi)
 
         board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt, phaser_mode, podcast_mode)
         if board is not None:
@@ -977,7 +1007,7 @@ def apply_mic_preset(preset_name: str):
     elif p == "podcast":
         base.update({"mic_reverb": 0.06})
     elif p == "autotune":
-        base.update({"mic_autotune": 0.92, "mic_reverb": 0.26, "mic_echo": 0.14, "mic_chorus": 0.18})
+        base.update({"mic_autotune": 0.92, "mic_reverb": 0.26, "mic_echo": 0.14})
     config.update(base)
     save_config()
 
