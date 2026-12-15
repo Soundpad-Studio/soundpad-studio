@@ -30,6 +30,16 @@ Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTIN
 
 ---
 
+## Next: v1.7.2
+
+- [ ] **Document the local token limit:** State in `SECURITY.md` that any program on the same computer can get a session through `GET /`.
+- [ ] **Temporary chat FX:** When an FX triggered from chat ends, it must not undo a mic preset the streamer picked in the meantime.
+- [ ] **Code cleanup:** Remove unused code and merge the three copies of `_pitch_shift_realtime`.
+- [ ] **Web UI hotkeys:** Browser shortcuts such as `Ctrl`/`Cmd` + key must not trigger soundpad clips.
+- [ ] **Lighter `/state`:** Stop sending the whole changelog on every poll.
+
+---
+
 ## Planned
 
 - [ ] **Dedicated Packaging & Installers:** Streamlined one-command install scripts and packaged archives for Windows and Linux alongside the macOS `.app` bundle.

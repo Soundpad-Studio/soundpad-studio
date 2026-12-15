@@ -5,22 +5,42 @@
 ## v1.7.1 (2026-12-15)
 
 ### English
+- **Audio dropouts:** Each deck now buffers 30 seconds and reconnects from the same second when a stream drops. Headphones, virtual cable and microphone no longer disturb each other's clock.
+- **Pitch shift dropouts:** A rounding error could interrupt all audio for a moment while a pitch effect was on.
+- **Auto-Mix:** The next track loads early and starts from its intro, tracks that cannot be opened are skipped, and the current song keeps playing until the next one is ready. If nothing in the list opens, Auto-Mix says so and stops.
+- **Stop buttons stop Auto-Mix too**, and switching it off and on quickly no longer leaves two mixes running.
+- **Recordings are never lost:** If MP3 conversion fails, the recording is kept as WAV.
+- **Broken `config.json`:** Your file is kept as a private, dated backup instead of being overwritten, and the app shows a notice. The backup can contain your Spotify secret, so do not share it.
+- **Updater:** A rolled-back update keeps your own uncommitted changes.
+- **Automatic package install:** Python packages are installed on start when `requirements.txt` changes. Without internet the app warns you and still opens. The first start after this update can take longer.
+- **Deleting a clip asks for confirmation.**
+- **Engine logs** show up in the settings window and bug reports on every platform.
 - **Titles with apostrophes work again (web UI):** Tracks, playlists and clips such as "Don't Stop Me Now" can be clicked, dragged and renamed.
 - **Security (web UI):** Track, playlist, clip and device names and cover URLs are escaped, so a malicious title can no longer run code.
-- **Video export on clean installs:** Pillow is now in `requirements.txt`. Existing installs: run `pip install -r requirements.txt` once inside `.venv`.
+- **Video export on clean installs:** Pillow is now in `requirements.txt`.
 - **Auto-Mix with Shuffle:** No longer fails on start.
 - **Open last video:** The button opens the file again, and failures are written to the engine log.
 - **Release package:** Includes the video exporter, the OBS overlay and the remaining runtime files.
-- **Docs & website:** Correct API token header, working download button, updated repository links and a complete Turkish translation.
+- **Docs & website:** Correct API token header, download button that leads to the full installer, updated repository links and a complete Turkish translation.
 
 ### Türkçe
+- **Ses kesintileri:** Her deck artık 30 saniye tamponluyor ve akış koparsa aynı saniyeden yeniden bağlanıyor. Kulaklık, sanal kablo ve mikrofon birbirinin saatini bozmuyor.
+- **Pitch efektinde kesinti:** Pitch efekti açıkken bir yuvarlama hatası bütün sesi kısa süre kesebiliyordu.
+- **Auto-Mix:** Sıradaki parça önceden yükleniyor ve introsundan başlıyor, açılmayan parçalar atlanıyor, yeni parça hazır olana kadar çalan şarkı sürüyor. Listedeki hiçbir parça açılmazsa Auto-Mix bunu yazıp duruyor.
+- **Durdurma düğmeleri Auto-Mix'i de durduruyor**, hızlı kapatıp açınca iki mix birden çalışmıyor.
+- **Kayıtlar kaybolmuyor:** MP3 dönüşümü başarısız olursa kayıt WAV olarak saklanıyor.
+- **Bozuk `config.json`:** Dosyan ezilmek yerine yalnız senin okuyabildiğin, tarihli bir yedeğe alınıyor ve uygulama uyarı gösteriyor. Yedekte Spotify secret olabilir, paylaşma.
+- **Güncelleme:** Geri alınan güncelleme, commit'lemediğin kendi değişikliklerini koruyor.
+- **Otomatik paket kurulumu:** `requirements.txt` değişince Python paketleri açılışta kuruluyor. İnternet yoksa uygulama uyarıyor ve yine açılıyor. Bu güncellemeden sonraki ilk açılış daha uzun sürebilir.
+- **Klip silmeden önce onay isteniyor.**
+- **Motor günlüğü** her platformda ayarlar penceresinde ve hata raporunda görünüyor.
 - **Kesme işaretli adlar çalışıyor (web arayüzü):** "Don't Stop Me Now" gibi parça, playlist ve klipler yeniden tıklanabiliyor, sürüklenebiliyor ve adlandırılabiliyor.
 - **Güvenlik (web arayüzü):** Parça, playlist, klip ve cihaz adları ile kapak URL'leri escape ediliyor; kötü niyetli bir başlık artık kod çalıştıramaz.
-- **Temiz kurulumda video dışa aktarma:** Pillow `requirements.txt` dosyasına eklendi. Mevcut kurulumlarda `.venv` içinde bir kez `pip install -r requirements.txt` çalıştır.
+- **Temiz kurulumda video dışa aktarma:** Pillow `requirements.txt` dosyasına eklendi.
 - **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
 - **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
 - **Release paketi:** Video dışa aktarıcı, OBS overlay ve eksik kalan diğer çalışma dosyaları pakette.
-- **Dokümanlar ve site:** Doğru API token başlığı, çalışan indirme düğmesi, güncel repo linkleri ve tamamlanmış Türkçe çeviri.
+- **Dokümanlar ve site:** Doğru API token başlığı, tam kuruluma götüren indirme düğmesi, güncel repo linkleri ve tamamlanmış Türkçe çeviri.
 
 ---
 
