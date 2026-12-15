@@ -21,7 +21,7 @@
 
 ## Overview
 
-**Soundpad Studio** is a free, open-source desktop audio studio built for gamers, streamers, voice-chat communities, and hobbyist DJs. It combines a low-latency **44.1 kHz dual-bus real-time audio mixer**, a **side-by-side Deck A / Deck B DJ mashup mixer** with headphone CUE vs. ON AIR routing, **20 live microphone voice FX**, **14 live music FX**, and a **customizable soundboard** — with zero ads, zero telemetry, and zero account lock-in.
+**Soundpad Studio** is a free, open-source desktop audio studio built for gamers, streamers, voice-chat communities, and hobbyist DJs. It combines a low-latency **44.1 kHz dual-bus real-time audio mixer**, a **side-by-side Deck A / Deck B DJ mashup mixer** with headphone CUE vs. ON AIR routing, **20 live microphone voice FX**, **14 live music FX**, and a **customizable soundboard** — with zero ads, no app telemetry, and zero account lock-in.
 
 ---
 

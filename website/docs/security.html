@@ -58,8 +58,8 @@
 <p>Security updates are provided for the latest release on the <code>main</code> branch.</p>
 <div class='table-wrap'><table>
 <tr><th>Version</th><th>Supported</th></tr>
-<tr><td><code>1.5.x</code> (latest)</td><td>Yes</td></tr>
-<tr><td><code>&lt; 1.5.0</code></td><td>No — please upgrade to the latest release</td></tr>
+<tr><td><code>1.7.x</code> (latest)</td><td>Yes</td></tr>
+<tr><td><code>&lt; 1.7.0</code></td><td>No — please upgrade to the latest release</td></tr>
 </table></div>
 <hr />
 <h2>Security Architecture Overview</h2>
@@ -71,6 +71,12 @@
 <li><strong>Request size caps</strong> (<code>1 MiB</code> JSON, <code>32 MiB</code> uploads) and strict <code>Content-Type</code> validation.</li>
 <li><strong>Media format verification</strong> (magic-byte checks), path traversal containment (<code>realpath</code>), non-overwriting unique filenames, and atomic config/media writes (<code>0600</code>).</li>
 <li><strong>Local-only credential storage</strong> for optional Spotify API keys in gitignored <code>config.json</code> (<code>0600</code>), never returned by <code>/state</code>.</li>
+</ul>
+<hr />
+<h2>Privacy: App vs. Website</h2>
+<ul>
+<li><strong>The app</strong> sends no telemetry or usage analytics. It goes online only for features such as Spotify / YouTube / SoundCloud search and playback, cover art, SheekBot and the GitHub update check.</li>
+<li><strong>The website</strong> (<code>soundpad-studio.github.io</code>) uses <strong>Cloudflare Web Analytics</strong> for aggregate page-view statistics. It also loads fonts from Google Fonts and scripts from jsDelivr, and asks the GitHub API for the latest macOS download.</li>
 </ul>
 <hr />
 <h2>Reporting a Vulnerability</h2>

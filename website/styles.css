@@ -126,19 +126,22 @@ a { color: inherit; text-decoration: none; }
 
 .hero-title {
   font-family: var(--display);
-  font-size: clamp(42px, 6.2vw, 88px);
-  line-height: 0.96;
+  font-size: clamp(28px, 3.4vw, 50px);
+  line-height: 1.04;
   letter-spacing: -0.04em;
   font-weight: 800;
   margin: 0 0 24px;
 }
-.hero-title .line { display: block; overflow: hidden; }
+.hero-title .line { display: block; overflow: hidden; white-space: nowrap; }
 .hero-title .word { display: inline-block; transform: translateY(110%); }
 .hero-title .accent { color: var(--orange); }
 
 .hero-sub {
   font-size: 16px; color: var(--muted); max-width: 540px; line-height: 1.6; margin: 0 0 32px;
 }
+.hero-grid > * { min-width: 0; }
+.hero-note { font-size: 13px; color: var(--muted); max-width: 540px; line-height: 1.5; margin: 16px 0 0; }
+.hero-note a { color: var(--cyan); text-decoration: underline; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 
 .mag-btn {
@@ -197,6 +200,11 @@ a { color: inherit; text-decoration: none; }
 }
 .fx-btn.active { background: var(--cyan); border-color: var(--cyan); color: #050608; }
 
+/* Örnek plak videosu */
+.vinyl-demo { position: relative; z-index: 2; padding: 0 0 70px; }
+.vinyl-demo video { display: block; width: 100%; max-width: 960px; height: auto; margin: 0 auto; border: 1px solid var(--line-hi); border-radius: 16px; background: #050608; }
+.vinyl-demo p { margin: 12px auto 0; max-width: 960px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
 /* Kinetic Marquee */
 .marquee-wrap {
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
@@ -241,6 +249,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--panel); border: 1px solid var(--line-hi); border-radius: 18px; padding: 28px;
   display: grid; grid-template-columns: 1fr 1.2fr; gap: 28px; align-items: center;
 }
+.install-panel > *, .dev-body > * { min-width: 0; }
 .os-list { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .os-pill {
   font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 8px 14px; border-radius: 8px;
@@ -335,3 +344,15 @@ a { color: inherit; text-decoration: none; }
 .faq-item h3 { font-family: var(--display); font-size: 18px; margin: 0 0 8px; color: var(--text); }
 .faq-item p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
 @media (max-width: 960px) { .faq-grid { grid-template-columns: 1fr; } }
+
+
+@media (max-width: 960px) {
+  .hero { padding: 100px 0 56px; }
+  .hero-title { font-size: clamp(20px, 6.6vw, 60px); }
+}
+@media (max-width: 600px) {
+  .container { padding: 0 20px; }
+  .brand span, #navAudioBtn { display: none; }
+  .mag-btn { padding: 13px 18px; }
+  .section { padding: 72px 0; }
+}

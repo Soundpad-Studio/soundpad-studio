@@ -27,7 +27,7 @@
     "operatingSystem": "macOS 14+, Windows 10, Windows 11, Linux",
     "applicationCategory": "MultimediaApplication",
     "applicationSubCategory": "Audio Mixer, Voice Changer, Soundboard, DJ Software",
-    "softwareVersion": "1.7.0",
+    "softwareVersion": "1.7.1",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://soundpad-studio.github.io/",
     "downloadUrl": "https://github.com/Soundpad-Studio/soundpad-studio/releases",
@@ -45,7 +45,7 @@
       {
         "@type": "Question",
         "name": "Is Soundpad Studio completely free and open source?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Soundpad Studio is licensed under GNU GPL-3.0 with zero ads, zero paywalls, and zero telemetry. Every feature runs locally on your machine." }
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Soundpad Studio is licensed under GNU GPL-3.0 with zero ads and zero paywalls. The app itself sends no telemetry and processes audio locally on your machine." }
       },
       {
         "@type": "Question",
@@ -80,7 +80,7 @@
   <!-- Awwwards Preloader -->
   <div class="preloader">
     <div class="pre-top">
-      <span>SOUNDPAD STUDIO // AUDIO ENGINE v1.7.0</span>
+      <span>SOUNDPAD STUDIO // AUDIO ENGINE v1.7.1</span>
       <span>GPL-3.0 • LOCAL-FIRST</span>
     </div>
     <div class="pre-center">
@@ -98,15 +98,15 @@
         <span>SOUNDPAD STUDIO</span>
       </a>
       <nav class="nav-links">
-        <a href="#features" data-cursor="VIEW">Features</a>
-        <a href="#interface" data-cursor="VIEW">Interface</a>
-        <a href="#install" data-cursor="GUIDE">Guides</a>
-        <a href="#developers" data-cursor="API">Integrations</a>
-        <a href="#legal" data-cursor="DOCS">Legal</a>
+        <a data-i18n="nav1" href="#features" data-cursor="VIEW">Features</a>
+        <a data-i18n="nav2" href="#interface" data-cursor="VIEW">Interface</a>
+        <a data-i18n="nav3" href="#install" data-cursor="GUIDE">Guides</a>
+        <a data-i18n="nav4" href="#developers" data-cursor="API">Integrations</a>
+        <a data-i18n="nav5" href="#legal" data-cursor="DOCS">Legal</a>
       </nav>
       <div class="nav-actions">
-        <button class="pill-btn" id="navAudioBtn" onclick="toggleDemoAudio()" data-cursor="SOUND">▶ PLAY AUDIO</button>
-        <button class="pill-btn" id="langBtn" onclick="toggleLang()" data-cursor="LANG">TR</button>
+        <button class="pill-btn" id="navAudioBtn" data-i18n="navPlay" onclick="toggleDemoAudio()" data-cursor="SOUND">▶ PLAY AUDIO</button>
+        <button class="pill-btn" id="langBtn" onclick="toggleLang()" data-cursor="LANG" aria-label="Türkçe">TR</button>
         <a class="pill-btn" href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener" data-cursor="CODE">GITHUB ★</a>
       </div>
     </div>
@@ -119,27 +119,28 @@
         <div>
           <div class="hero-kicker">
             <span class="pulse-led"></span>
-            <span>OPEN SOURCE • MACOS • WINDOWS • LINUX</span>
+            <span data-i18n="kick">OPEN SOURCE • MACOS • WINDOWS • LINUX</span>
           </div>
           <h1 class="hero-title">
-            <span class="line"><span class="word">TURN</span> <span class="word">YOUR</span> <span class="word">MIC</span></span>
-            <span class="line"><span class="word accent">&amp;</span> <span class="word accent">DECKS</span> <span class="word">INTO</span></span>
-            <span class="line"><span class="word">A</span> <span class="word">LIVE</span> <span class="word">STUDIO.</span></span>
+            <span class="line"><span class="word" data-i18n="h1a">TURN YOUR MIC</span></span>
+            <span class="line"><span class="word" data-i18n="h1b"><span class="accent">&amp; DECKS</span> INTO</span></span>
+            <span class="line"><span class="word" data-i18n="h1c">A LIVE STUDIO.</span></span>
           </h1>
           <p class="hero-sub" data-i18n="sub">
             Dual-Deck DJ mashup mixer with CUE/ON AIR routing, 21 live microphone FX with real-time Auto-Tune, 14 music FX, OBS Streamer Elements, SheekBot triggers, and 3D vinyl video export.
           </p>
           <div class="hero-cta">
-            <a class="mag-btn primary" href="#install" data-cursor="START" data-i18n="ctaDl">DOWNLOAD v1.7.0</a>
-            <button class="mag-btn" id="heroPlayBtn" onclick="toggleDemoAudio()" data-cursor="SYNTH">▶ PLAY LIVE SYNTH</button>
+            <a class="mag-btn primary" id="dlBtn" href="#install" data-cursor="START" data-i18n="ctaDl">DOWNLOAD</a>
+            <button class="mag-btn" id="heroPlayBtn" data-i18n="heroPlay" onclick="toggleDemoAudio()" data-cursor="SYNTH">▶ PLAY LIVE SYNTH</button>
             <a class="mag-btn" href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener" data-cursor="REPO" data-i18n="ctaGh">GITHUB REPO</a>
           </div>
+          <p class="hero-note" id="macNote" data-i18n="macNote" hidden>The macOS download is the app window only. The audio engine comes with the <a href="#install">one-line installer</a>, so run that too.</p>
         </div>
 
         <!-- Interactive Live Console -->
         <div class="deck-stage" data-cursor="MIX">
           <div class="deck-top">
-            <span>LIVE CONSOLE // WEB AUDIO</span>
+            <span data-i18n="dkTop">LIVE CONSOLE // WEB AUDIO</span>
             <span id="deckStatusTxt" style="color:#1fe38a;">CH-A ON AIR</span>
           </div>
           <div class="decks-pair">
@@ -173,21 +174,29 @@
       </div>
     </section>
 
+    <!-- mix_video_exporter.py ile üretildi; ses ve kapaklar sentetik -->
+    <section class="vinyl-demo">
+      <div class="container">
+        <video autoplay muted loop playsinline preload="metadata" width="960" height="540" poster="assets/vinyl-demo-poster.webp" src="assets/vinyl-demo.mp4" aria-label="Sample vinyl mix video rendered by Soundpad Studio"></video>
+        <p data-i18n="vidCap">Rendered by the built-in mix video exporter. Synthesized demo audio, video shown muted.</p>
+      </div>
+    </section>
+
     <!-- Kinetic Marquee -->
     <div class="marquee-wrap">
       <div class="marquee-track">
-        <span>DUAL-DECK DJ MIXER</span><span class="dot">✦</span>
-        <span>REAL-TIME AUTO-TUNE</span><span class="dot">✦</span>
-        <span>21 LIVE MIC FX</span><span class="dot">✦</span>
-        <span>OBS STREAMER ELEMENTS</span><span class="dot">✦</span>
-        <span>3D VINYL VIDEO EXPORTER</span><span class="dot">✦</span>
-        <span>ZERO TELEMETRY</span><span class="dot">✦</span>
-        <span>DUAL-DECK DJ MIXER</span><span class="dot">✦</span>
-        <span>REAL-TIME AUTO-TUNE</span><span class="dot">✦</span>
-        <span>21 LIVE MIC FX</span><span class="dot">✦</span>
-        <span>OBS STREAMER ELEMENTS</span><span class="dot">✦</span>
-        <span>3D VINYL VIDEO EXPORTER</span><span class="dot">✦</span>
-        <span>ZERO TELEMETRY</span><span class="dot">✦</span>
+        <span data-i18n="mq1">DUAL-DECK DJ MIXER</span><span class="dot">✦</span>
+        <span data-i18n="mq2">REAL-TIME AUTO-TUNE</span><span class="dot">✦</span>
+        <span data-i18n="mq3">21 LIVE MIC FX</span><span class="dot">✦</span>
+        <span data-i18n="mq4">OBS STREAMER ELEMENTS</span><span class="dot">✦</span>
+        <span data-i18n="mq5">3D VINYL VIDEO EXPORTER</span><span class="dot">✦</span>
+        <span data-i18n="mq6">NO APP TELEMETRY</span><span class="dot">✦</span>
+        <span data-i18n="mq1">DUAL-DECK DJ MIXER</span><span class="dot">✦</span>
+        <span data-i18n="mq2">REAL-TIME AUTO-TUNE</span><span class="dot">✦</span>
+        <span data-i18n="mq3">21 LIVE MIC FX</span><span class="dot">✦</span>
+        <span data-i18n="mq4">OBS STREAMER ELEMENTS</span><span class="dot">✦</span>
+        <span data-i18n="mq5">3D VINYL VIDEO EXPORTER</span><span class="dot">✦</span>
+        <span data-i18n="mq6">NO APP TELEMETRY</span><span class="dot">✦</span>
       </div>
     </div>
 
@@ -195,30 +204,30 @@
     <section id="features" class="section">
       <div class="container">
         <div class="sec-label" data-i18n="s1k">STUDIO ARCHITECTURE</div>
-        <h2 class="sec-title" data-i18n="s1t">Built like hardware. Engineered for zero-latency live audio.</h2>
+        <h2 class="sec-title" data-i18n="s1t">Built like hardware. Engineered for low-latency live audio.</h2>
         <div class="bento">
           <article class="b-card wide">
-            <span class="b-num">01 // DJ ENGINE</span>
+            <span data-i18n="n1" class="b-num">01 // DJ ENGINE</span>
             <h3 data-i18n="b1t">Dual-Deck DJ &amp; Smart Mix</h3>
             <p data-i18n="b1d">Load tracks onto Deck A &amp; B, preview privately in headphones (CUE), blend via Crossfader, or fire automated Smart Mix transitions.</p>
           </article>
           <article class="b-card wide">
-            <span class="b-num">02 // VOICE DSP</span>
+            <span data-i18n="n2" class="b-num">02 // VOICE DSP</span>
             <h3 data-i18n="b2t">21 Mic FX + Live Auto-Tune</h3>
             <p data-i18n="b2d">Real-time autocorrelation pitch snap, Pedalboard reverb/chorus/echo, Robot ring-mod, Bitcrush, and Noise Gate.</p>
           </article>
           <article class="b-card">
-            <span class="b-num">03 // MUSIC FX</span>
+            <span data-i18n="n3" class="b-num">03 // MUSIC FX</span>
             <h3 data-i18n="b3t">14 Live Music FX</h3>
             <p data-i18n="b3d">Shape Spotify, YouTube, or local tracks live: Slowed + Reverb, Nightcore, 8D Surround, Bass Boost &amp; Underwater LPF.</p>
           </article>
           <article class="b-card">
-            <span class="b-num">04 // STREAMING</span>
+            <span data-i18n="n4" class="b-num">04 // STREAMING</span>
             <h3 data-i18n="b4t">Streamer Elements &amp; SheekBot</h3>
             <p data-i18n="b4d">Drag-and-drop OBS/SIGIL overlay canvas plus Twitch/Kick/YouTube !pad &amp; !fx chat triggers with zero port forwarding.</p>
           </article>
           <article class="b-card">
-            <span class="b-num">05 // CONTENT</span>
+            <span data-i18n="n5" class="b-num">05 // CONTENT</span>
             <h3 data-i18n="b5t">3D Vinyl Mix Video Exporter</h3>
             <p data-i18n="b5d">Render 9:16 Shorts/Reels &amp; 16:9 YouTube MP4s with a 3D angled turntable, S-tonearm, picture-disc vinyl swap &amp; captions.</p>
           </article>
@@ -233,20 +242,20 @@
         <h2 class="sec-title" data-i18n="s2t">Native SwiftUI on macOS. Matching Desktop Web UI on Windows &amp; Linux.</h2>
         <div class="shots-grid">
           <div class="shot-card" data-cursor="ZOOM">
-            <img src="assets/main-studio.png" alt="Soundpad Studio macOS Native SwiftUI Main Interface" loading="lazy" />
-            <div class="shot-cap">01 // MACOS NATIVE SWIFTUI — MIXER, FX &amp; SOUNDBOARD</div>
+            <img src="assets/main-studio.webp" alt="Soundpad Studio macOS Native SwiftUI Main Interface" loading="lazy" />
+            <div data-i18n="c1" class="shot-cap">01 // MACOS NATIVE SWIFTUI — MIXER, FX &amp; SOUNDBOARD</div>
           </div>
           <div class="shot-card" data-cursor="ZOOM">
             <img src="assets/webui-mic-autotune.png" alt="Soundpad Studio Web UI 21 Mic FX with Live Auto-Tune and Audio Routing" loading="lazy" />
-            <div class="shot-cap">02 // WEB UI (WIN/LINUX) — 21 MIC FX, AUTO-TUNE &amp; ROUTING</div>
+            <div data-i18n="c2" class="shot-cap">02 // WEB UI (WIN/LINUX) — 21 MIC FX, AUTO-TUNE &amp; ROUTING</div>
           </div>
           <div class="shot-card" data-cursor="ZOOM">
             <img src="assets/webui-streamer.png" alt="Soundpad Studio Streamer Elements OBS Overlay Canvas and SheekBot Live Triggers" loading="lazy" />
-            <div class="shot-cap">03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE</div>
+            <div data-i18n="c3" class="shot-cap">03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE</div>
           </div>
           <div class="shot-card" data-cursor="ZOOM">
             <img src="assets/settings-modal.png" alt="Soundpad Studio Settings, Spotify API and Engine Logs" loading="lazy" />
-            <div class="shot-cap">04 // SETTINGS — SPOTIFY API, DSP &amp; ENGINE LOGS</div>
+            <div data-i18n="c4" class="shot-cap">04 // SETTINGS — SPOTIFY API, DSP &amp; ENGINE LOGS</div>
           </div>
         </div>
       </div>
@@ -262,48 +271,48 @@
           <a class="guide-card" href="docs/guide-macos" data-cursor="READ">
             <div>
               <span class="b-num">MACOS 14+ // SWIFTUI</span>
-              <h3>macOS &amp; BlackHole 2ch</h3>
-              <p>Native SwiftUI studio, Apple Media Keys, Control Center Now Playing, and virtual cable routing.</p>
+              <h3 data-i18n="g1t">macOS &amp; BlackHole 2ch</h3>
+              <p data-i18n="g1d">Native SwiftUI studio, Apple Media Keys, Control Center Now Playing, and virtual cable routing.</p>
             </div>
-            <span class="guide-link">READ MACOS GUIDE →</span>
+            <span data-i18n="g1l" class="guide-link">READ MACOS GUIDE →</span>
           </a>
           <a class="guide-card" href="docs/guide-windows" data-cursor="READ">
             <div>
               <span class="b-num">WINDOWS 10/11 // VB-CABLE</span>
-              <h3>Windows &amp; WASAPI</h3>
-              <p>Desktop launcher (start_windows.bat) with automatic VB-Cable and multi-device sample rate sync.</p>
+              <h3 data-i18n="g2t">Windows &amp; WASAPI</h3>
+              <p data-i18n="g2d">Desktop launcher (start_windows.bat) with automatic VB-Cable and multi-device sample rate sync.</p>
             </div>
-            <span class="guide-link">READ WINDOWS GUIDE →</span>
+            <span data-i18n="g2l" class="guide-link">READ WINDOWS GUIDE →</span>
           </a>
           <a class="guide-card" href="docs/guide-linux" data-cursor="READ">
             <div>
               <span class="b-num">LINUX // PIPEWIRE</span>
-              <h3>Linux &amp; PulseAudio</h3>
-              <p>Automatic virtual sink &amp; loopback setup via install_linux.sh and start_linux.sh.</p>
+              <h3 data-i18n="g3t">Linux &amp; PulseAudio</h3>
+              <p data-i18n="g3d">Automatic virtual sink &amp; loopback setup via install_linux.sh and start_linux.sh.</p>
             </div>
-            <span class="guide-link">READ LINUX GUIDE →</span>
+            <span data-i18n="g3l" class="guide-link">READ LINUX GUIDE →</span>
           </a>
         </div>
 
-        <div class="install-panel">
+        <div class="install-panel" id="installPanel">
           <div>
             <div class="os-list">
-              <button class="os-pill active" onclick="setInstallOs('mac', this)">macOS 14+</button>
-              <button class="os-pill" onclick="setInstallOs('win', this)">Windows 10/11</button>
-              <button class="os-pill" onclick="setInstallOs('linux', this)">Linux</button>
+              <button class="os-pill active" data-os="mac" onclick="setInstallOs('mac')">macOS 14+</button>
+              <button class="os-pill" data-os="win" onclick="setInstallOs('win')">Windows 10/11</button>
+              <button class="os-pill" data-os="linux" onclick="setInstallOs('linux')">Linux</button>
             </div>
-            <p style="margin:0 0 12px;color:var(--muted);font-size:14px;">
+            <p data-i18n="instP" style="margin:0 0 12px;color:var(--muted);font-size:14px;">
               Runs locally on <code>127.0.0.1:18492</code>. Need full step-by-step manuals?
             </p>
             <div style="display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;">
-              <a href="docs/user-guide" style="color:var(--cyan);">USER GUIDE (EN) →</a>
+              <a href="docs/user-guide" data-i18n="ug" style="color:var(--cyan);">USER GUIDE (EN) →</a>
               <a href="docs/user-guide-tr" style="color:var(--cyan);">KULLANIM KILAVUZU (TR) →</a>
-              <a href="https://github.com/Soundpad-Studio/soundpad-studio/releases" target="_blank" rel="noopener" style="color:var(--orange);">RELEASES →</a>
+              <a href="https://github.com/Soundpad-Studio/soundpad-studio/releases" target="_blank" rel="noopener" data-i18n="rel" style="color:var(--orange);">RELEASES →</a>
             </div>
           </div>
           <div class="cmd-box">
-            <code id="installCmdCode">git clone https://github.com/Soundpad-Studio/soundpad-studio.git &amp;&amp; cd soundpad-studio &amp;&amp; ./install_macos.sh</code>
-            <button class="pill-btn" onclick="copyCmd(this)" data-cursor="COPY">COPY</button>
+            <code id="installCmdCode">git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad &amp;&amp; cd ~/soundpad &amp;&amp; ./install_macos.sh</code>
+            <button class="pill-btn" data-i18n="copy" onclick="copyCmd(this)" data-cursor="COPY">COPY</button>
           </div>
         </div>
       </div>
@@ -316,7 +325,7 @@
         <h2 class="sec-title" data-i18n="s4t">Connect OBS, SheekBot, Spotify, or your own automation scripts.</h2>
         <div class="dev-shell">
           <div class="dev-tabs">
-            <button class="dev-tab active" onclick="setDevTab('rest', this)">LOCAL REST API</button>
+            <button data-i18n="dt1" class="dev-tab active" onclick="setDevTab('rest', this)">LOCAL REST API</button>
             <button class="dev-tab" onclick="setDevTab('obs', this)">OBS / SIGIL OVERLAY</button>
             <button class="dev-tab" onclick="setDevTab('sheekbot', this)">SHEEKBOT SSE</button>
             <button class="dev-tab" onclick="setDevTab('spotify', this)">SPOTIFY API</button>
@@ -324,23 +333,25 @@
           <div class="dev-body">
             <div class="dev-info">
               <h3 id="devTabTitle">Local HTTP REST API (127.0.0.1:18492)</h3>
-              <p id="devTabDesc">Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using your local X-Soundpad-Token.</p>
-              <button class="pill-btn" onclick="copyDevCode(this)" data-cursor="COPY">COPY SNIPPET</button>
+              <p id="devTabDesc">Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using the <code>X-Studio-Token</code> header. The token is created on first launch in <code>~/.byk1lla_api_token</code>.</p>
+              <button class="pill-btn" data-i18n="copyS" onclick="copyDevCode(this)" data-cursor="COPY">COPY SNIPPET</button>
             </div>
-            <pre class="dev-pre" id="devTabCode"># 1. Read live studio state
-curl -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
-  http://127.0.0.1:18492/state
+            <pre class="dev-pre" id="devTabCode"># Your token (macOS / Linux). On Windows: %USERPROFILE%\.byk1lla_api_token
+TOKEN=$(cat ~/.byk1lla_api_token)
+
+# 1. Read live studio state (no token needed)
+curl http://127.0.0.1:18492/state
 
 # 2. Switch Mic FX to Auto-Tune
-curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
+curl -X POST -H "X-Studio-Token: $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"preset":"autotune"}' \
   http://127.0.0.1:18492/mic_preset
 
-# 3. Trigger Smart Mix (Deck A -&gt; Deck B)
-curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
+# 3. Trigger Smart Mix (both decks must have a track)
+curl -X POST -H "X-Studio-Token: $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"fade_sec":6}' \
+  -d '{"fade":6}' \
   http://127.0.0.1:18492/smart_mix</pre>
           </div>
         </div>
@@ -350,43 +361,43 @@ curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
     <!-- Comparison & FAQ (SEO / GEO) -->
     <section id="faq" class="section">
       <div class="container">
-        <div class="sec-label">COMPARISON &amp; FAQ</div>
-        <h2 class="sec-title">Why creators switch to Soundpad Studio.</h2>
+        <div data-i18n="cfL" class="sec-label">COMPARISON &amp; FAQ</div>
+        <h2 data-i18n="cfT" class="sec-title">Why creators switch to Soundpad Studio.</h2>
         <div class="cmp-wrap">
           <table class="cmp-table">
             <thead>
               <tr>
-                <th>CAPABILITY</th>
+                <th data-i18n="th1">CAPABILITY</th>
                 <th>SOUNDPAD STUDIO</th>
-                <th>TYPICAL PAID ALTERNATIVES</th>
+                <th data-i18n="th3">TYPICAL PAID ALTERNATIVES</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>Price &amp; License</td><td class="hi">Free • Open Source (GPL-3.0)</td><td>Paid / Monthly Subscription</td></tr>
-              <tr><td>Platforms</td><td class="hi">macOS 14+ Native + Windows + Linux</td><td>Windows-only or partial Mac</td></tr>
-              <tr><td>Dual-Deck DJ + CUE/ON AIR</td><td class="hi">Built-in + Smart Mix</td><td>Not included</td></tr>
-              <tr><td>Live Auto-Tune &amp; 21 Mic FX</td><td class="hi">Real-Time Pedalboard + NumPy</td><td>Paywalled Pro Tier</td></tr>
-              <tr><td>OBS Overlays &amp; 3D Video Export</td><td class="hi">Built-in Visual Canvas + MP4</td><td>Separate tools required</td></tr>
-              <tr><td>Telemetry / Cloud Account</td><td class="hi">Zero Telemetry (127.0.0.1)</td><td>Account + Cloud Tracking</td></tr>
+              <tr><td data-i18n="r1a">Price &amp; License</td><td data-i18n="r1b" class="hi">Free • Open Source (GPL-3.0)</td><td data-i18n="r1c">Paid / Monthly Subscription</td></tr>
+              <tr><td data-i18n="r2a">Platforms</td><td data-i18n="r2b" class="hi">macOS 14+ Native + Windows + Linux</td><td data-i18n="r2c">Windows-only or partial Mac</td></tr>
+              <tr><td data-i18n="r3a">Dual-Deck DJ + CUE/ON AIR</td><td data-i18n="r3b" class="hi">Built-in + Smart Mix</td><td data-i18n="r3c">Not included</td></tr>
+              <tr><td data-i18n="r4a">Live Auto-Tune &amp; 21 Mic FX</td><td data-i18n="r4b" class="hi">Real-Time Pedalboard + NumPy</td><td data-i18n="r4c">Paywalled Pro Tier</td></tr>
+              <tr><td data-i18n="r5a">OBS Overlays &amp; 3D Video Export</td><td data-i18n="r5b" class="hi">Built-in Visual Canvas + MP4</td><td data-i18n="r5c">Separate tools required</td></tr>
+              <tr><td data-i18n="r6a">Telemetry / Cloud Account</td><td data-i18n="r6b" class="hi">No app telemetry, no account</td><td data-i18n="r6c">Account + Cloud Tracking</td></tr>
             </tbody>
           </table>
         </div>
         <div class="faq-grid">
           <article class="faq-item">
-            <h3>Is Soundpad Studio free and open source?</h3>
-            <p>Yes. Released under GNU GPL-3.0 with zero ads, zero paywalls, and zero telemetry. Every audio buffer and API call stays local on <code>127.0.0.1:18492</code>.</p>
+            <h3 data-i18n="q1">Is Soundpad Studio free and open source?</h3>
+            <p data-i18n="a1">Yes. Released under GNU GPL-3.0 with zero ads and zero paywalls. The app sends no telemetry and processes audio locally; it goes online only for features such as music search, update checks and SheekBot.</p>
           </article>
           <article class="faq-item">
-            <h3>Does it work on macOS, Windows, and Linux?</h3>
-            <p>Yes. macOS 14+ runs a native SwiftUI app with Media Keys &amp; BlackHole 2ch; Windows 10/11 and Linux run a matching Desktop Web UI with VB-Cable and PipeWire auto-setup.</p>
+            <h3 data-i18n="q2">Does it work on macOS, Windows, and Linux?</h3>
+            <p data-i18n="a2">Yes. macOS 14+ runs a native SwiftUI app with Media Keys &amp; BlackHole 2ch; Windows 10/11 and Linux run a matching Desktop Web UI with VB-Cable and PipeWire auto-setup.</p>
           </article>
           <article class="faq-item">
-            <h3>How does real-time Auto-Tune work?</h3>
-            <p><code>LiveMicDSP</code> uses fast autocorrelation pitch detection with C Major / A Minor scale quantization and a Hann-windowed dual-tap shifter for zero-crackling live vocal tuning.</p>
+            <h3 data-i18n="q3">How does real-time Auto-Tune work?</h3>
+            <p data-i18n="a3"><code>LiveMicDSP</code> uses fast autocorrelation pitch detection with C Major / A Minor scale quantization and a Hann-windowed dual-tap shifter for zero-crackling live vocal tuning.</p>
           </article>
           <article class="faq-item">
-            <h3>How do Twitch &amp; Kick viewers trigger clips?</h3>
-            <p>Connect your SheekBot token in Settings to receive live <code>!pad</code> and <code>!fx</code> SSE events over outbound HTTPS without opening any router ports.</p>
+            <h3 data-i18n="q4">How do Twitch &amp; Kick viewers trigger clips?</h3>
+            <p data-i18n="a4">Connect your SheekBot token in Settings to receive live <code>!pad</code> and <code>!fx</code> SSE events over outbound HTTPS without opening any router ports.</p>
           </article>
         </div>
       </div>
@@ -399,20 +410,20 @@ curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
         <h2 class="sec-title" data-i18n="s5t">Transparent open-source licensing and local-first security.</h2>
         <div class="legal-grid">
           <a class="legal-card" href="docs/license" data-cursor="READ">
-            <strong>GNU GPL-3.0 LICENSE</strong>
-            <span>Free &amp; open-source copyleft license. Inspect, fork, and redistribute freely.</span>
+            <strong data-i18n="l1t">GNU GPL-3.0 LICENSE</strong>
+            <span data-i18n="l1d">Free &amp; open-source copyleft license. Inspect, fork, and redistribute freely.</span>
           </a>
           <a class="legal-card" href="docs/security" data-cursor="READ">
-            <strong>SECURITY &amp; PRIVACY</strong>
-            <span>127.0.0.1 loopback binding, per-install API token, zero telemetry, vulnerability reporting.</span>
+            <strong data-i18n="l2t">SECURITY &amp; PRIVACY</strong>
+            <span data-i18n="l2d">127.0.0.1 loopback binding, per-install API token, no app telemetry, vulnerability reporting.</span>
           </a>
           <a class="legal-card" href="docs/third-party-notices" data-cursor="READ">
-            <strong>THIRD-PARTY NOTICES</strong>
-            <span>License attributions for Pedalboard, Spotipy, yt-dlp, NumPy, Three.js, GSAP &amp; Lenis.</span>
+            <strong data-i18n="l3t">THIRD-PARTY NOTICES</strong>
+            <span data-i18n="l3d">License attributions for Pedalboard, Spotipy, yt-dlp, NumPy, Three.js, GSAP &amp; Lenis.</span>
           </a>
           <a class="legal-card" href="docs/contributing" data-cursor="READ">
-            <strong>CONTRIBUTING &amp; COC</strong>
-            <span>Pull request guidelines, Code of Conduct, Support policy &amp; Roadmap.</span>
+            <strong data-i18n="l4t">CONTRIBUTING &amp; COC</strong>
+            <span data-i18n="l4d">Pull request guidelines, Code of Conduct, Support policy &amp; Roadmap.</span>
           </a>
         </div>
       </div>
@@ -424,11 +435,11 @@ curl -X POST -H "X-Soundpad-Token: &lt;YOUR_LOCAL_TOKEN&gt;" \
       <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
       <div style="display:flex;gap:18px;flex-wrap:wrap;">
         <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GITHUB</a>
-        <a href="docs/user-guide">USER GUIDE</a>
-        <a href="docs/roadmap">ROADMAP</a>
-        <a href="docs/changelog">CHANGELOG</a>
-        <a href="docs/code-of-conduct">CODE OF CONDUCT</a>
-        <a href="docs/support">SUPPORT</a>
+        <a data-i18n="f1" href="docs/user-guide">USER GUIDE</a>
+        <a data-i18n="f2" href="docs/roadmap">ROADMAP</a>
+        <a data-i18n="f3" href="docs/changelog">CHANGELOG</a>
+        <a data-i18n="f4" href="docs/code-of-conduct">CODE OF CONDUCT</a>
+        <a data-i18n="f5" href="docs/support">SUPPORT</a>
       </div>
     </div>
   </footer>

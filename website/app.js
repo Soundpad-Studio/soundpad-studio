@@ -1,5 +1,146 @@
 /* Soundpad Studio — Awwwards WebGL + GSAP + Lenis + Web Audio Engine */
 (() => {
+  // 0. EN/TR
+  const TR = {
+    sub: "CUE / ON AIR kulaklık yönlendirmeli Çift Deck DJ mikser, gerçek zamanlı Auto-Tune dahil 21 canlı mikrofon efekti, 14 şarkı efekti, OBS Streamer Elements, SheekBot ve 3D plak video dışa aktarıcı.",
+    ctaGh: "GITHUB REPO",
+    s1k: "STÜDYO MİMARİSİ",
+    s1t: "Donanım gibi tepkili. Düşük gecikmeli canlı ses için tasarlandı.",
+    b1t: "Çift Deck DJ & Akıllı Mix",
+    b1d: "Deck A ve B’ye parça sürükle, kulaklıkta gizlice ön dinle (CUE), Crossfader ile harmanla veya tek tık Akıllı Mix yap.",
+    b2t: "21 Mic FX + Canlı Auto-Tune",
+    b2d: "Gerçek zamanlı otokorelasyon Auto-Tune, Pedalboard reverb/chorus/eko, Robot mod, Bitcrush ve Noise Gate.",
+    b3t: "14 Canlı Şarkı Efekti",
+    b3d: "Spotify, YouTube veya yerel parçaları anında Slowed + Reverb, Nightcore, 8D Çevresel ve Bass Boost’a çevir.",
+    b4t: "Streamer Elements & SheekBot",
+    b4d: "Sürükle-bırak OBS/SIGIL overlay editörü ve port açmadan Twitch/Kick/YouTube !pad & !fx canlı chat tetikleyicileri.",
+    b5t: "3D Plak Mix Video Dışa Aktarıcı",
+    b5d: "Mixlerini 3D açılı pikap, S-kol, picture-disc plak değişimi ve hazır açıklamayla 9:16 Shorts/Reels MP4’e çevir.",
+    s2k: "ARAYÜZ",
+    s2t: "macOS’ta Native SwiftUI. Windows & Linux’ta birebir Masaüstü Web UI.",
+    s3k: "REHBERLER & KURULUM",
+    s3t: "Platform kurulum rehberleri, tam kullanım kılavuzu ve tek satır kurulum.",
+    s4k: "GELİŞTİRİCİ & ENTEGRASYONLAR",
+    s4t: "OBS, SheekBot, Spotify veya kendi otomasyon scriptlerini bağla.",
+    s5k: "SÖZLEŞMELER, GÜVENLİK & LİSANS",
+    s5t: "Şeffaf açık kaynak lisansı ve yerel-öncelikli güvenlik politikası.",
+    nav1: "Özellikler",
+    nav2: "Arayüz",
+    nav3: "Rehberler",
+    nav4: "Entegrasyonlar",
+    nav5: "Yasal",
+    navPlay: "▶ SESİ ÇAL",
+    heroPlay: "▶ CANLI SYNTH ÇAL",
+    kick: "AÇIK KAYNAK • MACOS • WINDOWS • LINUX",
+    h1a: "MİKROFONUN",
+    h1b: "<span class=\"accent\">&amp; DECK’LERİN</span>",
+    h1c: "CANLI STÜDYO.",
+    ctaDl: "İNDİR",
+    macNote: "macOS indirmesi yalnızca uygulama penceresidir. Ses motoru <a href=\"#install\">tek satırlık kurulumla</a> gelir, onu da çalıştır.",
+    dkTop: "CANLI KONSOL // WEB AUDIO",
+    vidCap: "Uygulamanın mix video dışa aktarıcısıyla üretildi. Demo ses sentetik, video sessiz oynar.",
+    mq1: "ÇİFT DECK DJ MİKSER",
+    mq2: "GERÇEK ZAMANLI AUTO-TUNE",
+    mq3: "21 CANLI MİKROFON EFEKTİ",
+    mq4: "OBS YAYIN ELEMANLARI",
+    mq5: "3D PLAK VİDEO",
+    mq6: "UYGULAMADA TELEMETRİ YOK",
+    n1: "01 // DJ MOTORU",
+    n2: "02 // SES DSP",
+    n3: "03 // MÜZİK EFEKTLERİ",
+    n4: "04 // YAYIN",
+    n5: "05 // İÇERİK",
+    c1: "01 // MACOS NATIVE SWIFTUI — MİKSER, FX &amp; SOUNDBOARD",
+    c2: "02 // WEB ARAYÜZÜ (WIN/LINUX) — 21 MİKROFON EFEKTİ, AUTO-TUNE &amp; YÖNLENDİRME",
+    c3: "03 // STREAMER ELEMENTS — OBS OVERLAY &amp; SHEEKBOT SSE",
+    c4: "04 // AYARLAR — SPOTIFY API, DSP &amp; MOTOR LOGLARI",
+    g1t: "macOS ve BlackHole 2ch",
+    g1d: "Native SwiftUI stüdyo, Apple medya tuşları, Denetim Merkezi’nde çalan parça ve sanal kablo yönlendirme.",
+    g1l: "MACOS REHBERİNİ OKU →",
+    g2t: "Windows ve WASAPI",
+    g2d: "Otomatik VB-Cable ve çoklu cihaz örnekleme hızı eşitlemeli masaüstü başlatıcı (start_windows.bat).",
+    g2l: "WINDOWS REHBERİNİ OKU →",
+    g3t: "Linux ve PulseAudio",
+    g3d: "install_linux.sh ve start_linux.sh ile otomatik sanal çıkış ve loopback kurulumu.",
+    g3l: "LINUX REHBERİNİ OKU →",
+    instP: "Yerelde <code>127.0.0.1:18492</code> üzerinde çalışır. Adım adım tam kılavuz mu lazım?",
+    rel: "SÜRÜMLER →",
+    ug: "KULLANIM KILAVUZU (EN) →",
+    copy: "KOPYALA",
+    copyS: "KODU KOPYALA",
+    dt1: "YEREL REST API",
+    cfL: "KARŞILAŞTIRMA &amp; SSS",
+    cfT: "Üreticiler neden Soundpad Studio’ya geçiyor?",
+    th1: "ÖZELLİK",
+    th3: "TİPİK ÜCRETLİ ALTERNATİFLER",
+    r1a: "Fiyat ve Lisans",
+    r1b: "Ücretsiz • Açık Kaynak (GPL-3.0)",
+    r1c: "Ücretli / Aylık Abonelik",
+    r2a: "Platformlar",
+    r2b: "macOS 14+ Native + Windows + Linux",
+    r2c: "Yalnız Windows ya da kısmi Mac",
+    r3a: "Çift Deck DJ + CUE/ON AIR",
+    r3b: "Dahili + Akıllı Mix",
+    r3c: "Yok",
+    r4a: "Canlı Auto-Tune ve 21 Mikrofon Efekti",
+    r4b: "Gerçek Zamanlı Pedalboard + NumPy",
+    r4c: "Ücretli Pro Paket",
+    r5a: "OBS Overlay ve 3D Video",
+    r5b: "Dahili Görsel Tuval + MP4",
+    r5c: "Ayrı araçlar gerekir",
+    r6a: "Telemetri / Bulut Hesabı",
+    r6b: "Uygulamada telemetri yok, hesap yok",
+    r6c: "Hesap + Bulut Takibi",
+    q1: "Soundpad Studio ücretsiz ve açık kaynak mı?",
+    a1: "Evet. GNU GPL-3.0 ile yayınlanır; reklam ve ücretli kilit yoktur. Uygulama telemetri göndermez ve sesi yerelde işler; yalnızca müzik arama, güncelleme kontrolü ve SheekBot gibi özellikler için internete çıkar.",
+    q2: "macOS, Windows ve Linux’ta çalışıyor mu?",
+    a2: "Evet. macOS 14+ üzerinde medya tuşları ve BlackHole 2ch destekli native SwiftUI uygulaması; Windows 10/11 ve Linux’ta otomatik VB-Cable ve PipeWire kurulumlu aynı düzende masaüstü web arayüzü çalışır.",
+    q3: "Gerçek zamanlı Auto-Tune nasıl çalışıyor?",
+    a3: "<code>LiveMicDSP</code>, C Majör / A Minör gama oturtan hızlı otokorelasyon perde tespiti ve Hann pencereli çift okuyuculu pitch kaydırıcı kullanır.",
+    q4: "Twitch ve Kick izleyicileri klipleri nasıl tetikliyor?",
+    a4: "Ayarlar’a SheekBot token’ını gir; canlı <code>!pad</code> ve <code>!fx</code> olayları giden HTTPS bağlantısıyla gelir, modemde port açman gerekmez.",
+    l1t: "GNU GPL-3.0 LİSANSI",
+    l1d: "Ücretsiz ve açık kaynak copyleft lisans. İncele, çatalla, özgürce dağıt.",
+    l2t: "GÜVENLİK VE GİZLİLİK",
+    l2d: "Yalnız 127.0.0.1, kuruluma özel API token, uygulamada telemetri yok, açık bildirimi.",
+    l3t: "ÜÇÜNCÜ TARAF BİLDİRİMLERİ",
+    l3d: "Pedalboard, Spotipy, yt-dlp, NumPy, Three.js, GSAP ve Lenis lisans bilgileri.",
+    l4t: "KATKI VE DAVRANIŞ KURALLARI",
+    l4d: "Pull request kuralları, davranış kuralları, destek politikası ve yol haritası.",
+    f1: "KILAVUZ",
+    f2: "YOL HARİTASI",
+    f3: "YAMA NOTLARI",
+    f4: "DAVRANIŞ KURALLARI",
+    f5: "DESTEK",
+  };
+  // JS'in sonradan bastığı metinler
+  const DYN = {
+    en: { soundOn: '● SOUND ON', synthStop: '❚❚ STOP LIVE SYNTH', copied: 'COPIED ✓', chA: 'CH-A ON AIR', chB: 'CH-B ON AIR', mixing: 'MIXING A → B' },
+    tr: { soundOn: '● SES AÇIK', synthStop: '❚❚ SYNTH’İ DURDUR', copied: 'KOPYALANDI ✓', chA: 'CH-A YAYINDA', chB: 'CH-B YAYINDA', mixing: 'MİKSLENİYOR A → B' }
+  };
+  // İngilizce metnin tek kaynağı index.html
+  const EN = {};
+  document.querySelectorAll('[data-i18n]').forEach((el) => { EN[el.dataset.i18n] = el.innerHTML; });
+  let lang = 'en';
+  try { if (localStorage.getItem('sp_site_lang') === 'tr') lang = 'tr'; } catch (_) { /* depolama kapalıysa İngilizce */ }
+  const label = (key) => (lang === 'tr' && TR[key]) || EN[key];
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    const btn = document.getElementById('langBtn');
+    btn.textContent = lang === 'en' ? 'TR' : 'EN';
+    btn.setAttribute('aria-label', lang === 'en' ? 'Türkçe' : 'English');
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.innerHTML = label(el.dataset.i18n); });
+    paintAudioButtons();
+    window.updateDeckUi();
+    window.setDevTab(curDevTab, document.querySelector('.dev-tab.active'));
+  }
+  window.toggleLang = () => {
+    lang = lang === 'en' ? 'tr' : 'en';
+    try { localStorage.setItem('sp_site_lang', lang); } catch (_) { /* seçim bu ziyaret için geçerli */ }
+    applyLang();
+  };
+
   // 1. Lenis Smooth Scroll
   let lenis = null;
   if (typeof Lenis !== 'undefined') {
@@ -117,23 +258,25 @@
     }
   }
 
-  window.toggleDemoAudio = () => {
+  function paintAudioButtons() {
     const btn = document.getElementById('navAudioBtn');
-    const heroBtn = document.getElementById('heroPlayBtn');
+    btn.classList.toggle('active-audio', isAudioPlaying);
+    btn.textContent = isAudioPlaying ? DYN[lang].soundOn : label('navPlay');
+    document.getElementById('heroPlayBtn').textContent = isAudioPlaying ? DYN[lang].synthStop : label('heroPlay');
+  }
+
+  window.toggleDemoAudio = () => {
     if (!isAudioPlaying) {
       ensureAudio();
       isAudioPlaying = true;
       let step = 0;
       triggerSynthStep(step++);
       beatTimer = setInterval(() => triggerSynthStep(step++), 380);
-      if (btn) { btn.classList.add('active-audio'); btn.textContent = '● SOUND ON'; }
-      if (heroBtn) { heroBtn.textContent = '❚❚ STOP LIVE SYNTH'; }
     } else {
       isAudioPlaying = false;
       clearInterval(beatTimer);
-      if (btn) { btn.classList.remove('active-audio'); btn.textContent = '▶ PLAY AUDIO'; }
-      if (heroBtn) { heroBtn.textContent = '▶ PLAY LIVE SYNTH'; }
     }
+    paintAudioButtons();
   };
 
   // 4. Three.js Audio-Reactive 3D Vinyl Rings & Particle Field
@@ -266,71 +409,57 @@
     }
     const fx = currentFx === 'clean' ? '' : ` • ${currentFx.toUpperCase()}`;
     if (st) {
-      st.textContent = (crossfaderVal > 15 && crossfaderVal < 85) ? `MIXING A → B${fx}` : (crossfaderVal >= 85 ? `CH-B ON AIR${fx}` : `CH-A ON AIR${fx}`);
+      st.textContent = (crossfaderVal > 15 && crossfaderVal < 85) ? DYN[lang].mixing + fx : (crossfaderVal >= 85 ? DYN[lang].chB : DYN[lang].chA) + fx;
       st.style.color = crossfaderVal > 15 ? '#ff5e1a' : '#1fe38a';
     }
   };
 
-  // 6. GSAP Preloader + Hero Split Reveal + ScrollTrigger
-  if (typeof gsap !== 'undefined') {
-    if (typeof ScrollTrigger !== 'undefined') gsap.registerPlugin(ScrollTrigger);
-
-    const pre = document.querySelector('.preloader');
-    const countEl = document.querySelector('.pre-count');
-    const barEl = document.querySelector('.pre-bar');
-    const counter = { val: 0 };
-
-    const tl = gsap.timeline();
-    tl.to(counter, {
-      val: 100, duration: 1.05, ease: 'power2.out',
-      onUpdate: () => {
-        const v = Math.round(counter.val);
-        if (countEl) countEl.textContent = String(v).padStart(2, '0') + '%';
-        if (barEl) barEl.style.width = v + '%';
-      }
-    })
-    .to(pre, { yPercent: -100, duration: 0.75, ease: 'power4.inOut', onComplete: () => { if (pre) pre.style.display = 'none'; } })
-    .to('.hero-title .word', { y: '0%', duration: 0.85, stagger: 0.08, ease: 'power4.out' }, '-=0.35')
-    .from('.hero-sub, .hero-cta, .deck-stage', { opacity: 0, y: 24, duration: 0.7, stagger: 0.1, ease: 'power3.out' }, '-=0.5');
-
-    // Infinite Kinetic Marquee
-    gsap.to('.marquee-track', { xPercent: -50, repeat: -1, duration: 22, ease: 'none' });
-
-    // Bento & Screenshot Scroll Reveals
-    gsap.utils.toArray('.b-card, .shot-card, .install-panel, .guide-card, .dev-shell, .legal-card').forEach((card) => {
-      gsap.from(card, {
-        opacity: 0, y: 36, duration: 0.75, ease: 'power3.out',
-        scrollTrigger: { trigger: card, start: 'top 88%', once: true }
-      });
-    });
-  }
-
-  // 7. OS Switcher + EN/TR Toggle
+  // 6. OS Switcher & geliştirici sekmeleri
   const CMDS = {
-    mac: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && ./install_macos.sh',
+    mac: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad && cd ~/soundpad && ./install_macos.sh',
     win: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && install_windows.bat',
     linux: 'git clone https://github.com/Soundpad-Studio/soundpad-studio.git && cd soundpad-studio && ./install_linux.sh'
   };
-  window.setInstallOs = (os, btn) => {
-    document.querySelectorAll('.os-pill').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
+  window.setInstallOs = (os) => {
+    document.querySelectorAll('.os-pill').forEach((b) => b.classList.toggle('active', b.dataset.os === os));
     const el = document.getElementById('installCmdCode');
     if (el) el.textContent = CMDS[os];
   };
+  // İndirme: macOS'ta son release'in gerçek dosyası, diğerlerinde kendi kurulum adımı
+  const REPO = 'Soundpad-Studio/soundpad-studio';
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|Android/.test(ua) || navigator.maxTouchPoints > 1 && /Macintosh/.test(ua) ? '' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'win' : /Linux/.test(ua) ? 'linux' : '';
+  const dlBtn = document.getElementById('dlBtn');
+  if (os) window.setInstallOs(os);
+  if (os === 'mac') {
+    document.getElementById('macNote').hidden = false;
+    dlBtn.href = `https://github.com/${REPO}/releases/latest`;
+    fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`GitHub API ${r.status}`)))
+      .then((rel) => {
+        const macs = rel.assets.filter((x) => /macos/i.test(x.name));
+        const file = macs.find((x) => x.name.endsWith('.dmg')) || macs[0];
+        if (file) dlBtn.href = file.browser_download_url;
+      })
+      .catch((e) => console.warn('Release dosyası alınamadı, sürüm sayfasına yönlendiriliyor:', e));
+  } else if (os) {
+    dlBtn.href = '#installPanel';
+  }
+
   window.copyCmd = (btn) => {
     const txt = document.getElementById('installCmdCode')?.textContent || '';
     navigator.clipboard.writeText(txt);
-    btn.textContent = 'COPIED ✓';
-    setTimeout(() => btn.textContent = 'COPY', 1500);
+    btn.textContent = DYN[lang].copied;
+    setTimeout(() => { btn.textContent = label(btn.dataset.i18n); }, 1500);
   };
 
   const DEV_TABS = {
     rest: {
       titleEn: 'Local HTTP REST API (127.0.0.1:18492)',
       titleTr: 'Yerel HTTP REST API (127.0.0.1:18492)',
-      descEn: 'Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using your local X-Soundpad-Token.',
-      descTr: 'Stream Deck, TouchPortal veya kendi scriptlerinle Deck, Mikrofon FX, Soundboard, Akıllı Mix ve 3D video dışa aktarımını yerel X-Soundpad-Token ile kontrol et.',
-      code: `# 1. Read live studio state\ncurl -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  http://127.0.0.1:18492/state\n\n# 2. Switch Mic FX to Auto-Tune\ncurl -X POST -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"preset":"autotune"}' \\\n  http://127.0.0.1:18492/mic_preset\n\n# 3. Trigger Smart Mix (Deck A -> Deck B)\ncurl -X POST -H "X-Soundpad-Token: <YOUR_LOCAL_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"fade_sec":6}' \\\n  http://127.0.0.1:18492/smart_mix`
+      descEn: 'Control decks, mic FX presets, soundboard clips, Smart Mix, and 3D video export from Stream Deck, TouchPortal, or your own scripts using the <code>X-Studio-Token</code> header. The token is created on first launch in <code>~/.byk1lla_api_token</code>.',
+      descTr: 'Stream Deck, TouchPortal veya kendi scriptlerinle Deck, Mikrofon FX, Soundboard, Akıllı Mix ve 3D video dışa aktarımını <code>X-Studio-Token</code> başlığıyla kontrol et. Token ilk açılışta <code>~/.byk1lla_api_token</code> dosyasına yazılır.',
+      code: document.getElementById('devTabCode').textContent
     },
     obs: {
       titleEn: 'OBS / SIGIL Browser Source Overlay',
@@ -364,55 +493,48 @@
     const dEl = document.getElementById('devTabDesc');
     const cEl = document.getElementById('devTabCode');
     if (tEl) tEl.textContent = lang === 'tr' ? item.titleTr : item.titleEn;
-    if (dEl) dEl.textContent = lang === 'tr' ? item.descTr : item.descEn;
+    if (dEl) dEl.innerHTML = lang === 'tr' ? item.descTr : item.descEn;
     if (cEl) cEl.textContent = item.code;
   };
   window.copyDevCode = (btn) => {
     const txt = document.getElementById('devTabCode')?.textContent || '';
     navigator.clipboard.writeText(txt);
-    btn.textContent = 'COPIED ✓';
-    setTimeout(() => btn.textContent = 'COPY', 1500);
+    btn.textContent = DYN[lang].copied;
+    setTimeout(() => { btn.textContent = label(btn.dataset.i18n); }, 1500);
   };
+  if (lang === 'tr') applyLang();
 
-  const I18N = {
-    en: {
-      sub: 'Dual-Deck DJ mashup mixer with CUE/ON AIR routing, 21 live microphone FX with real-time Auto-Tune, 14 music FX, OBS Streamer Elements, SheekBot triggers, and 3D vinyl video export.',
-      ctaDl: 'DOWNLOAD v1.7.0', ctaGh: 'GITHUB REPO',
-      s1k: 'STUDIO ARCHITECTURE', s1t: 'Built like hardware. Engineered for zero-latency live audio.',
-      b1t: 'Dual-Deck DJ & Smart Mix', b1d: 'Load tracks onto Deck A & B, preview privately in headphones (CUE), blend via Crossfader, or fire automated Smart Mix transitions.',
-      b2t: '21 Mic FX + Live Auto-Tune', b2d: 'Real-time autocorrelation pitch snap, Pedalboard reverb/chorus/echo, Robot ring-mod, Bitcrush, and Noise Gate.',
-      b3t: '14 Live Music FX', b3d: 'Shape Spotify, YouTube, or local tracks live: Slowed + Reverb, Nightcore, 8D Surround, Bass Boost & Underwater LPF.',
-      b4t: 'Streamer Elements & SheekBot', b4d: 'Drag-and-drop OBS/SIGIL overlay canvas plus Twitch/Kick/YouTube !pad & !fx chat triggers with zero port forwarding.',
-      b5t: '3D Vinyl Mix Video Exporter', b5d: 'Render 9:16 Shorts/Reels & 16:9 YouTube MP4s with a 3D angled turntable, S-tonearm, picture-disc vinyl swap & captions.',
-      s2k: 'INTERFACE', s2t: 'Native SwiftUI on macOS. Matching Desktop Web UI on Windows & Linux.',
-      s3k: 'GUIDES & INSTALL', s3t: 'Platform setup guides, full manual, and one-line installer.',
-      s4k: 'DEVELOPERS & INTEGRATIONS', s4t: 'Connect OBS, SheekBot, Spotify, or your own automation scripts.',
-      s5k: 'LEGAL, SECURITY & GOVERNANCE', s5t: 'Transparent open-source licensing and local-first security.'
-    },
-    tr: {
-      sub: 'CUE / ON AIR kulaklık yönlendirmeli Çift Deck DJ mikser, gerçek zamanlı Auto-Tune dahil 21 canlı mikrofon efekti, 14 şarkı efekti, OBS Streamer Elements, SheekBot ve 3D plak video dışa aktarıcı.',
-      ctaDl: 'v1.7.0 İNDİR', ctaGh: 'GITHUB REPO',
-      s1k: 'STÜDYO MİMARİSİ', s1t: 'Donanım gibi tepkili. Sıfır gecikmeli canlı ses için tasarlandı.',
-      b1t: 'Çift Deck DJ & Akıllı Mix', b1d: 'Deck A ve B’ye parça sürükle, kulaklıkta gizlice ön dinle (CUE), Crossfader ile harmanla veya tek tık Akıllı Mix yap.',
-      b2t: '21 Mic FX + Canlı Auto-Tune', b2d: 'Gerçek zamanlı otokorelasyon Auto-Tune, Pedalboard reverb/chorus/eko, Robot mod, Bitcrush ve Noise Gate.',
-      b3t: '14 Canlı Şarkı Efekti', b3d: 'Spotify, YouTube veya yerel parçaları anında Slowed + Reverb, Nightcore, 8D Çevresel ve Bass Boost’a çevir.',
-      b4t: 'Streamer Elements & SheekBot', b4d: 'Sürükle-bırak OBS/SIGIL overlay editörü ve port açmadan Twitch/Kick/YouTube !pad & !fx canlı chat tetikleyicileri.',
-      b5t: '3D Plak Mix Video Dışa Aktarıcı', b5d: 'Mixlerini 3D açılı pikap, S-kol, picture-disc plak değişimi ve hazır açıklamayla 9:16 Shorts/Reels MP4’e çevir.',
-      s2k: 'ARAYÜZ', s2t: 'macOS’ta Native SwiftUI. Windows & Linux’ta birebir Masaüstü Web UI.',
-      s3k: 'REHBERLER & KURULUM', s3t: 'Platform kurulum rehberleri, tam kullanım kılavuzu ve tek satır kurulum.',
-      s4k: 'GELİŞTİRİCİ & ENTEGRASYONLAR', s4t: 'OBS, SheekBot, Spotify veya kendi otomasyon scriptlerini bağla.',
-      s5k: 'SÖZLEŞMELER, GÜVENLİK & LİSANS', s5t: 'Şeffaf açık kaynak lisansı ve yerel-öncelikli güvenlik politikası.'
-    }
-  };
-  let lang = 'en';
-  window.toggleLang = () => {
-    lang = lang === 'en' ? 'tr' : 'en';
-    document.getElementById('langBtn').textContent = lang === 'en' ? 'TR' : 'EN';
-    const d = I18N[lang];
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const k = el.getAttribute('data-i18n');
-      if (d[k]) el.textContent = d[k];
+  // 7. GSAP Preloader + Hero Split Reveal + ScrollTrigger
+  if (typeof gsap !== 'undefined') {
+    if (typeof ScrollTrigger !== 'undefined') gsap.registerPlugin(ScrollTrigger);
+
+    const pre = document.querySelector('.preloader');
+    const countEl = document.querySelector('.pre-count');
+    const barEl = document.querySelector('.pre-bar');
+    const counter = { val: 0 };
+
+    const tl = gsap.timeline();
+    tl.to(counter, {
+      val: 100, duration: 1.05, ease: 'power2.out',
+      onUpdate: () => {
+        const v = Math.round(counter.val);
+        if (countEl) countEl.textContent = String(v).padStart(2, '0') + '%';
+        if (barEl) barEl.style.width = v + '%';
+      }
+    })
+    .to(pre, { yPercent: -100, duration: 0.75, ease: 'power4.inOut', onComplete: () => { if (pre) pre.style.display = 'none'; } })
+    .to('.hero-title .word', { y: '0%', duration: 0.85, stagger: 0.08, ease: 'power4.out' }, '-=0.35')
+    .from('.hero-sub, .hero-cta, .deck-stage', { opacity: 0, y: 24, duration: 0.7, stagger: 0.1, ease: 'power3.out' }, '-=0.5');
+
+    // Infinite Kinetic Marquee
+    gsap.to('.marquee-track', { xPercent: -50, repeat: -1, duration: 22, ease: 'none' });
+
+    // Bento & Screenshot Scroll Reveals
+    gsap.utils.toArray('.b-card, .shot-card, .install-panel, .guide-card, .dev-shell, .legal-card').forEach((card) => {
+      gsap.from(card, {
+        opacity: 0, y: 36, duration: 0.75, ease: 'power3.out',
+        scrollTrigger: { trigger: card, start: 'top 88%', once: true }
+      });
     });
-    window.setDevTab(curDevTab, document.querySelector('.dev-tab.active'));
-  };
+  }
 })();
