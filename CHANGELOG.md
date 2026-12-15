@@ -2,6 +2,28 @@
 
 ---
 
+## v1.7.1 (2026-12-15)
+
+### English
+- **Titles with apostrophes work again (web UI):** Tracks, playlists and clips such as "Don't Stop Me Now" can be clicked, dragged and renamed.
+- **Security (web UI):** Track, playlist, clip and device names and cover URLs are escaped, so a malicious title can no longer run code.
+- **Video export on clean installs:** Pillow is now in `requirements.txt`. Existing installs: run `pip install -r requirements.txt` once inside `.venv`.
+- **Auto-Mix with Shuffle:** No longer fails on start.
+- **Open last video:** The button opens the file again, and failures are written to the engine log.
+- **Release package:** Includes the video exporter, the OBS overlay and the remaining runtime files.
+- **Docs & website:** Correct API token header, working download button, updated repository links and a complete Turkish translation.
+
+### Türkçe
+- **Kesme işaretli adlar çalışıyor (web arayüzü):** "Don't Stop Me Now" gibi parça, playlist ve klipler yeniden tıklanabiliyor, sürüklenebiliyor ve adlandırılabiliyor.
+- **Güvenlik (web arayüzü):** Parça, playlist, klip ve cihaz adları ile kapak URL'leri escape ediliyor; kötü niyetli bir başlık artık kod çalıştıramaz.
+- **Temiz kurulumda video dışa aktarma:** Pillow `requirements.txt` dosyasına eklendi. Mevcut kurulumlarda `.venv` içinde bir kez `pip install -r requirements.txt` çalıştır.
+- **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
+- **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
+- **Release paketi:** Video dışa aktarıcı, OBS overlay ve eksik kalan diğer çalışma dosyaları pakette.
+- **Dokümanlar ve site:** Doğru API token başlığı, çalışan indirme düğmesi, güncel repo linkleri ve tamamlanmış Türkçe çeviri.
+
+---
+
 ## v1.7.0 (2026-12-14)
 
 ### English

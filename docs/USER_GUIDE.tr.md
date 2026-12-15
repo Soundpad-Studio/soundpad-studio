@@ -2,7 +2,7 @@
 
 > **Dil:** [English Guide (USER_GUIDE.md)](USER_GUIDE.md) | **Türkçe**
 
-**Soundpad Studio v1.6.0** için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
+**Soundpad Studio v1.7.1** için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
 
 ---
 

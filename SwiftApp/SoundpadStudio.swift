@@ -97,7 +97,7 @@ struct UpdateInfo: Codable {
     let updating: Bool
     let message: String
 
-    init(current: String = "1.7.0", latest: String = "1.7.0", update_available: Bool = false, release_url: String = "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
+    init(current: String = "1.7.1", latest: String = "1.7.1", update_available: Bool = false, release_url: String = "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
         self.current = current
         self.latest = latest
         self.update_available = update_available
@@ -109,7 +109,7 @@ struct UpdateInfo: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.7.0"
+        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.7.1"
         latest = (try? c.decodeIfPresent(String.self, forKey: .latest)) ?? current
         update_available = (try? c.decodeIfPresent(Bool.self, forKey: .update_available)) ?? false
         release_url = (try? c.decodeIfPresent(String.self, forKey: .release_url)) ?? "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest"
@@ -243,7 +243,7 @@ struct StudioState: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         devices = (try? c.decodeIfPresent(DeviceList.self, forKey: .devices)) ?? DeviceList()
-        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.7.0"
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.7.1"
         update_info = (try? c.decodeIfPresent(UpdateInfo.self, forKey: .update_info)) ?? UpdateInfo()
         mic_device = (try? c.decodeIfPresent(Int.self, forKey: .mic_device)) ?? 7
         bh_device = (try? c.decodeIfPresent(Int.self, forKey: .bh_device)) ?? 6
@@ -1705,7 +1705,7 @@ struct ContentView: View {
                     Text("byk1lla Soundpad Studio")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                     Button(action: { store.showPatchNotes = true }) {
-                        Text("v\(store.state?.version ?? "1.7.0") • \(store.tr("Notes", "Notlar"))")
+                        Text("v\(store.state?.version ?? "1.7.1") • \(store.tr("Notes", "Notlar"))")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -5404,7 +5404,7 @@ struct PatchNotesSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.tr("What's New • Patch Notes", "Yenilikler • Yama Notları"))
                         .font(.title3.bold())
-                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.7.0")")
+                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.7.1")")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }

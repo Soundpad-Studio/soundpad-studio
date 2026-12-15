@@ -71,7 +71,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.7.1"
 GITHUB_REPO = "Soundpad-Studio/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
@@ -411,7 +411,7 @@ class LiveMicDSP:
         self.ring_phase = 0.0
         self.bp_low_state = np.zeros(2, dtype=np.float32)
         self.bp_high_state = np.zeros(2, dtype=np.float32)
-        # Gerçek zamanlı sıfır gecikmeli çift okuyuculu pitch shift tamponu
+        # Gerçek zamanlı düşük gecikmeli çift okuyuculu pitch shift tamponu
         self.ps_len = 4096
         self.ps_buf = np.zeros((self.ps_len, 2), dtype=np.float32)
         self.ps_write = 0

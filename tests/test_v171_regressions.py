@@ -1,6 +1,7 @@
 """v1.7.1'de düzeltilen hataların regresyon testleri."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -141,6 +142,15 @@ class EngineRegressionTests(unittest.TestCase):
         self.assertTrue(callable(mix_video_exporter.render_mix_video))
         with open(os.path.join(ROOT, "requirements.txt"), encoding="utf-8") as f:
             self.assertIn("pillow", f.read().lower())
+
+    def test_version_is_consistent(self):
+        for rel in ("SwiftApp/SoundpadStudio.swift", "web/index.html", "website/index.html",
+                    "docs/USER_GUIDE.md", "docs/USER_GUIDE.tr.md"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                found = set(re.findall(r"(?<![\d.@])1\.\d+\.\d+(?![\d.])", f.read()))
+            self.assertEqual(found, {eng.APP_VERSION}, rel)
+        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
+            self.assertIn(f"## v{eng.APP_VERSION} ", f.read())
 
 
 if __name__ == "__main__":
