@@ -3396,6 +3396,7 @@ def start_playlist_automix():
     if len(items) < 2:
         automix_status = "Auto-Mix için listede en az 2 şarkı olmalı."
         return False
+    cancel_smart_mix()
     stop_playlist_automix()
     if config.get("shuffle_mode", False):
         random.shuffle(items)
@@ -3422,13 +3423,16 @@ def start_playlist_automix():
     return True
 
 
-def stop_playlist_automix():
+def stop_playlist_automix(keep_decks=False):
     global automix_active, automix_status
     automix_stop_event.set()
     with automix_lock:
         automix_force_next.clear()
         automix_active = False
         automix_status = ""
+        if keep_decks:  # Akıllı Mix yüklü iki parçayı kullanacak
+            deck_hold["A"] = deck_hold["B"] = False
+            return
         # Henüz duyulmamış ön yüklemeyi de kaldır
         if deck_hold["A"]:
             stop_music_stream(clear_track_id=True)
@@ -3475,6 +3479,7 @@ def start_smart_mix(a_at_raw="", b_from_raw="", fade_sec: float = 6.0):
     if b_from is None:
         b_from = float(config.get("deck_b_cue", 0.0))
     fade_sec = max(1.0, min(20.0, float(fade_sec or 6.0)))
+    stop_playlist_automix(keep_decks=True)  # iki mix aynı deck'leri yönetmesin
 
     with state_lock:
         _smart_mix_gen += 1

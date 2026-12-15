@@ -8,7 +8,7 @@
 - **Audio dropouts:** Each deck now buffers 30 seconds and reconnects from the same second when a stream drops. Headphones, virtual cable and microphone no longer disturb each other's clock.
 - **Pitch shift dropouts:** A rounding error could interrupt all audio for a moment while a pitch effect was on.
 - **Auto-Mix:** The next track loads early and starts from its intro, tracks that cannot be opened are skipped, and the current song keeps playing until the next one is ready. If nothing in the list opens, Auto-Mix says so and stops.
-- **Stop buttons stop Auto-Mix too**, and switching it off and on quickly no longer leaves two mixes running.
+- **Stop buttons stop Auto-Mix too**, and switching it off and on quickly no longer leaves two mixes running. Starting Smart Mix ends Auto-Mix, so they no longer fight over the decks.
 - **Recordings are never lost:** If MP3 conversion fails, the recording is kept as WAV.
 - **Broken `config.json`:** Your file is kept as a private, dated backup instead of being overwritten, and the app shows a notice. The backup can contain your Spotify secret, so do not share it.
 - **Updater:** A rolled-back update keeps your own uncommitted changes.
@@ -27,7 +27,7 @@
 - **Ses kesintileri:** Her deck artık 30 saniye tamponluyor ve akış koparsa aynı saniyeden yeniden bağlanıyor. Kulaklık, sanal kablo ve mikrofon birbirinin saatini bozmuyor.
 - **Pitch efektinde kesinti:** Pitch efekti açıkken bir yuvarlama hatası bütün sesi kısa süre kesebiliyordu.
 - **Auto-Mix:** Sıradaki parça önceden yükleniyor ve introsundan başlıyor, açılmayan parçalar atlanıyor, yeni parça hazır olana kadar çalan şarkı sürüyor. Listedeki hiçbir parça açılmazsa Auto-Mix bunu yazıp duruyor.
-- **Durdurma düğmeleri Auto-Mix'i de durduruyor**, hızlı kapatıp açınca iki mix birden çalışmıyor.
+- **Durdurma düğmeleri Auto-Mix'i de durduruyor**, hızlı kapatıp açınca iki mix birden çalışmıyor. Akıllı Mix başlayınca Auto-Mix kapanıyor, deck'ler için çekişmiyorlar.
 - **Kayıtlar kaybolmuyor:** MP3 dönüşümü başarısız olursa kayıt WAV olarak saklanıyor.
 - **Bozuk `config.json`:** Dosyan ezilmek yerine yalnız senin okuyabildiğin, tarihli bir yedeğe alınıyor ve uygulama uyarı gösteriyor. Yedekte Spotify secret olabilir, paylaşma.
 - **Güncelleme:** Geri alınan güncelleme, commit'lemediğin kendi değişikliklerini koruyor.

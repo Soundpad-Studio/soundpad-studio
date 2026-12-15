@@ -181,6 +181,23 @@ class AutoMixTests(unittest.TestCase):
                 self.assertIsNone(self._first(1))
                 self.assertTrue(eng.start_playlist_automix())
 
+    def test_smart_mix_takes_over_from_automix(self):
+        self._start((0, 70), (0, 200), (0, 70))
+        self.assertTrue(self._until(lambda: eng.deck_b_pcm_queue.qsize() > 100, 60))
+        self.assertTrue(eng.start_smart_mix())
+        self.assertFalse(eng.automix_active)
+        self.assertTrue(self._until(lambda: "Tamamlandı" in eng.automix_status, 60))
+        self.clock.sleep(90)
+        self.assertEqual((eng.deck_b_title, eng.config["crossfader"]), ("T1", 1.0))
+        self.assertIsNone(self._first(2))  # Auto-Mix araya girip parça değiştirmedi
+        blocks = [h[2] for h in list(self.heard) if h[1] == 1]
+        self.assertEqual(blocks, list(range(blocks[0], blocks[0] + len(blocks))))
+
+    def test_automix_cancels_a_running_smart_mix(self):
+        gen = eng._smart_mix_gen
+        self._start((0, 70), (0, 70))
+        self.assertGreater(eng._smart_mix_gen, gen)
+
     def test_quick_off_on_leaves_one_worker(self):
         self._start((0, 70), (0, 70))
         for _ in range(5):
