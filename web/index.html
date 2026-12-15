@@ -904,6 +904,10 @@ function trStatus(raw) {
     .replaceAll('Playlist hatası', 'Playlist error')
     .replaceAll('Ses akışı bulunamadı', 'Audio stream not found')
     .replaceAll('Çıkış cihazı yeniden algılanıyor...', 'Detecting audio output...')
+    .replaceAll('Auto-Mix durdu: listedeki hiçbir şarkı açılamadı.', 'Auto-Mix stopped: no track in the list could be opened.')
+    .replaceAll('Auto-Mix için listede en az 2 şarkı olmalı.', 'Load at least 2 tracks for Auto-DJ.')
+    .replaceAll('Yumuşak Geçiş', 'Smooth Fade')
+    .replaceAll('Hazırlanıyor:', 'Preparing:')
     .replaceAll('Hazır', 'Ready');
 }
 
@@ -1227,7 +1231,7 @@ function renderAll(st) {
   }
   if (recFmt) recFmt.disabled = !!st.recording_active;
   if (recLbl) {
-    recLbl.textContent = st.video_export_status || st.automix_status || st.recording_status || '';
+    recLbl.textContent = st.video_export_status || trStatus(st.automix_status) || st.recording_status || '';
     recLbl.style.color = st.video_export_active ? '#fb923c' : (st.automix_status ? 'var(--purple)' : (st.recording_active ? 'var(--red)' : 'var(--green)'));
   }
   const vidBtn = document.getElementById('exportVidBtn');

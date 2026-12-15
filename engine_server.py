@@ -883,6 +883,9 @@ DECK_START_BLOCKS = 10  # ilk başlangıç ~0.23 sn
 DECK_REBUFFER_BLOCKS = int(2.0 * SAMPLE_RATE / FRAMES)  # kesinti sonrası ~2 sn biriktir
 # Kesinti teşhisi: deck_* = internet/akış, out/send/mic = ses cihazı veya CPU
 audio_health = {"deck_a": 0, "deck_b": 0, "out": 0, "send": 0, "mic": 0}
+# stopped | loading | done (akış bitti, tamponda ses olabilir) | failed (hiç ses gelmedi)
+deck_state = {"A": "stopped", "B": "stopped"}
+deck_hold = {"A": False, "B": False}  # True: tampon dolar ama mikser çalmaz (Auto-Mix ön yüklemesi)
 music_pcm_queue = queue.Queue(maxsize=DECK_BUFFER_BLOCKS)
 music_stop_event = threading.Event()
 music_proc_lock = threading.Lock()
@@ -1041,6 +1044,7 @@ def stop_music_stream(clear_track_id=False):
     with music_proc_lock:
         music_session_id += 1
         music_stop_event.set()
+        deck_state["A"] = "stopped"
         proc = current_music_proc
         current_music_proc = None
     if proc is not None:
@@ -1244,7 +1248,7 @@ def _pump_deck_audio(targets, start_sec, duration, is_active, is_paused, q, proc
     return got_audio, got_audio and is_active()
 
 
-def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
+def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", hold=False):
     global current_music_title, current_music_artist, current_music_art
     global current_music_track_id, current_music_query, current_music_duration, current_music_pos
     global music_status_text, music_paused, music_session_id
@@ -1258,6 +1262,7 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
         music_session_id += 1
         my_session = music_session_id
         music_stop_event.clear()
+        deck_state["A"], deck_hold["A"] = "loading", hold
 
     music_paused = False
     current_music_track_id = track_key or direct_url or q
@@ -1287,12 +1292,12 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
 
     def _stream_worker():
         global music_status_text
-        finished_naturally = False
+        got_audio = finished_naturally = False
         try:
             safe_direct = _sanitize_media_url(direct_url)
             targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
             got_audio, finished_naturally = _pump_deck_audio(
-                targets, initial_pos_sec, current_music_duration, _is_active, lambda: music_paused,
+                targets, initial_pos_sec, current_music_duration, _is_active, lambda: music_paused and not deck_hold["A"],
                 music_pcm_queue, music_proc_lock, _set_proc, _on_resolved, _on_playing, "Deck A",
             )
             if not got_audio and _is_active():
@@ -1301,6 +1306,9 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
             if _is_active():
                 music_status_text = f"Akış hatası: {e}"
                 print(f"[stream] hata: {e}", flush=True)
+        with music_proc_lock:
+            if _is_active():
+                deck_state["A"] = "done" if got_audio else "failed"
 
         if not finished_naturally or not _is_active():
             return
@@ -1311,6 +1319,8 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
         if not _is_active():
             return
 
+        if automix_active:
+            return  # sıradaki parçayı Auto-Mix seçer
         if play_queue or (config.get("autoplay_next", True) and len(track_list) > 1):
             play_next_in_list(1)
 
@@ -1324,6 +1334,7 @@ def stop_deck_b_stream(clear_info=False):
     with deck_b_proc_lock:
         deck_b_session_id += 1
         deck_b_stop_event.set()
+        deck_state["B"] = "stopped"
         proc = deck_b_proc
         deck_b_proc = None
     if proc is not None:
@@ -1350,7 +1361,7 @@ def stop_deck_b_stream(clear_info=False):
         deck_b_status = "Hazır"
 
 
-def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
+def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", hold=False):
     global deck_b_query, deck_b_title, deck_b_artist, deck_b_art
     global deck_b_duration, deck_b_pos, deck_b_paused, deck_b_status, deck_b_session_id
 
@@ -1363,6 +1374,7 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
         deck_b_session_id += 1
         my_session = deck_b_session_id
         deck_b_stop_event.clear()
+        deck_state["B"], deck_hold["B"] = "loading", hold
 
     deck_b_paused = False
     deck_b_query = direct_url or q
@@ -1391,11 +1403,12 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
 
     def _worker():
         global deck_b_status
+        got_audio = False
         try:
             safe_direct = _sanitize_media_url(direct_url)
             targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
             got_audio, _ = _pump_deck_audio(
-                targets, initial_pos_sec, deck_b_duration, _is_active, lambda: deck_b_paused,
+                targets, initial_pos_sec, deck_b_duration, _is_active, lambda: deck_b_paused and not deck_hold["B"],
                 deck_b_pcm_queue, deck_b_proc_lock, _set_proc, _on_resolved, _on_playing, "Deck B",
             )
             if not got_audio and _is_active():
@@ -1403,6 +1416,10 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
         except Exception as e:
             if _is_active():
                 deck_b_status = f"Akış hatası: {e}"
+                print(f"[deck_b] hata: {e}", flush=True)
+        with deck_b_proc_lock:
+            if _is_active():
+                deck_state["B"] = "done" if got_audio else "failed"
 
     threading.Thread(target=_worker, daemon=True).start()
     return True
@@ -2570,7 +2587,7 @@ def mixer_worker():
                 if bh_stream is not None and bh_gain > 0.01 and not bh_loop_conflict:
                     bh_stereo = bh_stream.bridge.pull(FRAMES) * bh_gain
 
-                if not music_stop_event.is_set() and not music_paused and (music_gain > 0 or dc_music_gain > 0):
+                if not music_stop_event.is_set() and not music_paused and not deck_hold["A"] and (music_gain > 0 or dc_music_gain > 0):
                     deck_blk = deck_a_reader.next_block(music_session_id, current_music_proc is None)
                     if deck_blk is not None:
                         raw_music = music_dsp.process(deck_blk)
@@ -2578,7 +2595,7 @@ def mixer_worker():
 
                 raw_deck_b = np.zeros((FRAMES, 2), dtype="float32")
                 deck_b_gain = float(config.get("deck_b_gain", 0.85))
-                if not deck_b_stop_event.is_set() and not deck_b_paused and deck_b_gain > 0.01 and (music_gain > 0 or dc_music_gain > 0):
+                if not deck_b_stop_event.is_set() and not deck_b_paused and not deck_hold["B"] and deck_b_gain > 0.01 and (music_gain > 0 or dc_music_gain > 0):
                     deck_blk = deck_b_reader.next_block(deck_b_session_id, deck_b_proc is None)
                     if deck_blk is not None:
                         raw_deck_b = deck_b_dsp.process(deck_blk) * deck_b_gain
@@ -2593,7 +2610,7 @@ def mixer_worker():
                 deck_b_ear = bool(config.get("deck_b_ear", True))
                 deck_b_send = bool(config.get("deck_b_send", False))
 
-                deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty())
+                deck_b_active = (deck_b_proc is not None or not deck_b_pcm_queue.empty()) and not deck_hold["B"]
 
                 # Ortada (0.05 < cf < 0.95) iki şarkı beraberken gerçek DJ Bass-Swap uygula:
                 # cf < 0.5: Deck A tam bas, Deck B bası kısık girer | cf >= 0.5: Deck B tam bas, Deck A bası erir!
@@ -2791,7 +2808,7 @@ def _recording_timeline_sampler():
     last_sig = None
     while recording_active and not stop_event.is_set():
         t = round(max(0.0, time.time() - recording_start_ts), 3)
-        b_live = (deck_b_proc is not None or not deck_b_pcm_queue.empty()) and (not deck_b_paused) and bool(deck_b_title)
+        b_live = (deck_b_proc is not None or not deck_b_pcm_queue.empty()) and (not deck_b_paused) and not deck_hold["B"] and bool(deck_b_title)
         cf = round(float(config.get("crossfader", 0.0)), 3) if b_live else 0.0
         sig = (cf, current_music_title, deck_b_title)
         if last_sig is None or sig != last_sig or (len(recording_keyframes) == 0):
@@ -3166,7 +3183,7 @@ automix_force_next = threading.Event()
 automix_stop_event = threading.Event()
 
 
-def _play_track_on_deck(deck: str, tr: dict):
+def _play_track_on_deck(deck: str, tr: dict, hold: bool = False):
     title = tr.get("title") or "Bilinmeyen Şarkı"
     artist = tr.get("artist") or ""
     art = tr.get("art") or ""
@@ -3182,6 +3199,7 @@ def _play_track_on_deck(deck: str, tr: dict):
             duration=dur,
             direct_url=direct_url,
             track_key=tr.get("id") or tr.get("uri") or "",
+            hold=hold,
         )
     else:
         start_deck_b_stream(
@@ -3191,6 +3209,7 @@ def _play_track_on_deck(deck: str, tr: dict):
             art=art,
             duration=dur,
             direct_url=direct_url,
+            hold=hold,
         )
 
 
@@ -3267,48 +3286,76 @@ def _smooth_crossfade(
     return True
 
 
+AUTOMIX_PRELOAD_SEC = 45.0  # yt-dlp iki kaynakta en çok 2x18 sn sürer
+AUTOMIX_FADE_AT_SEC = 10.0
+
+
+def _deck_remaining_sec(deck: str) -> float:
+    """Deck'te kalan saniye; akış bittiyse parçanın yazılı süresine değil tampona bakar."""
+    if deck_state[deck] in ("done", "failed"):
+        q = music_pcm_queue if deck == "A" else deck_b_pcm_queue
+        return q.qsize() * FRAMES / float(SAMPLE_RATE)
+    dur, pos = (current_music_duration, current_music_pos) if deck == "A" else (deck_b_duration, deck_b_pos)
+    return dur - pos if dur > 15.0 else 999.0
+
+
 def _automix_worker():
-    global automix_active, automix_index, automix_lead, automix_status
+    global automix_active, automix_index, automix_lead, automix_status, music_paused, deck_b_paused
+    loaded = False  # sıradaki parça öbür deck'te bekletiliyor mu
+    fails = 0       # üst üste açılamayan parça
     try:
         while not automix_stop_event.is_set() and not stop_event.is_set():
-            if not automix_tracks:
-                break
-            cur_dur = current_music_duration if automix_lead == "A" else deck_b_duration
-            cur_pos = current_music_pos if automix_lead == "A" else deck_b_pos
-            cur_paused = music_paused if automix_lead == "A" else deck_b_paused
-            remaining = (cur_dur - cur_pos) if cur_dur > 15.0 else 999.0
+            lead = automix_lead
+            next_deck = "B" if lead == "A" else "A"
+            next_q = deck_b_pcm_queue if next_deck == "B" else music_pcm_queue
+            next_idx = (automix_index + 1 + fails) % len(automix_tracks)
+            next_tr = automix_tracks[next_idx]
+            force = automix_force_next.is_set()
+            remaining = _deck_remaining_sec(lead)
+            lead_paused = music_paused if lead == "A" else deck_b_paused
 
-            should_transition = automix_force_next.is_set() or (not cur_paused and cur_dur > 15.0 and remaining <= 10.0)
-            if should_transition:
-                automix_force_next.clear()
-                next_idx = (automix_index + 1) % len(automix_tracks)
-                next_tr = automix_tracks[next_idx]
-                next_deck = "B" if automix_lead == "A" else "A"
-                automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
-                _play_track_on_deck(next_deck, next_tr)
-                next_q = deck_b_pcm_queue if next_deck == "B" else music_pcm_queue
-                _wait_for_deck_buffer(next_q, min_blocks=6, timeout_sec=5.0)
-                if automix_stop_event.is_set():
+            if not loaded:
+                if force or remaining <= AUTOMIX_PRELOAD_SEC:
+                    automix_status = f"Auto-DJ Hazırlanıyor: Deck {next_deck} ({next_tr.get('title', '')[:24]})"
+                    _play_track_on_deck(next_deck, next_tr, hold=True)
+                    loaded = True
+                    continue
+            elif deck_state[next_deck] == "failed":
+                fails += 1
+                loaded = False
+                log_engine(f"Auto-Mix: açılamadı, atlanıyor: {next_tr.get('title', '')}")
+                if fails >= len(automix_tracks):
+                    automix_status = "Auto-Mix durdu: listedeki hiçbir şarkı açılamadı."
+                    log_engine(automix_status)
                     break
+                continue
+            elif (next_q.qsize() >= DECK_REBUFFER_BLOCKS or deck_state[next_deck] == "done") and (
+                force or (not lead_paused and remaining <= AUTOMIX_FADE_AT_SEC)
+            ):
+                automix_force_next.clear()
                 bpm_in = _estimate_bpm_from_queue(next_q)
-                automix_status = f"Auto-DJ Yumuşak Geçiş: Deck {automix_lead} → Deck {next_deck} ({int(bpm_in)} BPM)"
+                automix_status = f"Auto-DJ Yumuşak Geçiş: Deck {lead} → Deck {next_deck} ({int(bpm_in)} BPM)"
                 log_engine(automix_status)
-                start_cf = 0.0 if automix_lead == "A" else 1.0
-                end_cf = 1.0 if automix_lead == "A" else 0.0
+                if next_deck == "A":
+                    music_paused = False
+                else:
+                    deck_b_paused = False
+                deck_hold[next_deck] = False
                 _smooth_crossfade(
-                    start_cf,
-                    end_cf,
-                    duration_sec=7.0,
+                    0.0 if lead == "A" else 1.0,
+                    1.0 if lead == "A" else 0.0,
+                    duration_sec=min(7.0, max(0.6, remaining)),
                     respect_automix_stop=True,
                 )
                 if automix_stop_event.is_set():
                     break
-                if automix_lead == "A":
+                if lead == "A":
                     stop_music_stream(clear_track_id=False)
                 else:
                     stop_deck_b_stream(clear_info=False)
                 automix_lead = next_deck
                 automix_index = next_idx
+                loaded, fails = False, 0
                 automix_status = f"Auto-DJ (Deck {automix_lead} • {int(bpm_in)} BPM): {next_tr.get('title', '')[:28]}"
             time.sleep(0.5)
     finally:
@@ -4494,6 +4541,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     art=current_music_art,
                     duration=current_music_duration,
                     direct_url=current_music_query if is_direct else "",
+                    hold=deck_hold["A"],
                 )
         elif path == "/play":
             safe, _ = _resolve_sound_path(body.get("filename", ""))
@@ -4620,6 +4668,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     art=deck_b_art,
                     duration=deck_b_duration,
                     direct_url=deck_b_query if is_direct else "",
+                    hold=deck_hold["B"],
                 )
         elif path == "/loop":
             safe, _ = _resolve_sound_path(body.get("filename", ""))

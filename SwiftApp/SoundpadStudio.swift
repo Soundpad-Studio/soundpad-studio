@@ -564,6 +564,7 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Yumuşak Geçiş", with: "Smooth Fade")
             .replacingOccurrences(of: "Hazırlanıyor:", with: "Preparing:")
             .replacingOccurrences(of: "sonra Deck B giriyor...", with: "until Deck B drops...")
+            .replacingOccurrences(of: "Auto-Mix durdu: listedeki hiçbir şarkı açılamadı.", with: "Auto-Mix stopped: no track in the list could be opened.")
             .replacingOccurrences(of: "Auto-Mix için listede en az 2 şarkı olmalı.", with: "Load at least 2 tracks for Auto-DJ.")
             .replacingOccurrences(of: "Bağlı değil", with: "Not connected")
             .replacingOccurrences(of: "Bağlandı (OK)", with: "Connected (OK)")
