@@ -98,5 +98,14 @@ class PauseTailTests(unittest.TestCase):
             srv.server_close()
 
 
+class PitchShiftTests(unittest.TestCase):
+    def test_read_position_rounding_does_not_crash_the_mixer(self):
+        for cls in (eng.LiveMicDSP, eng.LiveMusicDSP, eng.LiveDeckBDSP):
+            dsp = cls()
+            dsp.ps_write, dsp.ps_phase = 0, 1.5e-9  # okuma konumu -0.0000076: float32'de 8192'ye yuvarlanır
+            out = dsp._pitch_shift_realtime(np.ones((eng.FRAMES, 2), dtype="float32"), 1e-9)
+            self.assertLessEqual(float(np.abs(out).max()), 1.01)
+
+
 if __name__ == "__main__":
     unittest.main()

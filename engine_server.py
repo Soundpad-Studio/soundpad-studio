@@ -526,8 +526,9 @@ class LiveMicDSP:
         g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
 
         half_L = float(L // 2)
-        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
-        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+        # İkinci % L: float32'de (-küçük) % L tam L'ye yuvarlanıp tamponu taşırıyordu
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L % L
 
         i1_0 = np.floor(r1).astype(np.int32)
         f1 = (r1 - i1_0)[:, None]
@@ -700,8 +701,9 @@ class LiveMusicDSP:
         g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
 
         half_L = float(L // 2)
-        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
-        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+        # İkinci % L: float32'de (-küçük) % L tam L'ye yuvarlanıp tamponu taşırıyordu
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L % L
 
         i1_0 = np.floor(r1).astype(np.int32)
         f1 = (r1 - i1_0)[:, None]
@@ -819,8 +821,9 @@ class LiveDeckBDSP:
         g1 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p1))
         g2 = 0.5 * (1.0 - np.cos(2.0 * np.pi * p2))
         half_L = float(L // 2)
-        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L
-        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L
+        # İkinci % L: float32'de (-küçük) % L tam L'ye yuvarlanıp tamponu taşırıyordu
+        r1 = (w_idx.astype(np.float32) - (p1 * half_L + 64.0)) % L % L
+        r2 = (w_idx.astype(np.float32) - (p2 * half_L + 64.0)) % L % L
         i1_0 = np.floor(r1).astype(np.int32)
         f1 = (r1 - i1_0)[:, None]
         s1 = self.ps_buf[i1_0] * (1.0 - f1) + self.ps_buf[(i1_0 + 1) % L] * f1
