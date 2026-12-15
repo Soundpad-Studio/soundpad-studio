@@ -887,7 +887,7 @@ levels = {"ear": 0.0, "send": 0.0, "music": 0.0}
 
 # ~30 sn çözülmüş ses (deste başına ~10 MB): kısa internet kesintileri duyulmasın
 DECK_BUFFER_BLOCKS = int(30.0 * SAMPLE_RATE / FRAMES)
-DECK_START_BLOCKS = 10  # ilk başlangıç ~0.23 sn
+DECK_START_BLOCKS = int(1.0 * SAMPLE_RATE / FRAMES)  # ~1 sn; 0.23 sn iken YouTube'un yavaş ilk saniyesinde takılıyordu
 DECK_REBUFFER_BLOCKS = int(2.0 * SAMPLE_RATE / FRAMES)  # kesinti sonrası ~2 sn biriktir
 # Kesinti teşhisi: deck_* = internet/akış, out/send/mic = ses cihazı veya CPU
 audio_health = {"deck_a": 0, "deck_b": 0, "out": 0, "send": 0, "mic": 0}
