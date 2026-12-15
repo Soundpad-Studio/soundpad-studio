@@ -412,7 +412,7 @@ class UpdaterKeepsLocalWorkTests(unittest.TestCase):
                 self.assertEqual(f.read(), "commit edilmemiş iş")
 
 
-class DeviceNameTests(unittest.TestCase):
+class DeviceMemoryTests(unittest.TestCase):
     def test_devices_follow_their_name_when_indices_shift(self):
         """AirPods takılınca numaralar kayar; çıkış BlackHole'a, mikrofon başka cihaza düşmemeli."""
         base = [("BlackHole 2ch", 2, 2), ("Mac Mikrofon", 1, 0), ("Mac Hoparlör", 0, 2)]
@@ -432,15 +432,30 @@ class DeviceNameTests(unittest.TestCase):
         cfg = {"out_device": 2, "send_device": 0, "mic_device": 1, "bh_device": 0, "send_enabled": False, "device_names": {}}
         self.addCleanup(eng._devices_cache.update, data=None)
         with mock.patch.dict(eng.config, cfg), mock.patch.object(eng, "save_config"), \
-                mock.patch.object(eng, "PLATFORM_NAME", "macos"):
+                mock.patch.object(eng, "PLATFORM_NAME", "macos"), mock.patch.object(eng, "_coreaudio_devices", return_value=[]):
             self.assertEqual(start(base), (2, 0, 1, 0))               # eski config: numara korunur, ad öğrenilir
             self.assertEqual(start(airpods + base), (4, 2, 3, 2))     # numaralar iki kaydı
             eng.config["out_device"] = 1                              # kullanıcı AirPods'u seçti
             with plug(airpods + base):
-                eng._remember_device_names(["out_device"])
+                eng._remember_devices(["out_device"])
             self.assertEqual(start(base), (2, 0, 1, 0))               # AirPods yok: yalnız çıkış hoparlöre düşer
             self.assertFalse(eng.config["send_enabled"])
             self.assertEqual(start(airpods + base), (1, 2, 3, 2))     # AirPods geri geldi: seçim hatırlandı
+
+    def test_same_named_or_renamed_bluetooth_device_is_found_by_id(self):
+        def start(*names_and_ids):
+            devs = {"inputs": [], "outputs": [{"index": i, "name": n} for i, (n, _) in enumerate(names_and_ids)]}
+            with mock.patch.object(eng, "enumerate_devices", return_value=devs), \
+                    mock.patch.object(eng, "_coreaudio_devices", return_value=[(n, u, False, True) for n, u in names_and_ids]):
+                eng._restore_devices(devs)
+            return eng.config["out_device"]
+
+        cfg = {"out_device": 1, "send_device": -1, "mic_device": -1, "bh_device": -1, "device_names": {}, "device_uids": {}}
+        with mock.patch.dict(eng.config, cfg):
+            self.assertEqual(start(("AirPods", "AA"), ("AirPods", "BB")), 1)
+            self.assertEqual(start(("AirPods", "BB"), ("AirPods", "AA")), 0)   # aynı ad, sıra değişti
+            self.assertEqual(start(("AirPods", "AA"), ("Yeni Ad", "BB")), 1)   # ad değişti
+            self.assertEqual(start(("Yeni Ad", "CC"), ("Hoparlör", "DD")), 0)  # kimlik yok: ada düş
 
 
 class AutoTuneTests(unittest.TestCase):

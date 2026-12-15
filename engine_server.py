@@ -1978,23 +1978,86 @@ def _find_virtual_cable(outputs):
 DEVICE_KINDS = {"out_device": "outputs", "send_device": "outputs", "mic_device": "inputs", "bh_device": "inputs"}
 
 
-def _remember_device_names(keys):
-    """Cihaz numaraları kulaklık takılıp çıkınca kayar; seçimi kalıcı kılan addır."""
+def _coreaudio_devices():
+    """macOS ses cihazları: (ad, kalıcı kimlik, giriş mi, çıkış mı). Bluetooth'ta kimlik MAC adresidir."""
+    if PLATFORM_NAME != "macos":
+        return []
+    import ctypes
+    try:
+        ca = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cf.CFStringGetCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+
+        def prop(obj, selector, scope="glob", out=None):
+            """out verilmezse yalnız verinin boyutunu döndürür."""
+            addr = (ctypes.c_uint32 * 3)(*(int.from_bytes(c.encode(), "big") for c in (selector, scope)), 0)
+            size = ctypes.c_uint32(ctypes.sizeof(out) if out is not None else 0)
+            if out is None:
+                err = ca.AudioObjectGetPropertyDataSize(obj, addr, 0, None, ctypes.byref(size))
+            else:
+                err = ca.AudioObjectGetPropertyData(obj, addr, 0, None, ctypes.byref(size), ctypes.byref(out))
+            if err:
+                raise OSError(f"CoreAudio {selector}: {err}")
+            return size.value
+
+        def text(obj, selector):
+            ref = ctypes.c_void_p()
+            prop(obj, selector, out=ref)
+            buf = ctypes.create_string_buffer(1024)
+            cf.CFStringGetCString(ref, buf, len(buf), 0x08000100)  # UTF-8
+            cf.CFRelease(ref)
+            return buf.value.decode("utf-8", "replace")
+
+        ids = (ctypes.c_uint32 * (prop(1, "dev#") // 4))()
+        count = prop(1, "dev#", out=ids) // 4
+        return [(text(i, "lnam"), text(i, "uid "), prop(i, "stm#", "inpt") > 0, prop(i, "stm#", "outp") > 0) for i in ids[:count]]
+    except Exception as e:
+        log_engine(f"[audio] cihaz kimlikleri okunamadı, adlar kullanılacak: {e}")
+        return []
+
+
+def _device_uids(devs):
+    """{(tür, numara): kalıcı kimlik}. PortAudio kimliği vermez; aynı adlı cihazlar sırayla eşlenir."""
+    res = {}
+    core = _coreaudio_devices()
+    for kind, is_kind in (("inputs", 2), ("outputs", 3)):
+        uids = {}
+        for c in core:
+            if c[is_kind]:
+                uids.setdefault(c[0], []).append(c[1])
+        for d in devs[kind]:
+            if uids.get(d["name"]):
+                res[kind, d["index"]] = uids[d["name"]].pop(0)
+    return res
+
+
+def _remember_devices(keys):
+    """Cihaz numaraları kulaklık takılıp çıkınca kayar; seçimi kalıcı kılan kimliği ve adıdır."""
     devs = enumerate_devices()
-    names = config.setdefault("device_names", {})
+    uids = _device_uids(devs)
     for key in keys:
-        names[key] = next((d["name"] for d in devs[DEVICE_KINDS[key]] if d["index"] == config.get(key)), "")
+        kind, idx = DEVICE_KINDS[key], config.get(key)
+        config.setdefault("device_names", {})[key] = next((d["name"] for d in devs[kind] if d["index"] == idx), "")
+        config.setdefault("device_uids", {})[key] = uids.get((kind, idx), "")
 
 
-def _restore_devices_by_name(devs):
-    """Kayıtlı adı bugünkü numaraya çevirir. Cihaz takılı değilse -1 yazar ama adı unutmaz."""
+def _restore_devices(devs):
+    """Kayıtlı kimliği (yoksa adı) bugünkü numaraya çevirir. Cihaz takılı değilse -1 yazar ama seçimi unutmaz."""
     names = config.setdefault("device_names", {})
+    saved = config.setdefault("device_uids", {})
+    uids = _device_uids(devs)
+    found = []
     for key, kind in DEVICE_KINDS.items():
         if names.get(key):
-            same = [d["index"] for d in devs[kind] if d["name"] == names[key]]
+            same = ([d["index"] for d in devs[kind] if saved.get(key) and uids.get((kind, d["index"])) == saved[key]]
+                    or [d["index"] for d in devs[kind] if d["name"] == names[key]])
             if config.get(key) not in same:
                 config[key] = same[0] if same else -1
-    _remember_device_names([k for k in DEVICE_KINDS if not names.get(k)])  # adsız eski config
+            if not same:
+                continue
+        found.append(key)
+    _remember_devices(found)  # kimliksiz eski config'i tamamlar, değişen adı günceller
 
 
 def auto_setup_devices(force=False):
@@ -2008,7 +2071,7 @@ def auto_setup_devices(force=False):
     in_ids = {d["index"] for d in inputs}
     out_ids = {d["index"] for d in outputs}
     if not force:
-        _restore_devices_by_name(devs)
+        _restore_devices(devs)
 
     cur_out = int(config.get("out_device", -1))
     cur_mic = int(config.get("mic_device", -1))
@@ -4437,7 +4500,7 @@ class APIHandler(BaseHTTPRequestHandler):
                             self._send_error_json(400, f"Invalid device index for '{k}'")
                             return
                         config[k] = val
-                _remember_device_names([k for k in DEVICE_KINDS if k in body])
+                _remember_devices([k for k in DEVICE_KINDS if k in body])
                 if "send_enabled" in body:
                     if not isinstance(body["send_enabled"], bool):
                         self._send_error_json(400, "Invalid boolean for 'send_enabled'")
@@ -4839,7 +4902,7 @@ class APIHandler(BaseHTTPRequestHandler):
             stream_reset_event.set()
         elif path == "/auto_setup":
             auto_setup_devices(force=True)
-            _remember_device_names(DEVICE_KINDS)
+            _remember_devices(DEVICE_KINDS)
             save_config()
         elif path == "/check_update":
             check_github_update(async_mode=False)
