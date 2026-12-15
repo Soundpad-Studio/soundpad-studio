@@ -582,7 +582,9 @@ class LiveMicDSP:
         # Önce canlı Auto-Tune + dual-tap pitch shift uygula
         at_semi = self._detect_autotune_semi(x, autotune_amt) * autotune_amt if autotune_amt > 0.01 else 0.0
         total_semi = pitch_semi + at_semi
-        if abs(total_semi) >= 0.05:
+        # Auto-Tune açıkken shifter'ı hep devrede tut: düzeltme 0'a yaklaşınca
+        # kuru sese zıplamak (~25-50 ms gecikme farkı) çıtırtı yapıyordu.
+        if autotune_amt > 0.01 or abs(total_semi) >= 0.05:
             x = self._pitch_shift_realtime(x, total_semi)
 
         board = self._get_pb_board(reverb_amt, drive_amt, radio_mode, echo_amt, chorus_amt, phaser_mode, podcast_mode)
@@ -848,14 +850,20 @@ _sound_seq = 0
 last_mixer_status = "Hazır"
 levels = {"ear": 0.0, "send": 0.0, "music": 0.0}
 
-music_pcm_queue = queue.Queue(maxsize=180)
+# ~30 sn çözülmüş ses (deste başına ~10 MB): kısa internet kesintileri duyulmasın
+DECK_BUFFER_BLOCKS = int(30.0 * SAMPLE_RATE / FRAMES)
+DECK_START_BLOCKS = 10  # ilk başlangıç ~0.23 sn
+DECK_REBUFFER_BLOCKS = int(2.0 * SAMPLE_RATE / FRAMES)  # kesinti sonrası ~2 sn biriktir
+# Kesinti teşhisi: deck_* = internet/akış, out/send/mic = ses cihazı veya CPU
+audio_health = {"deck_a": 0, "deck_b": 0, "out": 0, "send": 0, "mic": 0}
+music_pcm_queue = queue.Queue(maxsize=DECK_BUFFER_BLOCKS)
 music_stop_event = threading.Event()
 music_proc_lock = threading.Lock()
 music_session_id = 0
 current_music_proc = None
 
 # Deck B (DJ Mashup second deck)
-deck_b_pcm_queue = queue.Queue(maxsize=180)
+deck_b_pcm_queue = queue.Queue(maxsize=DECK_BUFFER_BLOCKS)
 deck_b_stop_event = threading.Event()
 deck_b_proc_lock = threading.Lock()
 deck_b_session_id = 0
@@ -1069,7 +1077,147 @@ def _sanitize_media_url(raw: str) -> str:
     return ""
 
 
-def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url="", _retry=0):
+def _pump_deck_audio(targets, start_sec, duration, is_active, is_paused, q, proc_lock, set_proc, on_resolved, on_playing, label):
+    """yt-dlp + ffmpeg -> PCM kuyruğu. Akış erken koparsa tampon çalmaya devam ederken
+    kaldığı saniyeden yeniden bağlanır. (ses_geldi, doğal_bitiş) döndürür."""
+    bytes_per_block = FRAMES * 2 * 4
+    block_sec = FRAMES / float(SAMPLE_RATE)
+    produced = max(0.0, float(start_sec))
+    pending = list(targets)
+    got_audio = False
+    cached_url = ""      # kopmada önce aynı URL denenir, yt-dlp her seferinde beklenmez
+    attempts = 0         # son sağlam sesten beri üst üste deneme
+    empty_ends = 0       # hatasız ama boş dönen deneme: şarkı gerçekten bitmiş
+    lost_at = 0.0
+
+    def _retry(target):
+        nonlocal attempts, lost_at
+        attempts += 1
+        lost_at = lost_at or time.monotonic()
+        if time.monotonic() - lost_at > 60.0:
+            return False
+        pending.insert(0, target)
+        retry_at = time.monotonic() + 1.0
+        while is_active() and time.monotonic() < retry_at:
+            time.sleep(0.05)
+        return is_active()
+
+    while pending and is_active():
+        target = pending.pop(0)
+        if not cached_url or attempts % 4 == 3:
+            cached_url = ""
+            try:
+                res = subprocess.run(
+                    [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "-g",
+                     "--no-playlist", "--no-warnings", "--quiet", "--", target],
+                    capture_output=True, text=True, timeout=18,
+                )
+                if res.returncode == 0:
+                    cached_url = next(iter((res.stdout or "").strip().splitlines()), "")
+                elif res.stderr:
+                    print(f"[yt-dlp] {target}: {res.stderr.strip()}", flush=True)
+            except subprocess.TimeoutExpired:
+                print(f"[yt-dlp] {target}: zaman aşımı", flush=True)
+            if not is_active():
+                return got_audio, False
+            if not cached_url:
+                if got_audio and not _retry(target):
+                    break
+                continue
+
+        if not got_audio:
+            on_resolved(produced)
+        ff_cmd = [
+            FFMPEG_BIN, "-v", "error",
+            # Yeniden bağlanmayı biz yapıyoruz: ffmpeg'in -reconnect'i gittikçe uzun bekliyor
+            # ve pes edince sesten ~2 sn atlıyor. Donan bağlantı 8 sn'de bırakılır (tampon 30 sn).
+            "-rw_timeout", "8000000",
+        ]
+        if produced > 0.8 or got_audio:
+            ff_cmd.extend(["-ss", f"{produced:.3f}"])
+        ff_cmd.extend(["-i", cached_url, "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SAMPLE_RATE), "-"])
+        proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        err_tail: deque = deque(maxlen=5)
+
+        def _drain(pipe=proc.stderr, tail=err_tail):
+            # stderr okunmazsa pipe dolup ffmpeg'i kilitleyebilir
+            for line in iter(pipe.readline, b""):
+                tail.append(line.decode("utf-8", errors="ignore").strip())
+
+        drain_th = threading.Thread(target=_drain, daemon=True)
+        drain_th.start()
+        with proc_lock:
+            if not is_active():
+                proc.terminate()
+                return got_audio, False
+            set_proc(proc, None)
+        blocks = 0
+        try:
+            while is_active():
+                raw = proc.stdout.read(bytes_per_block)
+                if not raw or len(raw) < bytes_per_block:
+                    try:
+                        proc.wait(timeout=1.0)  # hata mesajını yazmasına izin ver
+                    except subprocess.TimeoutExpired:
+                        pass
+                    break
+                arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
+                # Backpressure: tampon dolunca bekle, paket atma!
+                while is_active():
+                    if is_paused():
+                        time.sleep(0.05)
+                        continue
+                    try:
+                        q.put(arr, timeout=0.12)
+                        break
+                    except queue.Full:
+                        continue
+                if not is_active():
+                    break
+                blocks += 1
+                produced += block_sec
+                if not got_audio:
+                    got_audio = True
+                    on_playing()
+        finally:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        if not is_active():
+            with proc_lock:
+                set_proc(None, proc)
+            return got_audio, False
+        drain_th.join(timeout=0.5)
+        err_txt = " | ".join(err_tail)
+        if err_txt:
+            print(f"[ffmpeg] {label}: {err_txt}", flush=True)
+        if blocks * block_sec > 1.0:
+            attempts, empty_ends, lost_at = 0, 0, 0.0
+        # Hiç ses gelmediyse her hata bağlantı hatasıdır; geldiyse yalnız bilinen kopma mesajları
+        net_error = bool(err_txt) if not blocks else any(
+            k in err_txt for k in ("prematurely", "Input/output", "onnection", "timed out")
+        )
+        if "403" in err_txt or "410" in err_txt:
+            cached_url = ""  # süresi dolmuş adres: yt-dlp'den yenisini al
+        if not blocks and not net_error:
+            empty_ends += 1
+        short = duration > 15.0 and produced < duration - 8.0
+        if got_audio and (net_error or short) and empty_ends < 2:
+            if not attempts:
+                log_engine(f"{label}: akış {produced:.0f}. saniyede koptu, yeniden bağlanılıyor")
+            if _retry(target):
+                continue
+        if not got_audio:
+            cached_url = ""
+        with proc_lock:
+            set_proc(None, proc)
+        if got_audio:
+            return True, is_active()
+    return got_audio, got_audio and is_active()
+
+
+def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", artist="", art="", duration=0.0, direct_url=""):
     global current_music_title, current_music_artist, current_music_art
     global current_music_track_id, current_music_query, current_music_duration, current_music_pos
     global music_status_text, music_paused, music_session_id
@@ -1092,137 +1240,40 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
     current_music_art = art
     current_music_duration = float(duration or 0.0)
     current_music_pos = float(initial_pos_sec or 0.0)
-    music_status_text = f"Açılıyor: {current_music_title}" if _retry == 0 else f"Yeniden bağlanıyor: {current_music_title}"
+    music_status_text = f"Açılıyor: {current_music_title}"
 
     def _is_active():
         return (not stop_event.is_set()) and (not music_stop_event.is_set()) and (music_session_id == my_session)
 
+    def _set_proc(new, old):
+        global current_music_proc
+        if new is not None or current_music_proc is old:
+            current_music_proc = new
+
+    def _on_resolved(sec):
+        global current_music_pos
+        current_music_pos = sec
+
+    def _on_playing():
+        global music_status_text
+        music_status_text = f"Çalıyor • {current_music_title}"
+
     def _stream_worker():
-        global current_music_proc, music_status_text, current_music_pos
+        global music_status_text
         finished_naturally = False
-        my_proc = None
         try:
             safe_direct = _sanitize_media_url(direct_url)
             targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
-            bytes_per_block = FRAMES * 2 * 4
-            got_audio = False
-
-            for target in targets:
-                if not _is_active():
-                    return
-                yt_cmd = [
-                    YT_DLP_BIN,
-                    "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best",
-                    "-g",
-                    "--no-playlist",
-                    "--no-warnings",
-                    "--quiet",
-                    "--",
-                    target,
-                ]
-                url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
-                if not _is_active():
-                    return
-                stream_url = (url_res.stdout or "").strip().splitlines()
-                if url_res.returncode != 0 or not stream_url:
-                    if url_res.stderr:
-                        print(f"[yt-dlp] {target}: {url_res.stderr.strip()}", flush=True)
-                    continue
-
-                seek_sec = max(0.0, float(initial_pos_sec))
-                current_music_pos = seek_sec
-
-                ff_cmd = [
-                    FFMPEG_BIN,
-                    "-v", "error",
-                    "-reconnect", "1",
-                    "-reconnect_streamed", "1",
-                    "-reconnect_delay_max", "5",
-                ]
-                if seek_sec > 0.8:
-                    ff_cmd.extend(["-ss", f"{seek_sec:.2f}"])
-                ff_cmd.extend([
-                    "-i", stream_url[0],
-                    "-vn",
-                    "-f", "f32le",
-                    "-ac", "2",
-                    "-ar", str(SAMPLE_RATE),
-                    "-",
-                ])
-                proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                my_proc = proc
-                with music_proc_lock:
-                    if not _is_active():
-                        try:
-                            proc.terminate()
-                        except Exception:
-                            pass
-                        return
-                    current_music_proc = proc
-
-                first_raw = proc.stdout.read(bytes_per_block)
-                if not _is_active():
-                    return
-                if not first_raw or len(first_raw) < bytes_per_block:
-                    err_txt = ""
-                    try:
-                        err_txt = (proc.stderr.read() or b"").decode("utf-8", errors="ignore").strip()
-                    except Exception:
-                        pass
-                    if err_txt:
-                        print(f"[ffmpeg] {target}: {err_txt}", flush=True)
-                    try:
-                        proc.terminate()
-                    except Exception:
-                        pass
-                    with music_proc_lock:
-                        if current_music_proc is proc:
-                            current_music_proc = None
-                    my_proc = None
-                    continue
-
-                got_audio = True
-                music_status_text = f"Çalıyor • {current_music_title}"
-                raw = first_raw
-                while _is_active():
-                    if music_paused:
-                        time.sleep(0.05)
-                        continue
-                    arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
-                    # Backpressure: tampon (180 blok ~4.1sn) dolunca bekle, paket atma!
-                    while _is_active():
-                        if music_paused:
-                            time.sleep(0.05)
-                            continue
-                        try:
-                            music_pcm_queue.put(arr, timeout=0.12)
-                            break
-                        except queue.Full:
-                            continue
-                    if not _is_active():
-                        break
-                    raw = proc.stdout.read(bytes_per_block)
-                    if not raw or len(raw) < bytes_per_block:
-                        if _is_active():
-                            finished_naturally = True
-                        break
-                break
-
+            got_audio, finished_naturally = _pump_deck_audio(
+                targets, initial_pos_sec, current_music_duration, _is_active, lambda: music_paused,
+                music_pcm_queue, music_proc_lock, _set_proc, _on_resolved, _on_playing, "Deck A",
+            )
             if not got_audio and _is_active():
                 music_status_text = "Ses akışı bulunamadı"
         except Exception as e:
             if _is_active():
                 music_status_text = f"Akış hatası: {e}"
                 print(f"[stream] hata: {e}", flush=True)
-        finally:
-            if my_proc is not None:
-                try:
-                    my_proc.terminate()
-                except Exception:
-                    pass
-                with music_proc_lock:
-                    if current_music_proc is my_proc:
-                        current_music_proc = None
 
         if not finished_naturally or not _is_active():
             return
@@ -1231,22 +1282,6 @@ def start_music_stream(query_text, track_key="", initial_pos_sec=0.0, title="", 
         while _is_active() and not music_pcm_queue.empty():
             time.sleep(0.08)
         if not _is_active():
-            return
-
-        # Şarkı bitmeden çok erken koptuysa (CDN kopması), sonraki şarkıya atlamak yerine kaldığı yerden devam et!
-        if current_music_duration > 15.0 and current_music_pos < (current_music_duration - 8.0) and _retry < 2:
-            print(f"[stream] erken kopma ({current_music_pos:.1f}s / {current_music_duration:.1f}s), yeniden bağlanılıyor...", flush=True)
-            start_music_stream(
-                query_text,
-                track_key=track_key,
-                initial_pos_sec=current_music_pos,
-                title=title,
-                artist=artist,
-                art=art,
-                duration=duration,
-                direct_url=direct_url,
-                _retry=_retry + 1,
-            )
             return
 
         if play_queue or (config.get("autoplay_next", True) and len(track_list) > 1):
@@ -1314,92 +1349,33 @@ def start_deck_b_stream(query_text, initial_pos_sec=0.0, title="", artist="", ar
     def _is_active():
         return (not stop_event.is_set()) and (not deck_b_stop_event.is_set()) and (deck_b_session_id == my_session)
 
+    def _set_proc(new, old):
+        global deck_b_proc
+        if new is not None or deck_b_proc is old:
+            deck_b_proc = new
+
+    def _on_resolved(sec):
+        global deck_b_pos
+        deck_b_pos = sec
+
+    def _on_playing():
+        global deck_b_status
+        deck_b_status = f"Çalıyor • {deck_b_title}"
+
     def _worker():
-        global deck_b_proc, deck_b_status, deck_b_pos
-        my_proc = None
+        global deck_b_status
         try:
             safe_direct = _sanitize_media_url(direct_url)
             targets = [safe_direct] if safe_direct else [f"ytsearch1:{q}", f"scsearch1:{q}"]
-            bytes_per_block = FRAMES * 2 * 4
-            got_audio = False
-            for target in targets:
-                if not _is_active():
-                    return
-                yt_cmd = [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--quiet", "--", target]
-                url_res = subprocess.run(yt_cmd, capture_output=True, text=True, timeout=18)
-                if not _is_active():
-                    return
-                stream_url = (url_res.stdout or "").strip().splitlines()
-                if url_res.returncode != 0 or not stream_url:
-                    continue
-                seek_sec = max(0.0, float(initial_pos_sec))
-                deck_b_pos = seek_sec
-                ff_cmd = [FFMPEG_BIN, "-v", "error", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
-                if seek_sec > 0.8:
-                    ff_cmd.extend(["-ss", f"{seek_sec:.2f}"])
-                ff_cmd.extend(["-i", stream_url[0], "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SAMPLE_RATE), "-"])
-                proc = subprocess.Popen(ff_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                my_proc = proc
-                with deck_b_proc_lock:
-                    if not _is_active():
-                        try:
-                            proc.terminate()
-                        except Exception:
-                            pass
-                        return
-                    deck_b_proc = proc
-
-                first_raw = proc.stdout.read(bytes_per_block)
-                if not _is_active():
-                    return
-                if not first_raw or len(first_raw) < bytes_per_block:
-                    try:
-                        proc.terminate()
-                    except Exception:
-                        pass
-                    with deck_b_proc_lock:
-                        if deck_b_proc is proc:
-                            deck_b_proc = None
-                    my_proc = None
-                    continue
-
-                got_audio = True
-                deck_b_status = f"Çalıyor • {deck_b_title}"
-                raw = first_raw
-                while _is_active():
-                    if deck_b_paused:
-                        time.sleep(0.05)
-                        continue
-                    arr = np.frombuffer(raw, dtype=np.float32).reshape(FRAMES, 2).copy()
-                    while _is_active():
-                        if deck_b_paused:
-                            time.sleep(0.05)
-                            continue
-                        try:
-                            deck_b_pcm_queue.put(arr, timeout=0.12)
-                            break
-                        except queue.Full:
-                            continue
-                    if not _is_active():
-                        break
-                    raw = proc.stdout.read(bytes_per_block)
-                    if not raw or len(raw) < bytes_per_block:
-                        break
-                break
+            got_audio, _ = _pump_deck_audio(
+                targets, initial_pos_sec, deck_b_duration, _is_active, lambda: deck_b_paused,
+                deck_b_pcm_queue, deck_b_proc_lock, _set_proc, _on_resolved, _on_playing, "Deck B",
+            )
             if not got_audio and _is_active():
                 deck_b_status = "Ses akışı bulunamadı"
         except Exception as e:
             if _is_active():
                 deck_b_status = f"Akış hatası: {e}"
-        finally:
-            if my_proc is not None:
-                try:
-                    my_proc.terminate()
-                except Exception:
-                    pass
-                with deck_b_proc_lock:
-                    if deck_b_proc is my_proc:
-                        deck_b_proc = None
 
     threading.Thread(target=_worker, daemon=True).start()
     return True
@@ -2245,18 +2221,6 @@ def _format_for_out(mix2, out_ch, limiter=True):
     return m
 
 
-def _resample_stereo(block: np.ndarray, target_len: int) -> np.ndarray:
-    src_len = block.shape[0]
-    if src_len == target_len or src_len <= 1:
-        return block
-    xp = np.linspace(0.0, 1.0, src_len, dtype=np.float32)
-    x_new = np.linspace(0.0, 1.0, target_len, dtype=np.float32)
-    out = np.empty((target_len, block.shape[1]), dtype=np.float32)
-    for ch_i in range(block.shape[1]):
-        out[:, ch_i] = np.interp(x_new, xp, block[:, ch_i])
-    return out
-
-
 def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
     """44100 Hz dener; Windows WASAPI / Linux PipeWire 48 kHz cihazlarda otomatik default_samplerate'e düşer."""
     if dev_idx < 0:
@@ -2288,6 +2252,200 @@ def _open_stream_with_sr(is_input: bool, dev_idx: int, ch: int, label: str):
     return None, SAMPLE_RATE
 
 
+class _DeckReader:
+    """Kuyruktan blok çeker; tampon boşalırsa tıkırtısız susar, biriktirip devam eder."""
+
+    def __init__(self, q, health_key):
+        self.q = q
+        self.key = health_key
+        self.session = None
+        self.need = DECK_START_BLOCKS
+        self.buffering = True
+
+    def next_block(self, session, ended):
+        if session != self.session:
+            self.session, self.need, self.buffering = session, DECK_START_BLOCKS, True
+        fade_in = False
+        if self.buffering:
+            if self.q.empty() or (self.q.qsize() < self.need and not ended):
+                return None
+            self.buffering = False
+            fade_in = True
+        try:
+            blk = self.q.get_nowait()
+        except queue.Empty:
+            self.buffering = True
+            return None
+        if fade_in:
+            blk = blk * np.linspace(0.0, 1.0, len(blk), dtype="float32")[:, None]
+        if not ended and self.q.empty():
+            blk = blk * np.linspace(1.0, 0.0, len(blk), dtype="float32")[:, None]
+            self.buffering, self.need = True, DECK_REBUFFER_BLOCKS
+            audio_health[self.key] += 1
+        return blk
+
+
+class _ClockBridge:
+    """İki ses kartının saatini ayıran tampon + blok sınırında sürekli örnekleyici.
+    Doluluğa göre hızı en fazla ±%0.4 oynatır, böylece saat farkı tıkırtıya dönüşmez."""
+
+    def __init__(self, src_sr, dst_sr, target=0, health_key=""):
+        self.base = float(src_sr) / float(dst_sr)
+        self.target = float(target)
+        self.key = health_key
+        self.lock = threading.Lock()
+        self.buf = np.zeros((3, 2), dtype="float32")
+        self.pos = 1.0
+        self.avg = self.target
+        self.primed = target <= 0
+        self.fade_in = False
+
+    def push(self, x):
+        with self.lock:
+            self.buf = np.concatenate((self.buf, x))
+            if self.target > 0 and len(self.buf) - self.pos > self.target * 4:
+                self.buf = self.buf[-int(self.target) - 3:]
+                self.pos, self.avg, self.fade_in = 1.0, self.target, True
+                audio_health[self.key] += 1
+
+    def _read(self, n, step):
+        idx = self.pos + np.arange(n, dtype="float64") * step
+        i = idx.astype(np.int64)
+        f = (idx - i).astype("float32")[:, None]
+        b = self.buf
+        a, c, d, e = b[i - 1], b[i], b[i + 1], b[i + 2]  # 4 noktalı Hermite
+        out = c + 0.5 * f * (d - a + f * (2.0 * a - 5.0 * c + 4.0 * d - e + f * (3.0 * (c - d) + e - a)))
+        self.pos += n * step
+        cut = int(self.pos) - 1
+        self.buf = b[cut:]
+        self.pos -= cut
+        return out
+
+    def convert(self, x):
+        """Tek saatli kullanım: ne verildiyse hedef örnekleme hızında döndürür."""
+        if self.base == 1.0:
+            return x
+        self.push(x)
+        with self.lock:
+            n = int(math.floor((len(self.buf) - 3 - self.pos) / self.base)) + 1
+            return self._read(n, self.base) if n > 0 else np.zeros((0, 2), dtype="float32")
+
+    def pull(self, n):
+        with self.lock:
+            fill = len(self.buf) - self.pos
+            if not self.primed:
+                if fill < self.target:
+                    return np.zeros((n, 2), dtype="float32")
+                self.primed, self.fade_in, self.avg = True, True, fill
+            self.avg += 0.02 * (fill - self.avg)
+            trim = max(-0.004, min(0.004, 0.01 * (self.avg - self.target) / self.target))
+            step = self.base * (1.0 + trim)
+            avail = int(math.floor((len(self.buf) - 3 - self.pos) / step)) + 1
+            if avail < n:
+                out = np.zeros((n, 2), dtype="float32")
+                if avail > 0:
+                    out[:avail] = self._read(avail, step) * np.linspace(1.0, 0.0, avail, dtype="float32")[:, None]
+                self.primed = False
+                audio_health[self.key] += 1
+                return out
+            out = self._read(n, step)
+            if self.fade_in:
+                out = out * np.linspace(0.0, 1.0, n, dtype="float32")[:, None]
+                self.fade_in = False
+            return out
+
+
+class _InputPump:
+    """Mikrofonu kendi thread'inde okur; mikrofon takılınca müzik durmaz."""
+
+    def __init__(self, stream, sr):
+        self.stream = stream
+        self.frames = max(256, int(round(FRAMES * float(sr) / float(SAMPLE_RATE))))
+        self.bridge = _ClockBridge(sr, SAMPLE_RATE, self.frames * 2.25, "mic")
+        self.dead = False
+        self._stop = threading.Event()
+        self._th = threading.Thread(target=self._run, daemon=True)
+        self._th.start()
+
+    def _run(self):
+        try:
+            while not self._stop.is_set():
+                buf, _ = self.stream.read(self.frames)
+                self.bridge.push(np.repeat(buf, 2, axis=1) if buf.shape[1] == 1 else np.array(buf[:, :2]))
+        except Exception as e:
+            if not self._stop.is_set():
+                log_engine(f"Giriş cihazı durdu: {e}")
+            self.dead = True
+
+    def close(self):
+        self._stop.set()
+        self._th.join(timeout=0.5)
+        _close_stream_safe(self.stream)
+
+
+class _OutputPump:
+    """Sanal kabloyu (Discord/OBS) kendi thread'inde ve kendi saatinde besler."""
+
+    def __init__(self, stream, sr, channels):
+        self.stream = stream
+        self.channels = channels
+        self.frames = max(256, int(round(FRAMES * float(sr) / float(SAMPLE_RATE))))
+        self.bridge = _ClockBridge(SAMPLE_RATE, sr, FRAMES * 2.25, "send")
+        self.error = None
+        self._stop = threading.Event()
+        self._th = threading.Thread(target=self._run, daemon=True)
+        self._th.start()
+
+    def _run(self):
+        try:
+            while not self._stop.is_set():
+                blk = self.bridge.pull(self.frames)
+                self.stream.write(_format_for_out(blk, self.channels, limiter=bool(config.get("limiter_enabled", True))))
+        except Exception as e:
+            self.error = e
+
+    def close(self):
+        self._stop.set()
+        self._th.join(timeout=0.5)
+        _close_stream_safe(self.stream)
+
+
+class _NoiseGate:
+    """Kelime ortasında kesmeyen gate: 250 ms bekleme + yumuşak açılıp kapanma."""
+
+    def __init__(self):
+        self.gain = 1.0
+        self.hold = 0
+
+    def process(self, x, threshold):
+        if threshold <= 0.001:
+            target = 1.0
+        else:
+            rms = float(np.sqrt(np.mean(x * x)))
+            if rms >= threshold or (self.gain > 0.5 and rms >= threshold * 0.7):
+                self.hold = int(0.25 * SAMPLE_RATE / FRAMES) + 1
+            else:
+                self.hold = max(0, self.hold - 1)
+            target = 1.0 if self.hold > 0 else 0.0
+        if target == 1.0 and self.gain == 1.0:
+            return x
+        out = x * np.linspace(self.gain, target, len(x), dtype="float32")[:, None]
+        self.gain = target
+        return out
+
+
+def _low_band(x, state, alpha):
+    """180 Hz altı bandı (4 örnekte bir hesapla, arayı doğrusal doldur)."""
+    pts = np.empty((len(x) // 4 + 1, x.shape[1]), dtype="float32")
+    pts[0] = state
+    k = alpha * 4.0
+    for i in range(1, len(pts)):
+        state = state + k * (x[(i - 1) * 4] - state)
+        pts[i] = state
+    w = np.arange(1, 5, dtype="float32")[None, :, None] / 4.0
+    return (pts[:-1, None] * (1.0 - w) + pts[1:, None] * w).reshape(-1, x.shape[1]), state
+
+
 def mixer_worker():
     global last_mixer_status, current_music_pos, deck_b_pos, _replay_sample_cursor
     auto_setup_devices(force=False)
@@ -2295,8 +2453,16 @@ def mixer_worker():
     _lp_a = np.zeros(2, dtype="float32")
     _lp_b = np.zeros(2, dtype="float32")
     _bass_alpha = float(1.0 - math.exp(-2.0 * math.pi * 180.0 / float(SAMPLE_RATE)))
+    _bass_gain = [1.0, 1.0]
+    deck_a_reader = _DeckReader(music_pcm_queue, "deck_a")
+    deck_b_reader = _DeckReader(deck_b_pcm_queue, "deck_b")
+    mic_gate = _NoiseGate()
+    health_seen = dict(audio_health)
+    health_next = time.monotonic() + 10.0
     while not stop_event.is_set():
         stream_reset_event.clear()
+        # Açılamayan girişi her blokta yeniden deneme: her deneme bütün sesi dondurur
+        input_retry_at = {"mic": 0.0, "bh": 0.0}
         out_idx = int(config.get("out_device", -1))
         send_idx = int(config.get("send_device", -1))
         send_enabled = bool(config.get("send_enabled", True))
@@ -2322,8 +2488,11 @@ def mixer_worker():
             time.sleep(0.8)
             continue
 
-        out_frames = max(256, int(round(FRAMES * float(out_sr) / float(SAMPLE_RATE))))
-        send_frames = max(256, int(round(FRAMES * float(send_sr) / float(SAMPLE_RATE))))
+        # Kulaklık ana saattir; SEND kendi thread'inde akar. Kulaklık yoksa ana saat SEND olur.
+        out_bridge = _ClockBridge(SAMPLE_RATE, out_sr)
+        send_bridge = _ClockBridge(SAMPLE_RATE, send_sr)
+        send_pump = _OutputPump(send_stream, send_sr, send_ch) if (send_stream is not None and out_stream is not None) else None
+        first_write = True
         last_mixer_status = f"Aktif • Kulak:{out_idx} ({out_sr//1000}k) | SEND:{send_idx if send_stream else 'Off'}"
 
         try:
@@ -2343,17 +2512,23 @@ def mixer_worker():
                     and mic_idx >= 0
                     and (send_stream is not None or mic_monitor or (recording_active and recording_include_mic))
                 )
-                if need_mic and mic_stream is None:
-                    mic_stream, mic_sr = _open_stream_with_sr(True, mic_idx, mic_ch, f"MIC({mic_idx})")
-                elif not need_mic and mic_stream is not None:
-                    _close_stream_safe(mic_stream)
+                if need_mic and mic_stream is None and time.monotonic() >= input_retry_at["mic"]:
+                    raw_st, mic_sr = _open_stream_with_sr(True, mic_idx, mic_ch, f"MIC({mic_idx})")
+                    input_retry_at["mic"] = time.monotonic() + 5.0
+                    if raw_st is not None:
+                        mic_stream = _InputPump(raw_st, mic_sr)
+                elif mic_stream is not None and (not need_mic or mic_stream.dead):
+                    mic_stream.close()
                     mic_stream = None
 
                 bh_loop_conflict = (send_stream is not None and send_idx == bh_idx)
-                if bh_gain > 0.01 and bh_stream is None and bh_idx >= 0 and not bh_loop_conflict:
-                    bh_stream, bh_sr = _open_stream_with_sr(True, bh_idx, bh_ch, f"BH({bh_idx})")
-                elif (bh_gain <= 0.01 or bh_loop_conflict) and bh_stream is not None:
-                    _close_stream_safe(bh_stream)
+                if bh_gain > 0.01 and bh_stream is None and bh_idx >= 0 and not bh_loop_conflict and time.monotonic() >= input_retry_at["bh"]:
+                    raw_st, bh_sr = _open_stream_with_sr(True, bh_idx, bh_ch, f"BH({bh_idx})")
+                    input_retry_at["bh"] = time.monotonic() + 5.0
+                    if raw_st is not None:
+                        bh_stream = _InputPump(raw_st, bh_sr)
+                elif bh_stream is not None and (bh_gain <= 0.01 or bh_loop_conflict or bh_stream.dead):
+                    bh_stream.close()
                     bh_stream = None
 
                 mic_stereo = np.zeros((FRAMES, 2), dtype="float32")
@@ -2362,49 +2537,25 @@ def mixer_worker():
                 raw_music = np.zeros((FRAMES, 2), dtype="float32")
 
                 if mic_stream is not None and mic_gain > 0.01:
-                    try:
-                        mic_frames = max(256, int(round(FRAMES * float(mic_sr) / float(SAMPLE_RATE))))
-                        mic_buf, _ = mic_stream.read(mic_frames)
-                        m_in = np.repeat(mic_buf, 2, axis=1) if mic_buf.shape[1] == 1 else mic_buf[:, :2]
-                        if mic_sr != SAMPLE_RATE:
-                            m_in = _resample_stereo(m_in, FRAMES)
-                        if noise_gate > 0.001:
-                            rms = float(np.sqrt(np.mean(m_in * m_in)))
-                            if rms < noise_gate:
-                                m_in = np.zeros_like(m_in)
-                        m_fx = mic_dsp.process(m_in)
-                        mic_stereo = m_fx * mic_gain
-                    except Exception:
-                        _close_stream_safe(mic_stream)
-                        mic_stream = None
+                    m_in = mic_gate.process(mic_stream.bridge.pull(FRAMES), noise_gate)
+                    mic_stereo = mic_dsp.process(m_in) * mic_gain
 
                 if bh_stream is not None and bh_gain > 0.01 and not bh_loop_conflict:
-                    try:
-                        bh_frames = max(256, int(round(FRAMES * float(bh_sr) / float(SAMPLE_RATE))))
-                        bh_buf, _ = bh_stream.read(bh_frames)
-                        b_in = np.repeat(bh_buf, 2, axis=1) if bh_buf.shape[1] == 1 else bh_buf[:, :2]
-                        if bh_sr != SAMPLE_RATE:
-                            b_in = _resample_stereo(b_in, FRAMES)
-                        bh_stereo = b_in * bh_gain
-                    except Exception:
-                        _close_stream_safe(bh_stream)
-                        bh_stream = None
+                    bh_stereo = bh_stream.bridge.pull(FRAMES) * bh_gain
 
                 if not music_stop_event.is_set() and not music_paused and (music_gain > 0 or dc_music_gain > 0):
-                    try:
-                        raw_music = music_dsp.process(music_pcm_queue.get_nowait())
+                    deck_blk = deck_a_reader.next_block(music_session_id, current_music_proc is None)
+                    if deck_blk is not None:
+                        raw_music = music_dsp.process(deck_blk)
                         current_music_pos += FRAMES / float(SAMPLE_RATE)
-                    except queue.Empty:
-                        pass
 
                 raw_deck_b = np.zeros((FRAMES, 2), dtype="float32")
                 deck_b_gain = float(config.get("deck_b_gain", 0.85))
                 if not deck_b_stop_event.is_set() and not deck_b_paused and deck_b_gain > 0.01 and (music_gain > 0 or dc_music_gain > 0):
-                    try:
-                        raw_deck_b = deck_b_dsp.process(deck_b_pcm_queue.get_nowait()) * deck_b_gain
+                    deck_blk = deck_b_reader.next_block(deck_b_session_id, deck_b_proc is None)
+                    if deck_blk is not None:
+                        raw_deck_b = deck_b_dsp.process(deck_blk) * deck_b_gain
                         deck_b_pos += FRAMES / float(SAMPLE_RATE)
-                    except queue.Empty:
-                        pass
 
                 cf = max(0.0, min(1.0, float(config.get("crossfader", 0.5))))
                 # Gerçek Equal-Power DJ Crossfader + Akıllı Bass-Swap (180 Hz altı iki şarkının bası asla çakışmaz!)
@@ -2419,26 +2570,18 @@ def mixer_worker():
 
                 # Ortada (0.05 < cf < 0.95) iki şarkı beraberken gerçek DJ Bass-Swap uygula:
                 # cf < 0.5: Deck A tam bas, Deck B bası kısık girer | cf >= 0.5: Deck B tam bas, Deck A bası erir!
+                a_low_gain = b_low_gain = 1.0
                 if deck_b_active and 0.04 < cf < 0.96:
                     a_low_gain = max(0.0, min(1.0, (0.55 - cf) / 0.25)) if cf > 0.30 else 1.0
                     b_low_gain = max(0.0, min(1.0, (cf - 0.45) / 0.25)) if cf < 0.70 else 1.0
-                    if a_low_gain < 0.99:
-                        # Hızlı 1-pole low-pass ile bası ayır ve sadece bası kıs (vokal/tiz pürüzsüz kalır!)
-                        low_a = np.empty_like(raw_music)
-                        st_a = _lp_a
-                        for _i in range(0, FRAMES, 4):
-                            st_a = st_a + _bass_alpha * 4.0 * (raw_music[_i] - st_a)
-                            low_a[_i:_i + 4] = st_a
-                        _lp_a = st_a
-                        raw_music = (raw_music - low_a) + low_a * a_low_gain
-                    if b_low_gain < 0.99:
-                        low_b = np.empty_like(raw_deck_b)
-                        st_b = _lp_b
-                        for _i in range(0, FRAMES, 4):
-                            st_b = st_b + _bass_alpha * 4.0 * (raw_deck_b[_i] - st_b)
-                            low_b[_i:_i + 4] = st_b
-                        _lp_b = st_b
-                        raw_deck_b = (raw_deck_b - low_b) + low_b * b_low_gain
+                # Bası ayırıp yalnız onu kıs; kazanç blok boyunca yumuşak değişsin (basamak = tıkırtı)
+                if min(a_low_gain, _bass_gain[0]) < 0.99:
+                    low_a, _lp_a = _low_band(raw_music, _lp_a, _bass_alpha)
+                    raw_music = raw_music + low_a * (np.linspace(_bass_gain[0], a_low_gain, FRAMES, dtype="float32")[:, None] - 1.0)
+                if min(b_low_gain, _bass_gain[1]) < 0.99:
+                    low_b, _lp_b = _low_band(raw_deck_b, _lp_b, _bass_alpha)
+                    raw_deck_b = raw_deck_b + low_b * (np.linspace(_bass_gain[1], b_low_gain, FRAMES, dtype="float32")[:, None] - 1.0)
+                _bass_gain[0], _bass_gain[1] = a_low_gain, b_low_gain
                 # Kulaklıkta (EAR) Deck B aktifken crossfader her zaman çalışsın (CUE modunda bile geçişi duy!).
                 # Discord/Mic (SEND) tarafında Deck B CUE-only (deck_b_send=False) ise Discord'a 0 gitsin, Deck A kesilmesin!
                 a_ear_t = (a_cf if deck_b_active else 1.0) if deck_a_ear else 0.0
@@ -2527,12 +2670,25 @@ def mixer_worker():
                 levels["ear"] = float(np.sqrt(np.mean(ear_mix * ear_mix)))
                 levels["send"] = float(np.sqrt(np.mean(send_mix * send_mix))) if send_stream is not None else 0.0
 
+                if send_pump is not None:
+                    if send_pump.error is not None:
+                        raise send_pump.error
+                    send_pump.bridge.push(send_mix)
+                elif send_stream is not None:
+                    send_stream.write(_format_for_out(send_bridge.convert(send_mix), send_ch, limiter=limiter_enabled))
                 if out_stream is not None:
-                    out_block = _resample_stereo(ear_mix, out_frames) if out_sr != SAMPLE_RATE else ear_mix
-                    out_stream.write(_format_for_out(out_block, out_ch, limiter=limiter_enabled))
-                if send_stream is not None:
-                    send_block = _resample_stereo(send_mix, send_frames) if send_sr != SAMPLE_RATE else send_mix
-                    send_stream.write(_format_for_out(send_block, send_ch, limiter=limiter_enabled))
+                    late = out_stream.write(_format_for_out(out_bridge.convert(ear_mix), out_ch, limiter=limiter_enabled))
+                    if late and not first_write:
+                        audio_health["out"] += 1
+                    first_write = False
+
+                if time.monotonic() >= health_next:
+                    health_next = time.monotonic() + 10.0
+                    diff = {k: v - health_seen[k] for k, v in audio_health.items() if v != health_seen[k]}
+                    if diff:
+                        health_seen = dict(audio_health)
+                        src = "internet/akış" if set(diff) <= {"deck_a", "deck_b"} else "ses cihazı/CPU"
+                        log_engine(f"Ses kesintisi (son 10 sn, {src}): {diff}")
 
                 if recording_active:
                     rec_block = ear_music + pad_stereo + (mic_stereo if recording_include_mic else 0.0)
@@ -2570,9 +2726,13 @@ def mixer_worker():
             print("Mixer hatası:", e, flush=True)
             time.sleep(0.4)
         finally:
-            _close_stream_safe(mic_stream)
-            _close_stream_safe(bh_stream)
-            _close_stream_safe(send_stream)
+            if send_pump is not None:
+                send_pump.close()
+            else:
+                _close_stream_safe(send_stream)
+            for pump in (mic_stream, bh_stream):
+                if pump is not None:
+                    pump.close()
             _close_stream_safe(out_stream)
 
 
@@ -2604,7 +2764,7 @@ def _recording_timeline_sampler():
     last_sig = None
     while recording_active and not stop_event.is_set():
         t = round(max(0.0, time.time() - recording_start_ts), 3)
-        b_live = (deck_b_proc is not None) and (not deck_b_paused) and bool(deck_b_title)
+        b_live = (deck_b_proc is not None or not deck_b_pcm_queue.empty()) and (not deck_b_paused) and bool(deck_b_title)
         cf = round(float(config.get("crossfader", 0.0)), 3) if b_live else 0.0
         sig = (cf, current_music_title, deck_b_title)
         if last_sig is None or sig != last_sig or (len(recording_keyframes) == 0):
@@ -2918,6 +3078,7 @@ def open_bug_log_file():
         f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}",
         f"Mixer:     {last_mixer_status}",
         f"Audio Dev: out={config.get('out_device')} send={config.get('send_device')} mic={config.get('mic_device')} send_enabled={config.get('send_enabled')}",
+        f"Dropouts:  {audio_health} (deck_* = internet, diğerleri = ses cihazı/CPU)",
         "",
         "--- Recent Engine Logs (last 120 lines) ---",
         _get_engine_logs(120) or "(no engine logs recorded yet)",
@@ -3872,6 +4033,7 @@ def build_state():
         "playing": playing,
         "playing_progress": playing_progress,
         "status": last_mixer_status,
+        "audio_health": dict(audio_health),
         "music_status": music_status_text,
         "current_track": current_music_title,
         "current_artist": current_music_artist,
@@ -4255,7 +4417,8 @@ class APIHandler(BaseHTTPRequestHandler):
                 if 0 <= idx < len(play_queue):
                     play_queue.pop(idx)
         elif path == "/toggle_pause":
-            if current_music_proc is not None:
+            # ffmpeg işini bitirmiş olabilir; tamponda hâlâ ~30 sn ses var
+            if current_music_proc is not None or not music_pcm_queue.empty():
                 if "paused" in body:
                     music_paused = bool(body["paused"])
                 else:
@@ -4324,7 +4487,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 title = q_raw
             start_deck_b_stream(q, initial_pos_sec=0.0, title=title, artist=artist, art=art, duration=dur, direct_url=url)
         elif path == "/deck_b_toggle_pause":
-            if deck_b_proc is not None:
+            if deck_b_proc is not None or not deck_b_pcm_queue.empty():
                 if "paused" in body:
                     deck_b_paused = bool(body["paused"])
                 else:

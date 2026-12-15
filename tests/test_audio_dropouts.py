@@ -1,0 +1,102 @@
+"""Ses kesintisi regresyon testleri (donanım gerektirmez)."""
+import os
+import queue
+import sys
+import threading
+import unittest
+import urllib.request
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import engine_server as eng
+
+
+def _blk(v=0.5):
+    return np.full((eng.FRAMES, 2), v, dtype="float32")
+
+
+class DeckReaderTests(unittest.TestCase):
+    def test_underrun_fades_then_rebuffers(self):
+        q = queue.Queue()
+        r = eng._DeckReader(q, "deck_a")
+        before = eng.audio_health["deck_a"]
+        for _ in range(eng.DECK_START_BLOCKS):
+            q.put(_blk())
+        out = [r.next_block(1, False) for _ in range(eng.DECK_START_BLOCKS)]
+        self.assertAlmostEqual(float(out[0][0, 0]), 0.0)
+        self.assertAlmostEqual(float(out[-1][-1, 0]), 0.0)
+        self.assertEqual(eng.audio_health["deck_a"], before + 1)
+        q.put(_blk())
+        self.assertIsNone(r.next_block(1, False))
+        for _ in range(eng.DECK_REBUFFER_BLOCKS):
+            q.put(_blk())
+        self.assertIsNotNone(r.next_block(1, False))
+
+    def test_end_of_track_is_not_a_dropout(self):
+        q = queue.Queue()
+        r = eng._DeckReader(q, "deck_b")
+        before = eng.audio_health["deck_b"]
+        q.put(_blk())
+        self.assertIsNotNone(r.next_block(1, True))
+        self.assertIsNone(r.next_block(1, True))
+        self.assertEqual(eng.audio_health["deck_b"], before)
+
+
+class ClockBridgeTests(unittest.TestCase):
+    def test_resampling_is_continuous_across_blocks(self):
+        t = np.arange(eng.FRAMES * 60) / 44100.0
+        x = np.repeat(np.sin(2 * np.pi * 440 * t).astype("float32")[:, None], 2, axis=1)
+        b = eng._ClockBridge(44100, 48000)
+        y = np.concatenate([b.convert(x[i:i + eng.FRAMES]) for i in range(0, len(x), eng.FRAMES)])[200:, 0]
+        self.assertLess(float(np.max(np.abs(np.diff(y, 2)))), 1.2 * (2 * np.pi * 440 / 48000) ** 2)
+
+    def test_absorbs_clock_drift(self):
+        b = eng._ClockBridge(44100, 44100, eng.FRAMES * 2.25, "mic")
+        before = eng.audio_health["mic"]
+        pushed = 0.0
+        for i in range(6000):  # ~140 sn, +1000 ppm
+            pushed += eng.FRAMES * 1.001
+            while pushed >= eng.FRAMES:
+                b.push(_blk())
+                pushed -= eng.FRAMES
+            self.assertEqual(len(b.pull(eng.FRAMES)), eng.FRAMES)
+        self.assertEqual(eng.audio_health["mic"], before)
+
+
+class NoiseGateTests(unittest.TestCase):
+    def test_short_dip_does_not_cut_speech(self):
+        g = eng._NoiseGate()
+        g.process(_blk(0.1), 0.03)
+        for _ in range(4):
+            self.assertGreater(float(np.abs(g.process(_blk(0.01), 0.03)).min()), 0.0)
+        for _ in range(30):
+            out = g.process(_blk(0.01), 0.03)
+        self.assertEqual(float(np.abs(out).max()), 0.0)
+
+
+class PauseTailTests(unittest.TestCase):
+    def test_pause_works_after_ffmpeg_finished(self):
+        srv = eng.ThreadingHTTPServer(("127.0.0.1", 0), eng.APIHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            for path, q, flag in (
+                ("/toggle_pause", eng.music_pcm_queue, "music_paused"),
+                ("/deck_b_toggle_pause", eng.deck_b_pcm_queue, "deck_b_paused"),
+            ):
+                q.put(_blk())
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{srv.server_port}{path}", b'{"paused": true}',
+                    {"X-Studio-Token": eng.API_TOKEN, "Content-Type": "application/json"},
+                )
+                urllib.request.urlopen(req, timeout=5).read()
+                self.assertTrue(getattr(eng, flag), path)
+                q.get_nowait()
+                setattr(eng, flag, False)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
