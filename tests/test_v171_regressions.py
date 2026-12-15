@@ -217,6 +217,18 @@ class RecordingSafetyTests(unittest.TestCase):
             self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
 
 
+class WebsiteDownloadTests(unittest.TestCase):
+    def test_download_button_leads_to_the_install_command(self):
+        site = os.path.join(ROOT, "website")
+        with open(os.path.join(site, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertRegex(html, r'href="#installPanel"[^>]*data-i18n="ctaDl"')
+        panel = html[html.index('id="installPanel"'):]
+        self.assertIn('id="installCmdCode"', panel[:3000])
+        with open(os.path.join(site, "app.js"), encoding="utf-8") as f:
+            self.assertNotIn("api.github.com", f.read())  # motorsuz DMG'ye yönlendiren kod
+
+
 class EngineLogTests(unittest.TestCase):
     def test_launcher_writes_the_log_the_engine_reads(self):
         self.assertEqual(launcher.LOG_PATH, eng.LOG_PATH)

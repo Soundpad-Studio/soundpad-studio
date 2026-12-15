@@ -36,7 +36,6 @@
     h1b: "<span class=\"accent\">&amp; DECK’LERİN</span>",
     h1c: "CANLI STÜDYO.",
     ctaDl: "İNDİR",
-    macNote: "macOS indirmesi yalnızca uygulama penceresidir. Ses motoru <a href=\"#install\">tek satırlık kurulumla</a> gelir, onu da çalıştır.",
     dkTop: "CANLI KONSOL // WEB AUDIO",
     vidCap: "Uygulamanın mix video dışa aktarıcısıyla üretildi. Demo ses sentetik, video sessiz oynar.",
     mq1: "ÇİFT DECK DJ MİKSER",
@@ -425,26 +424,10 @@
     const el = document.getElementById('installCmdCode');
     if (el) el.textContent = CMDS[os];
   };
-  // İndirme: macOS'ta son release'in gerçek dosyası, diğerlerinde kendi kurulum adımı
-  const REPO = 'Soundpad-Studio/soundpad-studio';
+  // İndir düğmesi kurulum komutuna gider: DMG'de ses motoru yok. Burada yalnız doğru sistem seçilir.
   const ua = navigator.userAgent;
   const os = /iPhone|iPad|Android/.test(ua) || navigator.maxTouchPoints > 1 && /Macintosh/.test(ua) ? '' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'win' : /Linux/.test(ua) ? 'linux' : '';
-  const dlBtn = document.getElementById('dlBtn');
   if (os) window.setInstallOs(os);
-  if (os === 'mac') {
-    document.getElementById('macNote').hidden = false;
-    dlBtn.href = `https://github.com/${REPO}/releases/latest`;
-    fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
-      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`GitHub API ${r.status}`)))
-      .then((rel) => {
-        const macs = rel.assets.filter((x) => /macos/i.test(x.name));
-        const file = macs.find((x) => x.name.endsWith('.dmg')) || macs[0];
-        if (file) dlBtn.href = file.browser_download_url;
-      })
-      .catch((e) => console.warn('Release dosyası alınamadı, sürüm sayfasına yönlendiriliyor:', e));
-  } else if (os) {
-    dlBtn.href = '#installPanel';
-  }
 
   window.copyCmd = (btn) => {
     const txt = document.getElementById('installCmdCode')?.textContent || '';

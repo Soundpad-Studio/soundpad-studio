@@ -27,7 +27,7 @@ Soundpad Studio runs a local HTTP server bound strictly to `127.0.0.1:18492` (`e
 ## Privacy: App vs. Website
 
 - **The app** sends no telemetry or usage analytics. It goes online only for features such as Spotify / YouTube / SoundCloud search and playback, cover art, SheekBot and the GitHub update check.
-- **The website** (`soundpad-studio.github.io`) uses **Cloudflare Web Analytics** for aggregate page-view statistics. It also loads fonts from Google Fonts and scripts from jsDelivr, and asks the GitHub API for the latest macOS download.
+- **The website** (`soundpad-studio.github.io`) uses **Cloudflare Web Analytics** for aggregate page-view statistics. It also loads fonts from Google Fonts and scripts from jsDelivr.
 
 ---
 
