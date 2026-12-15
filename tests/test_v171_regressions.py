@@ -15,6 +15,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import engine_server as eng
+import launcher
 
 APOSTROPHE = "Don't Stop Me Now"
 EVIL = """x' onmouseover='pwn()' y="><img src=x onerror=pwn()>"""
@@ -213,6 +214,30 @@ class RecordingSafetyTests(unittest.TestCase):
             return real(src, dst)
         with mock.patch.object(eng.os, "replace", side_effect=locked):
             self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
+
+
+class EngineLogTests(unittest.TestCase):
+    def test_launcher_writes_the_log_the_engine_reads(self):
+        self.assertEqual(launcher.LOG_PATH, eng.LOG_PATH)
+        if os.name != "nt":  # macOS uygulamasının yazdığı yol
+            with open(os.path.join(ROOT, "SwiftApp", "SoundpadStudio.swift"), encoding="utf-8") as f:
+                self.assertIn(f">{eng.LOG_PATH} 2>&1", f.read())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            script, log = os.path.join(d, "motor.py"), os.path.join(d, "motor.log")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write("print('Çıkış aygıtı açılamadı: ş ğ İ')")
+            procs = []
+
+            def popen(*a, _real=subprocess.Popen, **k):
+                procs.append(_real(*a, **k))
+                return procs[0]
+            with mock.patch.object(launcher, "ENGINE_SCRIPT", script), mock.patch.object(launcher, "LOG_PATH", log), \
+                    mock.patch.object(launcher, "engine_alive", side_effect=[False, True]), \
+                    mock.patch.object(launcher.subprocess, "Popen", side_effect=popen):
+                launcher.start_engine()
+            procs[0].wait(20)
+            with mock.patch.object(eng, "LOG_PATH", log):
+                self.assertIn("ş ğ İ", eng._get_engine_logs())
 
 
 class BrokenConfigTests(unittest.TestCase):
