@@ -198,6 +198,7 @@
 </head>
 <body>
 <div class="container">
+  <div id="configWarn" class="card" role="alert" style="display:none;color:#fbbf24;font-size:12px;"></div>
   <!-- HEADER -->
   <div class="card row between">
     <div class="row">
@@ -751,6 +752,7 @@ let clipItems = [];
 
 const I18N = {
   en: {
+    configWarn: "⚠ config.json could not be read, default settings are loaded. Your old file is kept as:",
     overlap: "Overlap", addAudio: "Add Audio / MP4", autoQueue: "Auto Queue", liveFollow: "Follow External Spotify",
     search: "Search", liked: "Liked Songs", playlists: "My Playlists", playlistsShort: "Playlists", playAll: "Play All",
     shuffle: "Shuffle", musicFxTitle: "LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)", resetFx: "Reset FX",
@@ -776,6 +778,7 @@ const I18N = {
     soundpadClips: "SOUNDPAD CLIPS"
   },
   tr: {
+    configWarn: "⚠ config.json okunamadı, varsayılan ayarlar yüklendi. Eski dosyanın adı:",
     overlap: "Üst üste çal", addAudio: "Ses / MP4 Ekle", autoQueue: "Otomatik sıra", liveFollow: "Harici Spoti takip",
     search: "Ara", liked: "Beğenilenler", playlists: "Playlistlerim", playlistsShort: "Playlistler", playAll: "Baştan Çal",
     shuffle: "Karışık", musicFxTitle: "CANLI ŞARKI FX (PITCH • REVERB • BASS • 8D)", resetFx: "FX Sıfırla",
@@ -1155,6 +1158,10 @@ function renderAll(st) {
   document.getElementById('verBadge').textContent = 'v' + ver + (lang === 'tr' ? ' • Notlar' : ' • Notes');
   document.getElementById('setVerTxt').textContent = 'v' + ver;
   if (document.getElementById('patchNotesModal').classList.contains('open')) renderPatchNotes(st.changelog_md || '');
+
+  const cfgWarn = document.getElementById('configWarn');
+  cfgWarn.style.display = st.config_backup ? '' : 'none';
+  cfgWarn.textContent = st.config_backup ? I18N[lang].configWarn + ' ' + st.config_backup : '';
 
   // Deck A & B CUE / ON AIR buttons
   const setCueBtn = (earId, sendId, earOn, sendOn) => {

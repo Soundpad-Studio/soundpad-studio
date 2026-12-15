@@ -54,6 +54,7 @@ for (const [name, st] of Object.entries(states)) {
   ctx.__st = st;
   if (name === 'rename') vm.runInContext('editingClipName = __st.sounds[0]', ctx);
   vm.runInContext('state = __st; renderAll(__st)', ctx);
+  if (name === 'tracks') out.warn = byId('configWarn').textContent;
   out[name] = ['musicListGrid', 'soundsGrid', 'selOut', 'selMic'].map(i => byId(i).innerHTML).join('\n');
   if (name === 'rename') { byId('renameInput').value = 'yeni'; fire('soundsGrid', 'keydown', undefined, {id: 'renameInput'}); }
   else { fire('musicListGrid', 'click'); fire('soundsGrid', 'click', 'play'); }
@@ -78,7 +79,7 @@ class WebUiEscapingTests(unittest.TestCase):
         dev = [{"index": 0, "name": text}]
         base = {"devices": {"inputs": dev, "outputs": dev}, "sounds": [text + ".mp3"], "labels": {}, "hotkeys": {text + ".mp3": "<"}}
         states = {
-            "tracks": {**base, "view_mode": "tracks", "search_results": [track], "active_list_title": "t"},
+            "tracks": {**base, "config_backup": "config.json.bak-1", "view_mode": "tracks", "search_results": [track], "active_list_title": "t"},
             "playlists": {**base, "view_mode": "playlists", "playlists": [{"id": "p", "name": text, "art": text, "count": 3}]},
             "rename": {**base, "search_results": [track]},
         }
@@ -90,7 +91,9 @@ class WebUiEscapingTests(unittest.TestCase):
         return json.loads(res.stdout)
 
     def test_user_text_cannot_inject_markup(self):
-        for name, html in self._run(EVIL)["out"].items():
+        out = self._run(EVIL)["out"]
+        self.assertIn("config.json.bak-1", out.pop("warn"))
+        for name, html in out.items():
             p = _Tags()
             p.feed(html)
             self.assertTrue(p.tags)
@@ -199,6 +202,55 @@ class RecordingSafetyTests(unittest.TestCase):
             return real(src, dst)
         with mock.patch.object(eng.os, "replace", side_effect=locked):
             self._assert_audio_kept(self._record(FileNotFoundError(2, "yok", "ffmpeg")))
+
+
+class BrokenConfigTests(unittest.TestCase):
+    """config.json'daki bir yazım hatası kullanıcının ayarlarını silmez."""
+    BROKEN = '{"spotify_client_secret": "gizli", "mic_gain": 1.5,}'
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = os.path.join(d.name, "config.json")
+        for p in (mock.patch.object(eng, "CONFIG_PATH", self.path), mock.patch.dict(eng.config),
+                  mock.patch.object(eng, "config_backup_name", ""), mock.patch.object(eng, "config_save_blocked", False),
+                  mock.patch.object(eng.time, "strftime", return_value="20260101-120000")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _load_broken(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(self.BROKEN)
+        os.chmod(self.path, 0o644)
+        eng.load_config()
+        eng.save_config()
+
+    def _read(self, path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def test_backup_is_kept_private_and_never_overwritten(self):
+        first = self.path + ".bak-20260101-120000"
+        self._load_broken()
+        self.assertEqual(self._read(first), self.BROKEN)
+        self.assertEqual(eng.config_backup_name, os.path.basename(first))
+        json.loads(self._read(self.path))
+        if os.name == "posix":
+            self.assertEqual(os.stat(first).st_mode & 0o777, 0o600)
+        with open(first, "w", encoding="utf-8") as f:
+            f.write("ilk yedek")
+        self._load_broken()
+        self.assertEqual(self._read(first), "ilk yedek")
+        self.assertEqual(self._read(first + "-1"), self.BROKEN)
+
+    def test_file_is_not_overwritten_when_backup_fails(self):
+        with mock.patch.object(eng.os, "rename", side_effect=PermissionError(13, "kilitli")):
+            self._load_broken()
+        self.assertEqual(self._read(self.path), self.BROKEN)
+        self.assertTrue(eng.config_backup_name)
+
+    def test_backup_is_gitignored(self):
+        self.assertIn("config.json.bak*", self._read(os.path.join(ROOT, ".gitignore")).split())
 
 
 @unittest.skipUnless(shutil.which("git"), "git bulunamadı")

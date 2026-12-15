@@ -220,6 +220,7 @@ struct StudioState: Codable {
     var last_video_path: String
     var automix_active: Bool
     var automix_status: String
+    var config_backup: String
     var changelog_md: String
     var has_pedalboard: Bool
     var sounds: [String]
@@ -324,6 +325,7 @@ struct StudioState: Codable {
         last_video_path = (try? c.decodeIfPresent(String.self, forKey: .last_video_path)) ?? ""
         automix_active = (try? c.decodeIfPresent(Bool.self, forKey: .automix_active)) ?? false
         automix_status = (try? c.decodeIfPresent(String.self, forKey: .automix_status)) ?? ""
+        config_backup = (try? c.decodeIfPresent(String.self, forKey: .config_backup)) ?? ""
         changelog_md = (try? c.decodeIfPresent(String.self, forKey: .changelog_md)) ?? ""
         has_pedalboard = (try? c.decodeIfPresent(Bool.self, forKey: .has_pedalboard)) ?? false
         sounds = (try? c.decodeIfPresent([String].self, forKey: .sounds)) ?? []
@@ -1588,6 +1590,14 @@ struct ContentView: View {
                 headerBar
 
                 if let st = store.state {
+                    if !st.config_backup.isEmpty {
+                        Text(store.tr("⚠ config.json could not be read, default settings are loaded. Your old file is kept as: ",
+                                      "⚠ config.json okunamadı, varsayılan ayarlar yüklendi. Eski dosyanın adı: ") + st.config_backup)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.yellow)
+                            .textSelection(.enabled)
+                    }
+
                     // MAIN 3-TAB STUDIO NAVIGATION BAR
                     mainStudioTabBar(st)
 

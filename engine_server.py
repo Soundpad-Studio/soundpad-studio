@@ -215,16 +215,43 @@ config = {
     "limiter_enabled": True,
 }
 
-if os.path.exists(CONFIG_PATH):
+config_backup_name = ""        # bozuk config.json'un yedeği; arayüzde uyarı olarak gösterilir
+config_save_blocked = False    # yedek alınamadıysa kullanıcının dosyasının üstüne yazılmaz
+
+
+def load_config():
+    """config.json'u yükler; okunamıyorsa ezmek yerine 0600 izinli, zaman damgalı bir ada taşır."""
+    global config_backup_name, config_save_blocked
+    if not os.path.exists(CONFIG_PATH):
+        return
     try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
             config.update(json.load(f))
-    except Exception:
-        pass
+        return
+    except Exception as e:
+        print(f"[config] config.json okunamadı: {e}", flush=True)
+    base = f"{CONFIG_PATH}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
+    backup, n = base, 1
+    while os.path.exists(backup):
+        backup, n = f"{base}-{n}", n + 1
+    try:
+        os.chmod(CONFIG_PATH, 0o600)  # içinde Spotify secret olabilir
+        os.rename(CONFIG_PATH, backup)
+        config_backup_name = os.path.basename(backup)
+        print(f"[config] varsayılan ayarlar yüklendi, eski dosya: {backup}", flush=True)
+    except OSError as e:
+        config_save_blocked = True
+        config_backup_name = os.path.basename(CONFIG_PATH)
+        print(f"[config] yedek alınamadı, ayarlar bu oturumda kaydedilmeyecek: {e}", flush=True)
+
+
+load_config()
 
 
 def save_config():
     """Atomic, thread-safe config persistence with restricted 0600 permissions."""
+    if config_save_blocked:
+        return
     with state_lock:
         snapshot = json.loads(json.dumps(config))
     try:
@@ -4051,6 +4078,7 @@ def build_state():
         "playing_progress": playing_progress,
         "status": last_mixer_status,
         "audio_health": dict(audio_health),
+        "config_backup": config_backup_name,
         "music_status": music_status_text,
         "current_track": current_music_title,
         "current_artist": current_music_artist,
