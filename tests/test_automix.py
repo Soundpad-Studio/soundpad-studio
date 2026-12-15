@@ -38,6 +38,7 @@ class AutoMixTests(unittest.TestCase):
     def setUp(self):
         self.clock = clock = _Clock()
         self.heard = heard = []   # (saat, parça no, blok no)
+        self.level = None         # sabit ses seviyesi (kayıt testi)
         self.tracks = {}          # başlık -> (açılma sn, süre sn); süre 0 = açılmıyor
 
         class Out:
@@ -58,7 +59,7 @@ class AutoMixTests(unittest.TestCase):
             open_sec, length = self.tracks[name]
             clock.sleep(open_sec)
             for i in range(int(length / BLOCK)):
-                blk = np.full((eng.FRAMES, 2), int(name[1:]) * 10000 + i, dtype="float32")
+                blk = np.full((eng.FRAMES, 2), self.level or int(name[1:]) * 10000 + i, dtype="float32")
                 while is_active():
                     if not is_paused():
                         try:
@@ -83,7 +84,9 @@ class AutoMixTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         p = mock.patch.dict(eng.config, {"mic_gain": 0.0, "bh_gain": 0.0, "send_enabled": False, "shuffle_mode": False,
-                                         "music_gain": 0.5, "deck_b_gain": 0.8, "crossfader": 0.0, "autoplay_next": True})
+                                         "music_gain": 0.5, "deck_b_gain": 0.8, "crossfader": 0.0, "autoplay_next": True,
+                                         "music_fx_preset": "clean", "music_pitch_semi": 0.0, "music_reverb": 0.0,
+                                         "music_bass": 0.0, "music_lowpass": 0.0, "music_8d": 0.0})
         p.start()
         self.addCleanup(p.stop)
         self.mixer = threading.Thread(target=eng.mixer_worker, daemon=True)
@@ -206,6 +209,21 @@ class AutoMixTests(unittest.TestCase):
         self.clock.sleep(5)
         self.assertEqual(len([t for t in threading.enumerate() if "_automix_worker" in t.name]), 1)
         self.assertTrue(eng.automix_active)
+
+    def test_recording_level_does_not_follow_the_volume_slider(self):
+        self.level = 0.2
+        self._start((0, 60), (0, 60))
+        levels = []
+        for gain in (0.3, 1.0):
+            eng.config["music_gain"] = gain
+            self.clock.sleep(2)
+            while not eng.recording_queue.empty():
+                eng.recording_queue.get_nowait()
+            with mock.patch.object(eng, "recording_active", True):
+                self.clock.sleep(1)
+            levels.append(float(np.abs(eng.recording_queue.get_nowait()).mean()))
+        self.assertGreater(levels[0], 0.01)
+        self.assertAlmostEqual(levels[0] / levels[1], 1.0, delta=0.1)
 
 
 real = eng._play_track_on_deck

@@ -2753,8 +2753,10 @@ def mixer_worker():
                         src = "internet/akış" if set(diff) <= {"deck_a", "deck_b"} else "ses cihazı/CPU"
                         log_engine(f"Ses kesintisi (son 10 sn, {src}): {diff}")
 
+                # Kayıt ve video, kulaklık ses kaydırıcısından bağımsızdır: kısık dinlerken kayıt kısılmasın
+                rec_music = raw_music * REC_MUSIC_GAIN
                 if recording_active:
-                    rec_block = ear_music + pad_stereo + (mic_stereo if recording_include_mic else 0.0)
+                    rec_block = rec_music + pad_stereo + (mic_stereo if recording_include_mic else 0.0)
                     if limiter_enabled:
                         rec_block = np.tanh(rec_block)
                     try:
@@ -2763,7 +2765,7 @@ def mixer_worker():
                         pass
 
                 # Always-on 90s live mix replay ring buffer (locked to exact audio sample index!)
-                live_mix_blk = ear_music + pad_stereo
+                live_mix_blk = rec_music + pad_stereo
                 if float(np.max(np.abs(live_mix_blk))) > 1e-4:
                     if limiter_enabled:
                         live_mix_blk = np.tanh(live_mix_blk)
@@ -2800,6 +2802,7 @@ def mixer_worker():
 
 
 RECORDINGS_DIR = os.path.join(os.path.expanduser("~"), "Music", "SoundpadStudio_Mixes")
+REC_MUSIC_GAIN = 0.75 ** 2.4  # kaydırıcının varsayılanı (%75)
 recording_lock = threading.Lock()
 recording_active = False
 recording_format = "wav"
