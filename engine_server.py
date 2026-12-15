@@ -1945,6 +1945,28 @@ def _find_virtual_cable(outputs):
     return None
 
 
+DEVICE_KINDS = {"out_device": "outputs", "send_device": "outputs", "mic_device": "inputs", "bh_device": "inputs"}
+
+
+def _remember_device_names(keys):
+    """Cihaz numaraları kulaklık takılıp çıkınca kayar; seçimi kalıcı kılan addır."""
+    devs = enumerate_devices()
+    names = config.setdefault("device_names", {})
+    for key in keys:
+        names[key] = next((d["name"] for d in devs[DEVICE_KINDS[key]] if d["index"] == config.get(key)), "")
+
+
+def _restore_devices_by_name(devs):
+    """Kayıtlı adı bugünkü numaraya çevirir. Cihaz takılı değilse -1 yazar ama adı unutmaz."""
+    names = config.setdefault("device_names", {})
+    for key, kind in DEVICE_KINDS.items():
+        if names.get(key):
+            same = [d["index"] for d in devs[kind] if d["name"] == names[key]]
+            if config.get(key) not in same:
+                config[key] = same[0] if same else -1
+    _remember_device_names([k for k in DEVICE_KINDS if not names.get(k)])  # adsız eski config
+
+
 def auto_setup_devices(force=False):
     """Mevcut işletim sistemindeki en iyi Kulaklık, Mikrofon ve Sanal Kablo cihazlarını otomatik seçer."""
     if PLATFORM_NAME == "linux":
@@ -1955,12 +1977,15 @@ def auto_setup_devices(force=False):
     outputs = devs["outputs"]
     in_ids = {d["index"] for d in inputs}
     out_ids = {d["index"] for d in outputs}
+    if not force:
+        _restore_devices_by_name(devs)
 
     cur_out = int(config.get("out_device", -1))
     cur_mic = int(config.get("mic_device", -1))
 
     needs_setup = force or (cur_out not in out_ids) or (cur_mic not in in_ids)
     if not needs_setup:
+        save_config()
         return {"changed": False, "virtual_cable": _find_virtual_cable(outputs) is not None}
 
     try:
@@ -2000,22 +2025,27 @@ def auto_setup_devices(force=False):
         best_mic = inputs[0]
 
     # 3) En iyi Sanal Kablo (SEND -> Discord / Roblox / OBS)
+    # Zorlanmadıysa yalnız eksik cihaz doldurulur, geçerli seçimlere dokunulmaz
     virt = _find_virtual_cable(outputs)
-    if virt is not None and (best_out is None or virt["index"] != best_out["index"]):
+    if not force and config.get("send_device") in out_ids:
+        pass
+    elif virt is not None and (best_out is None or virt["index"] != best_out["index"]):
         config["send_device"] = virt["index"]
         config["send_enabled"] = True
     else:
         config["send_device"] = best_out["index"] if best_out else -1
         config["send_enabled"] = False
 
-    if best_out is not None:
+    if best_out is not None and (force or cur_out not in out_ids):
         config["out_device"] = best_out["index"]
-    if best_mic is not None:
+    if best_mic is not None and (force or cur_mic not in in_ids):
         config["mic_device"] = best_mic["index"]
 
     # Sanal giriş (BH_IN) varsa seç ama çınlama olmaması için varsayılan gain 0 bırak
     virt_in = next((d for d in inputs if _is_virtual_name(d["name"])), None)
-    if virt_in is not None:
+    if not force and config.get("bh_device") in in_ids:
+        pass
+    elif virt_in is not None:
         config["bh_device"] = virt_in["index"]
     elif best_mic is not None:
         config["bh_device"] = best_mic["index"]
@@ -4377,6 +4407,7 @@ class APIHandler(BaseHTTPRequestHandler):
                             self._send_error_json(400, f"Invalid device index for '{k}'")
                             return
                         config[k] = val
+                _remember_device_names([k for k in DEVICE_KINDS if k in body])
                 if "send_enabled" in body:
                     if not isinstance(body["send_enabled"], bool):
                         self._send_error_json(400, "Invalid boolean for 'send_enabled'")
@@ -4778,6 +4809,8 @@ class APIHandler(BaseHTTPRequestHandler):
             stream_reset_event.set()
         elif path == "/auto_setup":
             auto_setup_devices(force=True)
+            _remember_device_names(DEVICE_KINDS)
+            save_config()
         elif path == "/check_update":
             check_github_update(async_mode=False)
         elif path == "/apply_update":

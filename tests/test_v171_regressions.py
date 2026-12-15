@@ -412,5 +412,36 @@ class UpdaterKeepsLocalWorkTests(unittest.TestCase):
                 self.assertEqual(f.read(), "commit edilmemiş iş")
 
 
+class DeviceNameTests(unittest.TestCase):
+    def test_devices_follow_their_name_when_indices_shift(self):
+        """AirPods takılınca numaralar kayar; çıkış BlackHole'a, mikrofon başka cihaza düşmemeli."""
+        base = [("BlackHole 2ch", 2, 2), ("Mac Mikrofon", 1, 0), ("Mac Hoparlör", 0, 2)]
+        airpods = [("AirPods", 1, 0), ("AirPods", 0, 2)]
+
+        def plug(devices):
+            devs = [{"name": n, "max_input_channels": i, "max_output_channels": o, "hostapi": 0} for n, i, o in devices]
+            eng._devices_cache["data"] = None
+            return mock.patch.multiple(eng.sd, query_devices=lambda *a: devs, query_hostapis=lambda *a: [{"name": "Core Audio"}],
+                                       default=mock.Mock(device=(1, 2)))
+
+        def start(devices):
+            with plug(devices):
+                eng.auto_setup_devices(force=False)
+            return tuple(eng.config[k] for k in ("out_device", "send_device", "mic_device", "bh_device"))
+
+        cfg = {"out_device": 2, "send_device": 0, "mic_device": 1, "bh_device": 0, "send_enabled": False, "device_names": {}}
+        self.addCleanup(eng._devices_cache.update, data=None)
+        with mock.patch.dict(eng.config, cfg), mock.patch.object(eng, "save_config"), \
+                mock.patch.object(eng, "PLATFORM_NAME", "macos"):
+            self.assertEqual(start(base), (2, 0, 1, 0))               # eski config: numara korunur, ad öğrenilir
+            self.assertEqual(start(airpods + base), (4, 2, 3, 2))     # numaralar iki kaydı
+            eng.config["out_device"] = 1                              # kullanıcı AirPods'u seçti
+            with plug(airpods + base):
+                eng._remember_device_names(["out_device"])
+            self.assertEqual(start(base), (2, 0, 1, 0))               # AirPods yok: yalnız çıkış hoparlöre düşer
+            self.assertFalse(eng.config["send_enabled"])
+            self.assertEqual(start(airpods + base), (1, 2, 3, 2))     # AirPods geri geldi: seçim hatırlandı
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

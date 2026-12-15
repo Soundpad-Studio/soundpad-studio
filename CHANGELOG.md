@@ -7,6 +7,7 @@
 ### English
 - **Audio dropouts:** Each deck now buffers 30 seconds and reconnects from the same second when a stream drops. Headphones, virtual cable and microphone no longer disturb each other's clock. Songs buffer one second before they start, and seeking no longer mixes in a piece of the old audio.
 - **Pitch shift dropouts:** A rounding error could interrupt all audio for a moment while a pitch effect was on.
+- **Device selection:** Audio devices are remembered by name, so connecting AirPods no longer sends your sound to the wrong device on the next start. If a chosen device is not connected, the default is used until it is back.
 - **Auto-Mix:** The next track loads early and starts from its intro, tracks that cannot be opened are skipped, and the current song keeps playing until the next one is ready. If nothing in the list opens, Auto-Mix says so and stops.
 - **Stop buttons stop Auto-Mix too**, and switching it off and on quickly no longer leaves two mixes running. Starting Smart Mix ends Auto-Mix, so they no longer fight over the decks.
 - **Recording level:** Recordings and mix videos no longer get quieter when you turn your own music volume down.
@@ -27,6 +28,7 @@
 ### Türkçe
 - **Ses kesintileri:** Her deck artık 30 saniye tamponluyor ve akış koparsa aynı saniyeden yeniden bağlanıyor. Kulaklık, sanal kablo ve mikrofon birbirinin saatini bozmuyor. Şarkılar başlamadan önce bir saniye tamponluyor, sarınca araya eski sesten parça karışmıyor.
 - **Pitch efektinde kesinti:** Pitch efekti açıkken bir yuvarlama hatası bütün sesi kısa süre kesebiliyordu.
+- **Cihaz seçimi:** Ses cihazları adıyla hatırlanıyor; AirPods takınca bir sonraki açılışta ses yanlış cihaza gitmiyor. Seçtiğin cihaz takılı değilse geri gelene kadar varsayılan cihaz kullanılıyor.
 - **Auto-Mix:** Sıradaki parça önceden yükleniyor ve introsundan başlıyor, açılmayan parçalar atlanıyor, yeni parça hazır olana kadar çalan şarkı sürüyor. Listedeki hiçbir parça açılmazsa Auto-Mix bunu yazıp duruyor.
 - **Durdurma düğmeleri Auto-Mix'i de durduruyor**, hızlı kapatıp açınca iki mix birden çalışmıyor. Akıllı Mix başlayınca Auto-Mix kapanıyor, deck'ler için çekişmiyorlar.
 - **Kayıt seviyesi:** Müziği kendin için kıstığında kayıt ve mix videosu artık kısılmıyor.
