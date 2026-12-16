@@ -95,6 +95,18 @@ chmod +x build.sh
 <p>Launch the app:</p>
 <div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">COPY</button><pre><code>open ~/Applications/&quot;byk1lla Soundpad Studio.app&quot;</code></pre></div>
 <p>The SwiftUI app automatically starts <code>engine_server.py</code> on <code>http://127.0.0.1:18492</code> if it is not already running.</p>
+<h3>Downloaded the zip instead?</h3>
+<ol>
+<li>Unzip the whole archive into a folder you will keep. The app and the audio engine are in the same folder and need each other.</li>
+<li>Open Terminal in that folder and run <code>bash install_macos.sh</code>. It installs the Python packages and builds the app on your Mac, so macOS shows no warning for it.</li>
+</ol>
+<p>If you open the app from the zip directly, macOS blocks it, because it is not notarized by Apple:</p>
+<ol>
+<li>In the warning, click <strong>Done</strong>. Do not move the app to the Trash.</li>
+<li>Open <strong>System Settings &gt; Privacy &amp; Security</strong> and scroll down to the <strong>Security</strong> section.</li>
+<li>Next to the app name, click <strong>Open Anyway</strong> and confirm with your password.</li>
+</ol>
+<p>The app looks for the engine next to itself, then in the folder it was installed from, then in <code>~/soundpad</code>. If there is none, its window tells you what to do.</p>
 <hr />
 <h2>3. Audio Routing &amp; Discord Setup</h2>
 <h3>Step A — Lock Sample Rate to 44.1 kHz</h3>

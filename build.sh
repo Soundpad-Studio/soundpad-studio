@@ -59,6 +59,9 @@ echo "==> [4/4] Compiling SwiftUI app with swiftc..."
 swiftc -O -framework MediaPlayer \
   "${SCRIPT_DIR}/SwiftApp/SoundpadStudio.swift" \
   -o "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio"
+rm -f "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.bak"  # eski güncelleyicinin yedeği imzayı geçersiz kılar
+codesign --force --sign - "${APP_BUNDLE}"
+codesign --verify --strict "${APP_BUNDLE}"
 
 if [ ! -f "${SCRIPT_DIR}/config.json" ] && [ -f "${SCRIPT_DIR}/config.example.json" ]; then
   cp "${SCRIPT_DIR}/config.example.json" "${SCRIPT_DIR}/config.json"

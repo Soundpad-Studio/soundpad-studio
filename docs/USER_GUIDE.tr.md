@@ -17,6 +17,19 @@ chmod +x install_macos.sh
 ```
 `install_macos.sh` Homebrew, Python 3, FFmpeg ve BlackHole 2ch'yi otomatik kurar, `.venv` oluşturur, `byk1lla Soundpad Studio.app` uygulamasını derleyip otomatik açar.
 
+### Zip dosyasını mı indirdin?
+
+1. Arşivin tamamını kalıcı bir klasöre aç. Uygulama ve ses motoru aynı klasörde, birbirlerine ihtiyaçları var.
+2. O klasörde Terminal'i açıp `bash install_macos.sh` çalıştır. Python paketlerini kurar ve uygulamayı senin Mac'inde derler, bu yüzden macOS uyarı göstermez.
+
+Zip'teki uygulamayı doğrudan açarsan macOS engeller, çünkü uygulama Apple onaylı değil:
+
+1. Uyarıda **Bitti**'ye bas. Uygulamayı Çöp Sepeti'ne taşıma.
+2. **Sistem Ayarları > Gizlilik ve Güvenlik**'i aç, **Güvenlik** bölümüne in.
+3. Uygulama adının yanındaki **Yine de Aç**'a bas ve parolanla onayla.
+
+Uygulama motoru önce kendi yanında, sonra kurulduğu klasörde, sonra `~/soundpad` içinde arar. Hiçbirinde yoksa ne yapman gerektiğini penceresinde yazar.
+
 ### Windows 10/11
 1. Repoyu indirin ve **`install_windows.bat`** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).
 2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Diz** butonuna basın.

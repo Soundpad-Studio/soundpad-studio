@@ -1801,7 +1801,6 @@ def apply_github_update():
                     with state_lock:
                         update_info["message"] = "Recompiling macOS app..."
                     new_bin = app_bin + ".new"
-                    bak_bin = app_bin + ".bak"
                     comp = subprocess.run(
                         ["swiftc", "-O", "-framework", "MediaPlayer", swift_src, "-o", new_bin],
                         capture_output=True, text=True, timeout=120,
@@ -1818,18 +1817,17 @@ def apply_github_update():
                             update_info["message"] = "Update rolled back: Swift compilation failed."
                         return
                     try:
-                        if os.path.exists(app_bin):
-                            shutil.copy2(app_bin, bak_bin)
                         os.replace(new_bin, app_bin)
-                    except Exception as e:
-                        if os.path.exists(bak_bin):
-                            try:
-                                os.replace(bak_bin, app_bin)
-                            except OSError:
-                                pass
+                        if os.path.exists(app_bin + ".bak"):  # eski sürümlerin bıraktığı yedek imzayı geçersiz kılar
+                            os.remove(app_bin + ".bak")
+                    except OSError as e:
                         with state_lock:
                             update_info["message"] = f"Binary swap failed: {e}"
                         return
+                    # Binary değişince paketin imzası bozulur; ad-hoc imzayı yenile
+                    sign = subprocess.run(["codesign", "--force", "--sign", "-", os.path.dirname(os.path.dirname(os.path.dirname(app_bin)))], capture_output=True, text=True, timeout=60)
+                    if sign.returncode != 0:
+                        log_engine(f"Uygulama imzalanamadı: {sign.stderr.strip()}")
 
             with state_lock:
                 update_info["message"] = "Updated! Restarting engine..."

@@ -73,6 +73,18 @@ cd ~/soundpad
 chmod +x install_macos.sh
 ./install_macos.sh</code></pre></div>
 <p><code>install_macos.sh</code> Homebrew, Python 3, FFmpeg ve BlackHole 2ch&#x27;yi otomatik kurar, <code>.venv</code> oluşturur, <code>byk1lla Soundpad Studio.app</code> uygulamasını derleyip otomatik açar.</p>
+<h3>Zip dosyasını mı indirdin?</h3>
+<ol>
+<li>Arşivin tamamını kalıcı bir klasöre aç. Uygulama ve ses motoru aynı klasörde, birbirlerine ihtiyaçları var.</li>
+<li>O klasörde Terminal&#x27;i açıp <code>bash install_macos.sh</code> çalıştır. Python paketlerini kurar ve uygulamayı senin Mac&#x27;inde derler, bu yüzden macOS uyarı göstermez.</li>
+</ol>
+<p>Zip&#x27;teki uygulamayı doğrudan açarsan macOS engeller, çünkü uygulama Apple onaylı değil:</p>
+<ol>
+<li>Uyarıda <strong>Bitti</strong>&#x27;ye bas. Uygulamayı Çöp Sepeti&#x27;ne taşıma.</li>
+<li><strong>Sistem Ayarları &gt; Gizlilik ve Güvenlik</strong>&#x27;i aç, <strong>Güvenlik</strong> bölümüne in.</li>
+<li>Uygulama adının yanındaki <strong>Yine de Aç</strong>&#x27;a bas ve parolanla onayla.</li>
+</ol>
+<p>Uygulama motoru önce kendi yanında, sonra kurulduğu klasörde, sonra <code>~/soundpad</code> içinde arar. Hiçbirinde yoksa ne yapman gerektiğini penceresinde yazar.</p>
 <h3>Windows 10/11</h3>
 <ol>
 <li>Repoyu indirin ve <strong><code>install_windows.bat</code></strong> dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).</li>

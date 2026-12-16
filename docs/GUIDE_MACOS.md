@@ -50,6 +50,19 @@ open ~/Applications/"byk1lla Soundpad Studio.app"
 
 The SwiftUI app automatically starts `engine_server.py` on `http://127.0.0.1:18492` if it is not already running.
 
+### Downloaded the zip instead?
+
+1. Unzip the whole archive into a folder you will keep. The app and the audio engine are in the same folder and need each other.
+2. Open Terminal in that folder and run `bash install_macos.sh`. It installs the Python packages and builds the app on your Mac, so macOS shows no warning for it.
+
+If you open the app from the zip directly, macOS blocks it, because it is not notarized by Apple:
+
+1. In the warning, click **Done**. Do not move the app to the Trash.
+2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
+3. Next to the app name, click **Open Anyway** and confirm with your password.
+
+The app looks for the engine next to itself, then in the folder it was installed from, then in `~/soundpad`. If there is none, its window tells you what to do.
+
 ---
 
 ## 3. Audio Routing & Discord Setup

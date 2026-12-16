@@ -64,6 +64,8 @@ jobs:
           EOF
           python3 make_icon.py "dist/byk1lla Soundpad Studio.app"
           swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o "dist/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio"
+          codesign --force --sign - "dist/byk1lla Soundpad Studio.app"
+          codesign --verify --strict "dist/byk1lla Soundpad Studio.app"
 
       - name: Package release archive
         run: |

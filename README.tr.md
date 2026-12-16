@@ -70,6 +70,8 @@ open ~/Applications/"byk1lla Soundpad Studio.app"
    - **Çıkış Aygıtı:** Kendi kulaklığın
    - Müzik ve ses efektlerinin boğulmaması için **Gürültü Azaltma (Krisp)** ve **Yankı Engelleme** seçeneklerini kapatman önerilir.
 
+> **Hazır zip indirdiysen:** macOS uygulamayı ilk açılışta engeller. **Sistem Ayarları > Gizlilik ve Güvenlik > Yine de Aç** ile izin ver ([adım adım](docs/USER_GUIDE.tr.md#zip-dosyasını-mı-indirdin)).
+
 Detaylı İngilizce rehber: [docs/GUIDE_MACOS.md](docs/GUIDE_MACOS.md)
 
 ---
