@@ -4,6 +4,7 @@ set -euo pipefail
 APP_NAME="byk1lla Soundpad Studio"
 APP_BUNDLE="${HOME}/Applications/${APP_NAME}.app"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "${SCRIPT_DIR}"
 
 echo "==> [1/4] Setting up Python virtual environment..."
 if [ ! -d "${SCRIPT_DIR}/.venv" ]; then
@@ -48,6 +49,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 </dict>
 </plist>
 EOF
+
+# Uygulama ~/Applications'a, motor bu klasöre kuruluyor: uygulama motoru nerede arayacağını bilsin
+plutil -replace SoundpadEngineDir -string "${SCRIPT_DIR}" "${APP_BUNDLE}/Contents/Info.plist"
 
 "${SCRIPT_DIR}/.venv/bin/python3" "${SCRIPT_DIR}/make_icon.py" "${APP_BUNDLE}"
 

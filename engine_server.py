@@ -68,7 +68,9 @@ PAD_IMAGES_DIR = os.path.join(BASE_DIR, "pad_images")
 WEB_UI_PATH = os.path.join(BASE_DIR, "web", "index.html")
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 # macOS uygulaması, launcher ve motor aynı dosyayı kullanır (macOS'ta gettempdir() /tmp değildir)
-LOG_PATH = os.path.join(tempfile.gettempdir() if os.name == "nt" else "/tmp", "byk1lla_engine.log")
+# SOUNDPAD_PORT yalnızca test için: çalışan stüdyoya dokunmadan ikinci bir motor açar
+PORT = int(os.environ.get("SOUNDPAD_PORT") or 18492)
+LOG_PATH = os.path.join(tempfile.gettempdir() if os.name == "nt" else "/tmp", "byk1lla_engine.log" if PORT == 18492 else f"byk1lla_engine-{PORT}.log")
 SPOTIFY_CACHE_PATH = os.path.expanduser("~/.byk1lla_spotify_cache")
 API_TOKEN_PATH = os.path.expanduser("~/.byk1lla_api_token")
 
@@ -88,8 +90,8 @@ MAX_UPLOAD_DECODED = 24 * 1024 * 1024  # 24 MiB decoded media ceiling
 ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm"}
 ALLOWED_MEDIA_EXTS = ALLOWED_AUDIO_EXTS | ALLOWED_VIDEO_EXTS
-ALLOWED_HOSTS = {"127.0.0.1:18492", "localhost:18492", "127.0.0.1", "localhost"}
-ALLOWED_ORIGINS = {"http://127.0.0.1:18492", "http://localhost:18492"}
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}", "127.0.0.1", "localhost"}
+ALLOWED_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 
 state_lock = threading.RLock()
 
@@ -5069,8 +5071,8 @@ if __name__ == "__main__":
     threading.Thread(target=mixer_worker, daemon=True).start()
     threading.Thread(target=spotify_watcher_worker, daemon=True).start()
     restart_sheekbot_sse()
-    _http_server = ThreadingHTTPServer(("127.0.0.1", 18492), APIHandler)
-    print("byk1lla Audio Engine 127.0.0.1:18492 aktif", flush=True)
+    _http_server = ThreadingHTTPServer(("127.0.0.1", PORT), APIHandler)
+    print(f"byk1lla Audio Engine 127.0.0.1:{PORT} aktif", flush=True)
     try:
         _http_server.serve_forever()
     except KeyboardInterrupt:

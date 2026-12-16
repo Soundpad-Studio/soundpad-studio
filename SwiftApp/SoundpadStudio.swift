@@ -348,6 +348,28 @@ struct StudioState: Codable {
     }
 }
 
+// SOUNDPAD_PORT yalnızca test için: çalışan stüdyoya dokunmadan ikinci bir motor açar.
+let enginePort = Int(ProcessInfo.processInfo.environment["SOUNDPAD_PORT"] ?? "") ?? 18492
+
+/// Motorun aranacağı klasörler: uygulamanın yanı, build.sh'ın yazdığı kurulum klasörü, ~/soundpad.
+func engineCandidateDirs() -> [String] {
+    var app = Bundle.main.bundleURL
+    // İndirilen uygulamayı macOS rastgele salt okunur bir yoldan açar (App Translocation); gerçek yerini sor.
+    typealias OriginalPath = @convention(c) (CFURL, UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFURL>?
+    if let lib = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY),
+       let sym = dlsym(lib, "SecTranslocateCreateOriginalPathForURL"),
+       let real = unsafeBitCast(sym, to: OriginalPath.self)(app as CFURL, nil) {
+        app = real.takeRetainedValue() as URL
+    }
+    let installed = Bundle.main.object(forInfoDictionaryKey: "SoundpadEngineDir") as? String
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    var dirs: [String] = []
+    for dir in [app.deletingLastPathComponent().path, installed ?? "", home + "/soundpad"] where !dir.isEmpty && !dirs.contains(dir) {
+        dirs.append(dir)
+    }
+    return dirs
+}
+
 final class StudioStore: ObservableObject {
     @Published var state: StudioState?
     @Published var soundSearch: String = ""
@@ -444,8 +466,7 @@ final class StudioStore: ObservableObject {
         if !overlayBounce { qs.append("bounce=0") }
         if overlayAlwaysShow || previewDark { qs.append("always=1") }
         if previewDark { qs.append("bg=dark") }
-        let base = "http://127.0.0.1:18492/overlay"
-        return "\(base)?\(qs.joined(separator: "&"))"
+        return "http://127.0.0.1:\(enginePort)/overlay?\(qs.joined(separator: "&"))"
     }
 
     func parseTimestamp(_ raw: String) -> Double? {
@@ -618,7 +639,8 @@ final class StudioStore: ObservableObject {
     @Published var spotifyClientSecretDraft: String = ""
     @Published var spotifyRedirectDraft: String = "http://127.0.0.1:8888/callback"
 
-    private let baseURL = URL(string: "http://127.0.0.1:18492")!
+    private let baseURL = URL(string: "http://127.0.0.1:\(enginePort)")!
+    @Published var engineProblem: String? = nil
     private var timer: Timer?
     private var isDraggingSlider = false
     private var isSeeking = false
@@ -756,14 +778,36 @@ final class StudioStore: ObservableObject {
         req.timeoutInterval = 0.5
         URLSession.shared.dataTask(with: req) { _, resp, _ in
             let ok = (resp as? HTTPURLResponse)?.statusCode == 200
-            if !ok {
-                let proc = Process()
-                let home = FileManager.default.homeDirectoryForCurrentUser.path
-                proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
-                proc.arguments = ["-lc", "cd \(home)/soundpad && source .venv/bin/activate && nohup python3 engine_server.py >/tmp/byk1lla_engine.log 2>&1 &"]
-                try? proc.run()
-            }
+            if !ok { self.startEngine() }
         }.resume()
+    }
+
+    private func startEngine() {
+        let dirs = engineCandidateDirs()
+        let fm = FileManager.default
+        let found = dirs.filter { fm.fileExists(atPath: $0 + "/engine_server.py") }
+        guard let dir = found.first(where: { fm.isExecutableFile(atPath: $0 + "/.venv/bin/python3") }) else {
+            let problem: String
+            if let dir = found.first {
+                problem = tr("The audio engine is here but its Python packages are not installed yet:\n\(dir)\n\nOpen Terminal and run:\ncd \"\(dir)\" && bash install_macos.sh",
+                             "Ses motoru burada ama Python paketleri henüz kurulmamış:\n\(dir)\n\nTerminal'i açıp şunu çalıştır:\ncd \"\(dir)\" && bash install_macos.sh")
+            } else {
+                let list = dirs.joined(separator: "\n")
+                problem = tr("The audio engine (engine_server.py) was not found. Looked in:\n\(list)\n\nUnzip the whole download and keep this app in that folder, then run install_macos.sh from Terminal and open the app again.",
+                             "Ses motoru (engine_server.py) bulunamadı. Bakılan yerler:\n\(list)\n\nİndirdiğin zip'in tamamını aç, uygulamayı o klasörün içinde bırak, Terminal'den install_macos.sh'ı çalıştırıp uygulamayı yeniden aç.")
+            }
+            DispatchQueue.main.async { self.engineProblem = problem }
+            return
+        }
+        let log = enginePort == 18492 ? "/tmp/byk1lla_engine.log" : "/tmp/byk1lla_engine-\(enginePort).log"
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        proc.arguments = ["-lc", "cd \"$1\" && nohup .venv/bin/python3 engine_server.py >\"$2\" 2>&1 &", "zsh", dir, log]
+        do { try proc.run() } catch {
+            DispatchQueue.main.async {
+                self.engineProblem = self.tr("The audio engine could not be started: ", "Ses motoru başlatılamadı: ") + error.localizedDescription
+            }
+        }
     }
 
     private var isFetchingState: Bool = false
@@ -1633,8 +1677,17 @@ struct ContentView: View {
                     }
                 } else {
                     Spacer()
-                    ProgressView(store.tr("Connecting to audio engine...", "Ses motoruna bağlanılıyor..."))
-                        .controlSize(.large)
+                    if let problem = store.engineProblem {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 34)).foregroundColor(.yellow)
+                        Text(problem)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(.white)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: 720)
+                    } else {
+                        ProgressView(store.tr("Connecting to audio engine...", "Ses motoruna bağlanılıyor..."))
+                            .controlSize(.large)
+                    }
                     Spacer()
                 }
             }

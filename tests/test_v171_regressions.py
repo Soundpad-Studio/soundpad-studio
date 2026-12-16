@@ -269,11 +269,21 @@ class WebsiteFeaturePageTests(unittest.TestCase):
 
 
 class EngineLogTests(unittest.TestCase):
+    def test_macos_bundle_knows_its_engine_and_is_signed_last(self):
+        def read(*parts):
+            with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
+                return f.read()
+        self.assertIn('"SoundpadEngineDir"', read("SwiftApp", "SoundpadStudio.swift"))
+        build, release = read("build.sh"), read(".github", "workflows", "release.yml")
+        self.assertIn("-replace SoundpadEngineDir", build)
+        for script in (build, release):  # imzadan sonra pakete dokunan adım imzayı bozar
+            self.assertLess(max(script.rindex(x) for x in ("Info.plist\"", "make_icon.py", "swiftc -O")), script.index("codesign --force"))
+
     def test_launcher_writes_the_log_the_engine_reads(self):
         self.assertEqual(launcher.LOG_PATH, eng.LOG_PATH)
         if os.name != "nt":  # macOS uygulamasının yazdığı yol
             with open(os.path.join(ROOT, "SwiftApp", "SoundpadStudio.swift"), encoding="utf-8") as f:
-                self.assertIn(f">{eng.LOG_PATH} 2>&1", f.read())
+                self.assertIn(f'"{eng.LOG_PATH}"', f.read())
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             script, log = os.path.join(d, "motor.py"), os.path.join(d, "motor.log")
             with open(script, "w", encoding="utf-8") as f:
