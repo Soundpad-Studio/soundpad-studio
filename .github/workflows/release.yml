@@ -26,6 +26,9 @@ jobs:
           python3 -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+
       - name: Verify Python syntax & run tests
         run: |
           python3 -m py_compile engine_server.py launcher.py ensure_deps.py mix_video_exporter.py
@@ -63,7 +66,11 @@ jobs:
           </plist>
           EOF
           python3 make_icon.py "dist/byk1lla Soundpad Studio.app"
-          swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o "dist/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio"
+          # Hedef verilmezse uygulama yalnızca runner'ın işlemcisinde ve macOS sürümünde açılır.
+          for arch in arm64 x86_64; do
+            swiftc -O -target "$arch-apple-macos14.0" -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o "dist/SoundpadStudio-$arch"
+          done
+          lipo -create dist/SoundpadStudio-arm64 dist/SoundpadStudio-x86_64 -output "dist/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio"
           codesign --force --sign - "dist/byk1lla Soundpad Studio.app"
           codesign --verify --strict "dist/byk1lla Soundpad Studio.app"
 
@@ -72,14 +79,15 @@ jobs:
           # Takip edilen tüm dosyalar girer; elle tutulan liste mix_video_exporter.py ve overlay.html'i unutmuştu.
           mkdir -p dist/package
           git archive HEAD -- . ':!website' ':!tests' ':!.github' ':!CLAUDE.md' | tar -x -C dist/package
+          (cd dist/package && zip -qr "../Soundpad-Studio-${GITHUB_REF_NAME:-dev}-Win-Linux.zip" . -x "SwiftApp/*" build.sh install_macos.sh make_icon.py)
           cp -R "dist/byk1lla Soundpad Studio.app" dist/package/
           (cd dist/package && test -f web/index.html && test -f web/overlay.html && python3 -B -c "import engine_server, mix_video_exporter")
           cd dist/package
-          zip -r "../SoundpadStudio-macOS-${GITHUB_REF_NAME:-dev}.zip" .
+          zip -qr "../Soundpad-Studio-${GITHUB_REF_NAME:-dev}-macOS.zip" .
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/SoundpadStudio-macOS-*.zip
+          files: dist/Soundpad-Studio-*.zip
           generate_release_notes: true

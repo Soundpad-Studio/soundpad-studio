@@ -66,7 +66,7 @@
       </div>
       <article class="doc-article"><h1>Changelog / Yama Notları — Soundpad Studio</h1>
 <hr />
-<h2>v1.7.1 (2026-12-15)</h2>
+<h2>v1.7.1 (2026-12-17)</h2>
 <h3>English</h3>
 <ul>
 <li><strong>Windows and Linux look like the Mac app:</strong> The web UI was rebuilt to match the native macOS app: same tabs, decks, knobs, colors, settings window and overlay editor, in English and Turkish. It also got clip images by upload, drag and drop for clips, and a layout that fits a phone screen.</li>
@@ -90,6 +90,7 @@
 <li><strong>Auto-Mix with Shuffle:</strong> No longer fails on start.</li>
 <li><strong>Open last video:</strong> The button opens the file again, and failures are written to the engine log.</li>
 <li><strong>macOS app icon:</strong> The app shows its icon again and it now matches the logo, also in the downloadable package.</li>
+<li><strong>macOS builds on older Xcode:</strong> The app&#x27;s source is split into smaller views, so it also compiles on older Swift versions. The app in the zip now runs on both Apple Silicon and Intel Macs with macOS 14 or later.</li>
 <li><strong>New look for mix videos:</strong> The turntable is now a real 3D scene with a brushed deck, a black record with the cover on its label, shadows, fixed light reflections and an arm that moves inward with the song. Records are swapped by lifting them off the platter. The video ends with the record turning into the Soundpad Studio logo and the website address.</li>
 <li><strong>Clean recordings folder:</strong> <code>SoundpadStudio_Mixes</code> now shows only audio and video files. Transition data moved to a hidden subfolder, also for older recordings, and videos no longer come with a caption text file.</li>
 <li><strong>macOS app outside <code>~/soundpad</code>:</strong> The app finds its engine next to itself or in the folder it was installed from, then in <code>~/soundpad</code>. If it finds none, it tells you what to do instead of waiting forever.</li>
@@ -119,6 +120,7 @@
 <li><strong>Karıştırma açıkken Auto-Mix:</strong> Artık başlarken hata vermiyor.</li>
 <li><strong>Son videoyu aç:</strong> Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.</li>
 <li><strong>macOS uygulama ikonu:</strong> Uygulama ikonu yeniden görünüyor ve artık logoyla aynı, indirilen pakette de.</li>
+<li><strong>macOS derlemesi eski Xcode&#x27;da da çalışıyor:</strong> Uygulamanın kaynağı daha küçük görünümlere ayrıldı; eski Swift sürümlerinde de derleniyor. Zip içindeki uygulama artık macOS 14 ve üstünde hem Apple Silicon hem Intel Mac&#x27;lerde açılıyor.</li>
 <li><strong>Mix videolarına yeni görünüm:</strong> Pikap artık gerçek bir 3B sahne: fırçalı metal gövde, etiketinde kapak olan siyah plak, gölgeler, sabit duran ışık yansıması ve şarkıyla birlikte içe kayan kol. Plaklar tabladan kaldırılarak değişiyor. Video sonunda plak Soundpad Studio logosuna dönüşüyor ve site adresi çıkıyor.</li>
 <li><strong>Temiz kayıt klasörü:</strong> <code>SoundpadStudio_Mixes</code> artık yalnızca ses ve video dosyalarını gösteriyor. Geçiş verisi gizli bir alt klasöre taşındı, eski kayıtlarınki de. Videonun yanına açıklama metni dosyası konmuyor.</li>
 <li><strong>macOS uygulaması <code>~/soundpad</code> dışında da çalışıyor:</strong> Uygulama motoru kendi yanında ya da kurulduğu klasörde, sonra <code>~/soundpad</code> içinde arıyor. Bulamazsa sonsuza kadar beklemek yerine ne yapman gerektiğini yazıyor.</li>

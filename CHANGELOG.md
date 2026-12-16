@@ -2,7 +2,7 @@
 
 ---
 
-## v1.7.1 (2026-12-15)
+## v1.7.1 (2026-12-17)
 
 ### English
 - **Windows and Linux look like the Mac app:** The web UI was rebuilt to match the native macOS app: same tabs, decks, knobs, colors, settings window and overlay editor, in English and Turkish. It also got clip images by upload, drag and drop for clips, and a layout that fits a phone screen.
@@ -26,6 +26,7 @@
 - **Auto-Mix with Shuffle:** No longer fails on start.
 - **Open last video:** The button opens the file again, and failures are written to the engine log.
 - **macOS app icon:** The app shows its icon again and it now matches the logo, also in the downloadable package.
+- **macOS builds on older Xcode:** The app's source is split into smaller views, so it also compiles on older Swift versions. The app in the zip now runs on both Apple Silicon and Intel Macs with macOS 14 or later.
 - **New look for mix videos:** The turntable is now a real 3D scene with a brushed deck, a black record with the cover on its label, shadows, fixed light reflections and an arm that moves inward with the song. Records are swapped by lifting them off the platter. The video ends with the record turning into the Soundpad Studio logo and the website address.
 - **Clean recordings folder:** `SoundpadStudio_Mixes` now shows only audio and video files. Transition data moved to a hidden subfolder, also for older recordings, and videos no longer come with a caption text file.
 - **macOS app outside `~/soundpad`:** The app finds its engine next to itself or in the folder it was installed from, then in `~/soundpad`. If it finds none, it tells you what to do instead of waiting forever.
@@ -54,6 +55,7 @@
 - **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
 - **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
 - **macOS uygulama ikonu:** Uygulama ikonu yeniden görünüyor ve artık logoyla aynı, indirilen pakette de.
+- **macOS derlemesi eski Xcode'da da çalışıyor:** Uygulamanın kaynağı daha küçük görünümlere ayrıldı; eski Swift sürümlerinde de derleniyor. Zip içindeki uygulama artık macOS 14 ve üstünde hem Apple Silicon hem Intel Mac'lerde açılıyor.
 - **Mix videolarına yeni görünüm:** Pikap artık gerçek bir 3B sahne: fırçalı metal gövde, etiketinde kapak olan siyah plak, gölgeler, sabit duran ışık yansıması ve şarkıyla birlikte içe kayan kol. Plaklar tabladan kaldırılarak değişiyor. Video sonunda plak Soundpad Studio logosuna dönüşüyor ve site adresi çıkıyor.
 - **Temiz kayıt klasörü:** `SoundpadStudio_Mixes` artık yalnızca ses ve video dosyalarını gösteriyor. Geçiş verisi gizli bir alt klasöre taşındı, eski kayıtlarınki de. Videonun yanına açıklama metni dosyası konmuyor.
 - **macOS uygulaması `~/soundpad` dışında da çalışıyor:** Uygulama motoru kendi yanında ya da kurulduğu klasörde, sonra `~/soundpad` içinde arıyor. Bulamazsa sonsuza kadar beklemek yerine ne yapman gerektiğini yazıyor.

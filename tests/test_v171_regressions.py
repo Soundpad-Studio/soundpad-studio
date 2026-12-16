@@ -304,7 +304,7 @@ class EngineLogTests(unittest.TestCase):
             with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
                 return f.read()
         self.assertIn('"SoundpadEngineDir"', read("SwiftApp", "SoundpadStudio.swift"))
-        build, release = read("build.sh"), read(".github", "workflows", "release.yml")
+        build, release = read("build.sh"), read(".github", "workflows", "release.yml").split("name: Package")[0]
         self.assertIn("-replace SoundpadEngineDir", build)
         for script in (build, release):  # imzadan sonra pakete dokunan adım imzayı bozar
             self.assertLess(max(script.rindex(x) for x in ("Info.plist\"", "make_icon.py", "swiftc -O")), script.index("codesign --force"))
