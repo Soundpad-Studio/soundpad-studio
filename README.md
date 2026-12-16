@@ -21,7 +21,7 @@
 
 ## Overview
 
-**Soundpad Studio** is a free, open-source desktop audio studio built for gamers, streamers, voice-chat communities, and hobbyist DJs. It combines a low-latency **44.1 kHz dual-bus real-time audio mixer**, a **side-by-side Deck A / Deck B DJ mashup mixer** with headphone CUE vs. ON AIR routing, **20 live microphone voice FX**, **14 live music FX**, and a **customizable soundboard** — with zero ads, zero telemetry, and zero account lock-in.
+**Soundpad Studio** is a free, open-source desktop audio studio built for gamers, streamers, voice-chat communities, and hobbyist DJs. It combines a low-latency **44.1 kHz dual-bus real-time audio mixer**, a **side-by-side Deck A / Deck B DJ mashup mixer** with headphone CUE vs. ON AIR routing, **20 live microphone voice FX**, **14 live music FX**, and a **customizable soundboard** — with zero ads, no app telemetry, and zero account lock-in.
 
 ---
 
@@ -97,7 +97,7 @@ chmod +x install_macos.sh
 ./install_macos.sh
 ```
 
-> `install_macos.sh` automatically checks/installs Homebrew, Python 3, FFmpeg, BlackHole 2ch, creates `.venv`, compiles `~/Applications/byk1lla Soundpad Studio.app`, and launches it. Prebuilt macOS archives are also available on [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases).
+> `install_macos.sh` automatically checks/installs Homebrew, Python 3, FFmpeg, BlackHole 2ch, creates `.venv`, compiles `~/Applications/byk1lla Soundpad Studio.app`, and launches it. Prebuilt macOS archives are also available on [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases). macOS blocks a downloaded app on first launch: open **System Settings > Privacy & Security** and click **Open Anyway** ([details](docs/GUIDE_MACOS.md#downloaded-the-zip-instead)).
 
 ### Windows (10/11 — Automatic Setup)
 

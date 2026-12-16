@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mikrofon efektleri, önce ve sonra dinle | Soundpad Studio</title>
+  <meta name="description" content="Soundpad Studio&#x27;nun 20 canlı mikrofon efektini önce ve sonra haliyle dinle: Auto-Tune, robot, telsiz, megafon, kalın ses, mağara ve diğerleri. Ne yapar, nasıl ayarlanır." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/tr/mikrofon-efektleri" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/mic-effects" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/mikrofon-efektleri" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/mic-effects" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/tr/mikrofon-efektleri" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Mikrofon efektleri, önce ve sonra dinle" />
+  <meta property="og:description" content="Soundpad Studio&#x27;nun 20 canlı mikrofon efektini önce ve sonra haliyle dinle: Auto-Tune, robot, telsiz, megafon, kalın ses, mağara ve diğerleri. Ne yapar, nasıl ayarlanır." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/micfx-tr.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Mikrofon efektleri", "item": "https://soundpad-studio.github.io/tr/mikrofon-efektleri"}]}</script>
+  <link rel="icon" type="image/png" href="../assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../features.css" />
+</head>
+<body class="feat" data-bg="mic">
+  <!-- base:head -->
+  <div class="wipe" aria-hidden="true"><i></i><b><svg class="w-mark" viewBox="0 0 200 200"><circle class="w-ring" cx="100" cy="100" r="94" pathLength="1"/><g class="w-pad"><rect x="44" y="44" width="52" height="52" rx="11"/><path class="w-bars" d="M62 62v16M70 56v28M78 62v16"/></g><g class="w-pad w-play"><rect x="104" y="44" width="52" height="52" rx="11"/><path d="M124 60l14 10-14 10z"/></g><g class="w-pad"><rect x="44" y="104" width="52" height="52" rx="11"/><circle class="w-rec" cx="70" cy="130" r="5"/></g><g class="w-pad"><rect x="104" y="104" width="52" height="52" rx="11"/><g class="w-disc"><circle cx="130" cy="130" r="10"/><path d="M130 123v-3"/></g></g></svg><span>Soundpad Studio</span></b></div>
+  <script>try { const h = document.documentElement, s = sessionStorage; if (s.sp_wipe) h.classList.add('wipe-in'); else if (!s.sp_seen && document.body.dataset.bg === 'home') h.classList.add('boot'); s.sp_seen = 1; s.removeItem('sp_wipe'); } catch (_) { /* depolama kapalı: perde oynamaz */ }</script>
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="../"><img src="../assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Ana menü">
+        <details name="top"><summary class="here">Özellikler</summary><div class="drop"><a href="../tr/dj-mikser"><b>DJ mikser</b><span>İki deck, gizli ön dinleme, otomatik miks</span></a><a href="../tr/mikrofon-efektleri" aria-current="page"><b>Mikrofon efektleri</b><span>Auto-Tune ve 20 efekt daha, önce/sonra dinle</span></a><a href="../tr/muzik-efektleri"><b>Müzik efektleri</b><span>Her şarkıya slowed, 8D, nightcore</span></a><a href="../tr/yayinci-kurulumu"><b>Yayıncılık</b><span>Discord, OBS overlay ve sohbetten tetikleme</span></a><a href="../tr/kayit-ve-video"><b>Kayıt ve video</b><span>WAV, MP3 ve dönen plak videosu</span></a></div></details>
+        <details name="top"><summary>Kılavuzlar</summary><div class="drop"><a href="../docs/guide-macos"><b>macOS kurulumu</b><span>macOS 14 ve üstü, İngilizce</span></a><a href="../docs/guide-windows"><b>Windows kurulumu</b><span>Windows 10 ve 11, İngilizce</span></a><a href="../docs/guide-linux"><b>Linux kurulumu</b><span>PipeWire ya da PulseAudio, İngilizce</span></a><a href="../docs/user-guide-tr"><b>Kullanım kılavuzu</b><span>Her sekme ve düğme anlatılıyor</span></a><a href="../docs/changelog"><b>Yama notları</b><span>Her sürümde ne değişti</span></a></div></details>
+        <a href="../tr/sorun-giderme">Sorun giderme</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="pill-btn" href="../mic-effects" hreflang="en" lang="en">English</a>
+        <a class="pill-btn go" href="../#installPanel">İndir</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menü"><i></i><i></i></button>
+      </div>
+    </div>
+  </header>
+  <!-- /base:head -->
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Kurmadan önce her sesi dinle</h1><p>21 mikrofon ayarı var: temiz ses ve aşağıdaki 20 efekt. Oynat'a bas, çalarken Önce ile Sonra arasında geçiş yap. Demolar uygulamanın kendi efekt koduyla üretildi, konuşan ses yapay ve İngilizce.</p></div></section>
+
+<section class="f-sec" id="presets"><div class="container"><h2>Hazır efektler</h2><ul class="fx-list">
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Auto-Tune: dinle" data-fx="mic-autotune" data-dry="sing" data-name="Auto-Tune"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Auto-Tune</h3><p>Söylediğin sesi Do majör / La minör dizisindeki en yakın notaya oturtur. Demo bilerek detone söylendi, çalarken şalteri çevir.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Auto-Tune %92 · Reverb %26 · Eko %14</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Yayıncı Pro: dinle" data-fx="mic-podcast" data-dry="talk" data-name="Yayıncı Pro"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Yayıncı Pro</h3><p>Uğultuyu keser, yüksek ve kısık kelimeleri dengeler, sesi biraz parlatır. Normal konuşurken açık kalabilir.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %6</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Stüdyo Reverb: dinle" data-fx="mic-studio_reverb" data-dry="talk" data-name="Stüdyo Reverb"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Stüdyo Reverb</h3><p>Sesinin etrafına küçük bir oda koyar. Şarkı söylerken ses kuru kalmaz.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %38 · Drive %5</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Hamam Yankısı: dinle" data-fx="mic-hamam" data-dry="talk" data-name="Hamam Yankısı"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Hamam Yankısı</h3><p>Fayanslı hamam yankısı, ses de hafif kalınlaşır.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %88 · Pitch −0,5 st · Eko %25</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Mağara: dinle" data-fx="mic-cave" data-dry="talk" data-name="Mağara"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Mağara</h3><p>Çok uzun yankı ve güçlü tekrar. Kısa cümlelerde iyi durur.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %92 · Eko %75</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Stadyum: dinle" data-fx="mic-stadium" data-dry="talk" data-name="Stadyum"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Stadyum</h3><p>Stadyum anonsu gibi, sözlerin geri döner.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %65 · Eko %85</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Polis Telsizi: dinle" data-fx="mic-radio" data-dry="talk" data-name="Polis Telsizi"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Polis Telsizi</h3><p>Dar ve cızırtılı telsiz sesi. Rol yapma sunucuları için birebir.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %8 · Drive %55 · Bitcrush %12</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Megafon: dinle" data-fx="mic-megaphone" data-dry="talk" data-name="Megafon"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Megafon</h3><p>Sert, orta tonları öne çıkan ses ve kısa bir geri dönüş.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %15 · Drive %72 · Eko %25</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Eski Telefon: dinle" data-fx="mic-telephone" data-dry="talk" data-name="Eski Telefon"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Eski Telefon</h3><p>Eski ev telefonu: ne bas var ne tiz.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Drive %18 · Bitcrush %10</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Tost Makinesi: dinle" data-fx="mic-toaster" data-dry="talk" data-name="Tost Makinesi"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Tost Makinesi</h3><p>Lobideki en kötü mikrofon, istediğin an.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Drive %65 · Bitcrush %82</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Robot: dinle" data-fx="mic-robot" data-dry="talk" data-name="Robot"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Robot</h3><p>Metalik titreşim ve daha kalın bir ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %22 · Pitch −2,0 st · Drive %25 · Robot %88 · Bitcrush %15</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Cyberpunk: dinle" data-fx="mic-cyberpunk" data-dry="talk" data-name="Cyberpunk"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Cyberpunk</h3><p>Yarı robot yarı bozuk hoparlör, üstünde dönen bir phaser.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Drive %35 · Eko %20 · Robot %55 · Bitcrush %55</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Uzaylı: dinle" data-fx="mic-alien" data-dry="talk" data-name="Uzaylı"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Uzaylı</h3><p>Daha ince, dalgalı ve metalik.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %30 · Pitch +3,5 st · Chorus %70 · Robot %75</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Darth Vader: dinle" data-fx="mic-darth_vader" data-dry="talk" data-name="Darth Vader"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Darth Vader</h3><p>Kaskın içinden gelen kalın ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %28 · Pitch −5,5 st · Drive %32 · Robot %35</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Şeytan: dinle" data-fx="mic-demon" data-dry="talk" data-name="Şeytan"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Şeytan</h3><p>Çok kalın, çiftlenmiş ve bozulmuş.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %55 · Pitch −6,5 st · Drive %45 · Chorus %65</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Dev / Titan: dinle" data-fx="mic-giant" data-dry="talk" data-name="Dev / Titan"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Dev / Titan</h3><p>En kalın ayar. Yavaş konuş.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %65 · Pitch −9,0 st · Eko %45 · Chorus %30</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Kalın Ses: dinle" data-fx="mic-deep" data-dry="talk" data-name="Kalın Ses"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Kalın Ses</h3><p>Anlaşılır kalan, daha kalın bir ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %20 · Pitch −4,5 st · Drive %15</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Hayalet: dinle" data-fx="mic-ghost" data-dry="talk" data-name="Hayalet"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Hayalet</h3><p>Geniş, uzaktan gelen ve dönen bir ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %95 · Pitch −1,5 st · Eko %78 · Chorus %82</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Sincap: dinle" data-fx="mic-chipmunk" data-dry="talk" data-name="Sincap"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Sincap</h3><p>Küçük, çizgi film gibi bir ses.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %10 · Pitch +5,5 st</p></details></div>
+  </li>
+  <li class="fx-item">
+    <button class="fx-play" type="button" aria-pressed="false" aria-label="Helyum: dinle" data-fx="mic-helium" data-dry="talk" data-name="Helyum"><svg class="play" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg><svg class="stop" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3h12v12H3z"/></svg></button>
+    <div><h3>Helyum</h3><p>En ince ayar, balon içmiş gibi.</p><details class="fold fx-set"><summary>Ayarları göster</summary><p class="set">Reverb %10 · Pitch +8,0 st</p></details></div>
+  </li>
+</ul></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Kendi sesini kur</h2><p>Hazır efekt yalnızca kaydırıcıları yerine koyar, sonrası senin: Auto-Tune, reverb, pitch (±12 yarım ses), drive, eko, chorus, robot ve bitcrush.</p><p>İşlenmiş sesini duymak için <strong>Kendini Dinle (Monitor)</strong>'u aç. Bunu kulaklıkla yap, yoksa hoparlörden çıkan ses mikrofona geri girer.</p></div><div><figure class="f-shot ui"><img src="../assets/shots/micfx-tr.webp" width="1600" height="618" loading="lazy" alt="Web arayüzünde mikrofon efektleri." /><figcaption>Web arayüzünde mikrofon efektleri.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2><span style='white-space:nowrap'>Auto-Tune</span> ile iyi sonuç almak</h2><p>Düzeltme hep tek dizide yapılır: Do majör, yani La minörle aynı notalar. Şarkın başka tondaysa seçtiği notalar yanlış duyulur.</p></div><div><ol class="f-steps"><li><div>Do majör ya da La minör bir altyapı seç, değilse pitch kaydırıcısıyla oraya getir.</div></li><li><div>Auto-Tune efektini seç. %90 ve üstünde sesin doğrudan notaya atlar.</div></li><li><div>Daha yumuşak olsun istersen %90'ın altına çek. Kaydırmalar ve vibrato korunur.</div></li><li><div>Uzun ve net notalar söyle. Fısıltıda ve gürültüde tutunacak nota bulamaz.</div></li></ol></div></div></section>
+<section class="f-sec"><div class="container"><h2>Ses istediğin gibi değilse</h2><div class="f-table" tabindex="0" role="region" aria-label="Duyduğun"><table><thead><tr><th scope="col">Duyduğun</th><th scope="col">Dene</th></tr></thead><tbody><tr><th scope="row">Kelimelerin kesiliyor</th><td>Ayarlar'dan Mikrofon Gürültü Kapısı değerini düşür.</td></tr><tr><th scope="row">Discord'da cızırtı ya da boğukluk</th><td>Discord'da Krisp'i ve yankı engellemeyi kapat.</td></tr><tr><th scope="row">Bluetooth kulaklıkta müzik boğuklaştı</th><td>Başka mikrofon seç. Kulaklığın kendi mikrofonu açılınca ses telefon kalitesine düşer.</td></tr><tr><th scope="row">Arkadaşların seni iki kez duyuyor</th><td>SEND aynı kabloyu kullanıyorsa sanal giriş kazancını %0'da tut.</td></tr></tbody></table></div><p style="margin-top:22px">Devamı <a href="sorun-giderme">Sorun giderme</a> sayfasında.</p></div></section>
+    <div class="container f-next"><a class="big" href="muzik-efektleri"><span>Sıradaki</span>Müzik efektleri</a><a class="mag-btn primary" href="../#installPanel">Ücretsiz indir</a></div>
+  </main>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="../tr/dj-mikser">DJ mikser</a>
+      <a href="../tr/mikrofon-efektleri" aria-current="page">Mikrofon efektleri</a>
+      <a href="../tr/muzik-efektleri">Müzik efektleri</a>
+      <a href="../tr/yayinci-kurulumu">Yayıncılık</a>
+      <a href="../tr/kayit-ve-video">Kayıt ve video</a>
+      <a href="../docs/user-guide-tr">Kılavuz</a>
+      <a href="../tr/sorun-giderme">Sorun giderme</a>
+      <a href="../docs/changelog">Yama notları</a>
+      <a href="../docs/roadmap">Yol haritası</a>
+      <a href="../docs/support">Destek</a>
+      <a href="../docs/security">Güvenlik</a>
+      <a href="../docs/license">Lisans</a>
+      <a href="../docs/third-party-notices">Üçüncü taraf bildirimleri</a>
+      <a href="../docs/contributing">Katkı</a>
+      <a href="../docs/code-of-conduct">Davranış kuralları</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <!-- /base:foot -->
+  <div class="ab" role="region" aria-label="Demo oynatıcı">
+    <div class="ab-name"></div>
+    <div class="ab-switch"><button type="button" aria-pressed="false">Önce</button><button type="button" aria-pressed="true">Sonra</button></div>
+    <button class="ab-stop" type="button" aria-label="Durdur"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z"/></svg></button>
+    <div class="ab-prog"></div>
+  </div>
+  <script src="../features.js" data-demos="../assets/demos"></script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

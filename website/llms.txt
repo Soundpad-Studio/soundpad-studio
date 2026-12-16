@@ -1,15 +1,24 @@
 # Soundpad Studio
 
-> Free, open-source desktop audio studio combining a Dual-Deck DJ Mashup Mixer, 21 Live Microphone FX with real-time Auto-Tune, 14 Music FX, a customizable Soundboard, an OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot live chat triggers, and a 3D Picture-Disc Vinyl Mix Video Exporter. Licensed under GNU GPL-3.0 with zero telemetry.
+> Free, open-source desktop audio studio combining a Dual-Deck DJ Mashup Mixer, 21 Live Microphone FX with real-time Auto-Tune, 14 Music FX, a customizable Soundboard, an OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot live chat triggers, and a 3D Turntable Mix Video Exporter. Licensed under GNU GPL-3.0. Low-latency live audio; the app itself sends no telemetry.
 
 ## Quick Facts
 - **Website:** https://soundpad-studio.github.io/
 - **Source Code:** https://github.com/Soundpad-Studio/soundpad-studio
+- **Chat bot integration:** SheekBot (Twitch, Kick, YouTube), https://sheekbot.com
 - **License:** GNU GPL-3.0 (Free & Open Source)
 - **Platforms:** macOS 14+ (Native SwiftUI + BlackHole 2ch), Windows 10/11 (Desktop Web UI + VB-Cable/WASAPI), Linux (Desktop Web UI + PipeWire/PulseAudio)
 - **Audio Engine:** Python 3.10+, Spotify Pedalboard, NumPy, SoundDevice (`44.1 kHz` / `48 kHz` auto-resampling), local loopback server on `127.0.0.1:18492`
 - **Voice FX (21 Presets):** Clean, Studio Reverb, Bath Echo, Police Radio, Megaphone, Toaster, Robot (Ring Mod), Alien, Deep Voice, Demon, Chipmunk, Helium, Cave, Stadium, Darth Vader, Ghost, Telephone, Giant/Titan, Cyberpunk, Podcast Pro, and Real-Time Auto-Tune (autocorrelation pitch detection + C Major/A Minor scale snap).
 - **Music FX (14 Presets):** Clean, Slowed + Reverb, Nightcore, Bass Boost, Underwater (LPF), 8D Surround, Lo-Fi Radio, Concert Hall, Vaporwave, Outside Club, Psychedelic, Mega Bass, Vintage Phone, Cathedral.
+
+## Feature Pages (EN / TR)
+- [DJ mixer](https://soundpad-studio.github.io/dj-mixer) / [DJ mikser](https://soundpad-studio.github.io/tr/dj-mikser)
+- [Mic effects](https://soundpad-studio.github.io/mic-effects) / [Mikrofon efektleri](https://soundpad-studio.github.io/tr/mikrofon-efektleri)
+- [Music effects](https://soundpad-studio.github.io/music-effects) / [Müzik efektleri](https://soundpad-studio.github.io/tr/muzik-efektleri)
+- [Streaming setup](https://soundpad-studio.github.io/streaming) / [Yayıncı kurulumu](https://soundpad-studio.github.io/tr/yayinci-kurulumu)
+- [Recording and video](https://soundpad-studio.github.io/recording-video) / [Kayıt ve video](https://soundpad-studio.github.io/tr/kayit-ve-video)
+- [Troubleshooting](https://soundpad-studio.github.io/troubleshooting) / [Sorun giderme](https://soundpad-studio.github.io/tr/sorun-giderme)
 
 ## Documentation & Guides
 - [macOS Setup Guide](https://soundpad-studio.github.io/docs/guide-macos)

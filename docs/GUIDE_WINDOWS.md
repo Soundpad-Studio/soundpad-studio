@@ -23,21 +23,21 @@
 
 ## 2. Download & Launch (One-Click Auto Setup)
 
-Download `SoundpadStudio-Windows-Linux-v1.2.0.zip` from [GitHub Releases](https://github.com/byk1lla/soundpad-studio/releases) (or clone the repo):
+Download `Soundpad-Studio-v*-Win-Linux.zip` from [GitHub Releases](https://github.com/Soundpad-Studio/soundpad-studio/releases) (or clone the repo):
 
 ```powershell
-git clone https://github.com/byk1lla/soundpad-studio.git $HOME\soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git $HOME\soundpad
 cd $HOME\soundpad
 ```
 
 Double-click **`start_windows.bat`** (or run `.\start_windows.bat` in PowerShell).
 
 What happens automatically:
-- Creates `.venv` and installs `numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`.
+- Creates `.venv` and installs `numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`, `pillow`.
 - Auto-detects your **real Headphones (`OUT`)**, **real Microphone (`MIC`)**, and **`CABLE Input` (`SEND`)** — filtering out broken Windows `WDM-KS` entries and automatically adapting to **48 kHz or 44.1 kHz** WASAPI devices!
 - Opens the full Studio UI window (`http://127.0.0.1:18492`).
 
-> **Tip:** If you plug in a new headset or install VB-Cable later, just click **`✨ Auto-Setup Best Devices`** in the **Audio Routing** panel inside the app!
+> **Tip:** If you plug in a new headset or install VB-Cable later, just click **`Auto-Setup`** in the **Audio Routing** panel inside the app!
 
 ---
 
@@ -47,7 +47,7 @@ What happens automatically:
    - **Headphones (OUT):** Your real headset / speakers (prefer `(Windows WASAPI)` or `(Windows DirectSound)`)
    - **Discord (SEND):** `CABLE Input (VB-Audio Virtual Cable)`
    - **Microphone (MIC):** Your real microphone
-   - **Send to Discord / SEND line:** ON (`✓ Virtual Cable Ready` green badge)
+   - **Broadcast (SEND):** ON (`✓ Virtual Cable Ready` green badge)
    - Keep **Virtual Input (`BH_IN`)** gain at **`0%`** unless you specifically route another app into it.
 2. **In Discord → Settings → Voice & Video:**
    - **Input Device:** `CABLE Output (VB-Audio Virtual Cable)`
@@ -63,7 +63,7 @@ What happens automatically:
 
 | Symptom | Cause & Fix |
 | :--- | :--- |
-| **No sound in headphones / Soundpad silent** | Click **`✨ Auto-Setup Best Devices`** in Audio Routing. Make sure `Headphones (OUT)` is your real headset (WASAPI or DirectSound, not `CABLE Input`) and `Soundpad` gain slider > `0%`. |
+| **No sound in headphones / Soundpad silent** | Click **`Auto-Setup`** in Audio Routing. Make sure `Headphones (OUT)` is your real headset (WASAPI or DirectSound, not `CABLE Input`) and `Soundpad` gain slider > `0%`. |
 | **Mic not working / Mic FX silent** | Open *Windows Settings → Privacy & Security → Microphone* and enable **Let desktop apps access your microphone**. In Soundpad Studio, check `Microphone (MIC)` is your real mic, `Microphone` gain > `0%`, and `Noise Gate` in Settings (`⚙`) is `0%`. Toggle **Hear Yourself (Monitor)** ON to test locally! |
 | **Discord / Roblox can't hear Soundpad or Music** | Verify VB-Cable is installed (green `✓ Virtual Cable Ready` badge), `Send to Discord` is ON, `Discord Music` slider > `0%`, and Discord Input Device is **`CABLE Output`**. |
 | **Music won't play / "Audio stream not found"** | Make sure `ffmpeg` is in PATH (`ffmpeg -version` in PowerShell) and `.venv\Scripts\yt-dlp.exe` is up to date (`.venv\Scripts\pip install -U yt-dlp`). |

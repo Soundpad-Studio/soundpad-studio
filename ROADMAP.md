@@ -2,7 +2,7 @@
 
 This roadmap tracks what has been built, what is actively being refined, and what is planned next. We avoid guessing release dates; items move forward as they are implemented and verified.
 
-Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTING.md) or open a [Feature Request](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md).
+Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTING.md) or open a [Feature Request](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md).
 
 ---
 
@@ -27,6 +27,16 @@ Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTIN
 - [ ] **Real-World Windows & Linux Hardware Verification:** Expanding community-verified testing matrices across Windows 10/11 (WASAPI/DirectSound + VB-Cable) and Linux distros (Ubuntu, Arch, Fedora with PipeWire/PulseAudio).
 - [ ] **CI & Release Pipeline Expansion:** Automated cross-platform Python test matrix (`ubuntu-latest`, `macos-15`, `windows-latest`) and verified release packaging.
 - [ ] **Updated Dual-Deck Screenshots & Demo Media:** Capturing fresh English & Turkish screenshots showcasing the side-by-side Deck A / Deck B layout.
+
+---
+
+## Next: v1.7.2
+
+- [ ] **Document the local token limit:** State in `SECURITY.md` that any program on the same computer can get a session through `GET /`.
+- [ ] **Temporary chat FX:** When an FX triggered from chat ends, it must not undo a mic preset the streamer picked in the meantime.
+- [ ] **Code cleanup:** Remove unused code and merge the three copies of `_pitch_shift_realtime`.
+- [ ] **Web UI hotkeys:** Browser shortcuts such as `Ctrl`/`Cmd` + key must not trigger soundpad clips.
+- [ ] **Lighter `/state`:** Stop sending the whole changelog on every poll.
 
 ---
 

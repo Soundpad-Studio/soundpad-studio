@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Record a mix and turn it into a video | Soundpad Studio</title>
+  <meta name="description" content="Record your mix in Soundpad Studio as 320 kbps MP3 or WAV with effects included, then export a vertical or widescreen vinyl video for TikTok, Reels, Shorts or YouTube." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/recording-video" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/recording-video" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/kayit-ve-video" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/recording-video" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/recording-video" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Record a mix and turn it into a video" />
+  <meta property="og:description" content="Record your mix in Soundpad Studio as 320 kbps MP3 or WAV with effects included, then export a vertical or widescreen vinyl video for TikTok, Reels, Shorts or YouTube." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/decks-en.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Recording and video", "item": "https://soundpad-studio.github.io/recording-video"}]}</script>
+  <link rel="icon" type="image/png" href="assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="features.css" />
+</head>
+<body class="feat" data-bg="video">
+  <!-- base:head -->
+  <div class="wipe" aria-hidden="true"><i></i><b><svg class="w-mark" viewBox="0 0 200 200"><circle class="w-ring" cx="100" cy="100" r="94" pathLength="1"/><g class="w-pad"><rect x="44" y="44" width="52" height="52" rx="11"/><path class="w-bars" d="M62 62v16M70 56v28M78 62v16"/></g><g class="w-pad w-play"><rect x="104" y="44" width="52" height="52" rx="11"/><path d="M124 60l14 10-14 10z"/></g><g class="w-pad"><rect x="44" y="104" width="52" height="52" rx="11"/><circle class="w-rec" cx="70" cy="130" r="5"/></g><g class="w-pad"><rect x="104" y="104" width="52" height="52" rx="11"/><g class="w-disc"><circle cx="130" cy="130" r="10"/><path d="M130 123v-3"/></g></g></svg><span>Soundpad Studio</span></b></div>
+  <script>try { const h = document.documentElement, s = sessionStorage; if (s.sp_wipe) h.classList.add('wipe-in'); else if (!s.sp_seen && document.body.dataset.bg === 'home') h.classList.add('boot'); s.sp_seen = 1; s.removeItem('sp_wipe'); } catch (_) { /* depolama kapalı: perde oynamaz */ }</script>
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary class="here">Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video" aria-current="page"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="pill-btn" href="tr/kayit-ve-video" hreflang="tr" lang="tr">Türkçe</a>
+        <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
+      </div>
+    </div>
+  </header>
+  <!-- /base:head -->
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Record it, then post it</h1><p>Your mix is saved with its effects. The same window turns it into a video with a spinning record, in vertical or widescreen.</p></div></section>
+
+<section class="f-sec"><div class="container f-two"><div><h2>From play to file</h2><p>The recording has its own level. Turning your headphones down does not make the file quieter.</p></div><div><ol class="f-steps"><li><div>Press <strong>REC MIX</strong>. Silence before the first sound is not recorded.</div></li><li><div>Play, mix and change effects. Add your voice with <strong>+ Mic</strong> if you want it in.</div></li><li><div>Stop. The file is saved in <code>~/Music/SoundpadStudio_Mixes/</code>.</div></li><li><div>Open the video window, choose the shape and export.</div></li></ol></div></div></section>
+<section class="f-sec"><div class="container"><h2>Two shapes</h2><div class="f-vids"><figure class="f-shot"><video controls muted loop playsinline preload="none" poster="assets/vinyl-demo-poster.webp" width="960" height="540"><source src="assets/vinyl-demo.mp4" type="video/mp4" /></video><figcaption>1280 × 720 for YouTube. The site copy is smaller and silent.</figcaption></figure><figure class="f-shot"><video controls muted loop playsinline preload="none" poster="assets/vertical-demo-poster.webp" width="486" height="864"><source src="assets/vertical-demo.mp4" type="video/mp4" /></video><figcaption>720 × 1280 for TikTok, Reels and Shorts. The names are made up.</figcaption></figure></div></div></section>
+<section class="f-sec"><div class="container"><h2>What you get</h2><div class="f-table" tabindex="0" role="region" aria-label=""><table><thead><tr><th scope="col"></th><th scope="col">Format</th></tr></thead><tbody><tr><th scope="row">Audio</th><td>MP3 at 320 kbps, or WAV, 16-bit, 44.1 kHz stereo</td></tr><tr><th scope="row">Video</th><td>MP4, H.264, 30 frames per second, AAC sound at 320 kbps</td></tr></tbody></table></div><div class="f-note"><p>If the MP3 conversion fails, the WAV stays where it is. You do not lose the take.</p></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Forgot to press record?</h2><p>The engine keeps roughly the last two minutes in memory. With no recording at hand, the video is made from that.</p><p>Silent gaps of 2 seconds or more are cut out of the video, so a pause while you search does not end up on screen.</p></div><div><div class="f-note"><p>The video contains the music you played. TikTok, YouTube and others may mute it or claim it if you do not have the rights.</p></div></div></div></section>
+    <div class="container f-next"><a class="big" href="troubleshooting"><span>Next</span>Troubleshooting</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
+  </main>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video" aria-current="page">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

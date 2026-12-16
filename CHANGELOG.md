@@ -2,6 +2,70 @@
 
 ---
 
+## v1.7.1 (2026-12-17)
+
+### English
+- **Windows and Linux look like the Mac app:** The web UI was rebuilt to match the native macOS app: same tabs, decks, knobs, colors, settings window and overlay editor, in English and Turkish. It also got clip images by upload, drag and drop for clips, and a layout that fits a phone screen.
+- **Overlay editor (web UI):** Theme, font, opacity, corner and element positions now reach the copied OBS URL.
+- **Audio dropouts:** Each deck now buffers 30 seconds and reconnects from the same second when a stream drops. Headphones, virtual cable and microphone no longer disturb each other's clock. Songs buffer one second before they start, and seeking no longer mixes in a piece of the old audio.
+- **Pitch shift dropouts:** A rounding error could interrupt all audio for a moment while a pitch effect was on.
+- **Auto-Tune:** The voice now snaps to the note at once instead of drifting toward it, no longer flickers between two notes, and stays clean without the old doubled sound. Lower amounts keep your vibrato. Notes are still those of C major / A minor.
+- **Device selection:** Audio devices are remembered by their permanent ID on macOS (the Bluetooth address for AirPods) and by name on Windows and Linux, so connecting AirPods no longer sends your sound to the wrong device on the next start. If a chosen device is not connected, the default is used until it is back.
+- **Auto-Mix:** The next track loads early and starts from its intro, tracks that cannot be opened are skipped, and the current song keeps playing until the next one is ready. If nothing in the list opens, Auto-Mix says so and stops.
+- **Stop buttons:** They stop Auto-Mix too, and switching it off and on quickly no longer leaves two mixes running. Starting Smart Mix ends Auto-Mix, so they no longer fight over the decks.
+- **Recording level:** Recordings and mix videos no longer get quieter when you turn your own music volume down.
+- **Recordings are never lost:** If MP3 conversion fails, the recording is kept as WAV.
+- **Broken `config.json`:** Your file is kept as a private, dated backup instead of being overwritten, and the app shows a notice. The backup can contain your Spotify secret, so do not share it.
+- **Updater:** A rolled-back update keeps your own uncommitted changes.
+- **Automatic package install:** Python packages are installed on start when `requirements.txt` changes. Without internet the app warns you and still opens. The first start after this update can take longer.
+- **Deleting a clip asks for confirmation.**
+- **Engine logs** show up in the settings window and bug reports on every platform.
+- **Titles with apostrophes work again (web UI):** Tracks, playlists and clips such as "Don't Stop Me Now" can be clicked, dragged and renamed.
+- **Security (web UI):** Track, playlist, clip and device names and cover URLs are escaped, so a malicious title can no longer run code.
+- **Video export on clean installs:** Pillow is now in `requirements.txt`.
+- **Auto-Mix with Shuffle:** No longer fails on start.
+- **Open last video:** The button opens the file again, and failures are written to the engine log.
+- **macOS app icon:** The app shows its icon again and it now matches the logo, also in the downloadable package.
+- **Windows with a non-Turkish language:** A log message with a Turkish letter could make the engine drop a request. Settings changed at the same moment no longer fail to save either.
+- **macOS builds on older Xcode:** The app's source is split into smaller views, so it also compiles on older Swift versions. The app in the zip now runs on both Apple Silicon and Intel Macs with macOS 14 or later.
+- **New look for mix videos:** The turntable is now a real 3D scene with a brushed deck, a black record with the cover on its label, shadows, fixed light reflections and an arm that moves inward with the song. Records are swapped by lifting them off the platter. The video ends with the record turning into the Soundpad Studio logo and the website address.
+- **Clean recordings folder:** `SoundpadStudio_Mixes` now shows only audio and video files. Transition data moved to a hidden subfolder, also for older recordings, and videos no longer come with a caption text file.
+- **macOS app outside `~/soundpad`:** The app finds its engine next to itself or in the folder it was installed from, then in `~/soundpad`. If it finds none, it tells you what to do instead of waiting forever.
+- **Release package:** Includes the video exporter, the OBS overlay and the remaining runtime files.
+- **Docs & website:** Correct API token header, download button that leads to the full installer, updated repository links and a complete Turkish translation.
+
+### Türkçe
+- **Windows ve Linux da Mac uygulaması gibi görünüyor:** Web arayüzü, macOS uygulamasıyla aynı olacak şekilde yeniden yapıldı: aynı sekmeler, deck'ler, düğmeler, renkler, ayarlar penceresi ve overlay düzenleyici, Türkçe ve İngilizce. Kliplere görsel yükleme, klipleri sürükleyip bırakma ve telefon ekranına sığan düzen de geldi.
+- **Overlay düzenleyici (web arayüzü):** Tema, yazı tipi, saydamlık, köşe ve element konumları artık kopyalanan OBS adresine geçiyor.
+- **Ses kesintileri:** Her deck artık 30 saniye tamponluyor ve akış koparsa aynı saniyeden yeniden bağlanıyor. Kulaklık, sanal kablo ve mikrofon birbirinin saatini bozmuyor. Şarkılar başlamadan önce bir saniye tamponluyor, sarınca araya eski sesten parça karışmıyor.
+- **Pitch efektinde kesinti:** Pitch efekti açıkken bir yuvarlama hatası bütün sesi kısa süre kesebiliyordu.
+- **Auto-Tune:** Ses notaya yavaşça kaymak yerine anında oturuyor, iki nota arasında titremiyor ve eski çiftlenmiş tınıyı yapmıyor. Düşük miktarda vibraton korunuyor. Notalar hâlâ C Majör / A Minör dizisinden.
+- **Cihaz seçimi:** Ses cihazları macOS'ta kalıcı kimliğiyle (AirPods'ta Bluetooth adresi), Windows ve Linux'ta adıyla hatırlanıyor; AirPods takınca bir sonraki açılışta ses yanlış cihaza gitmiyor. Seçtiğin cihaz takılı değilse geri gelene kadar varsayılan cihaz kullanılıyor.
+- **Auto-Mix:** Sıradaki parça önceden yükleniyor ve introsundan başlıyor, açılmayan parçalar atlanıyor, yeni parça hazır olana kadar çalan şarkı sürüyor. Listedeki hiçbir parça açılmazsa Auto-Mix bunu yazıp duruyor.
+- **Durdurma düğmeleri:** Auto-Mix'i de durduruyorlar, hızlı kapatıp açınca iki mix birden çalışmıyor. Akıllı Mix başlayınca Auto-Mix kapanıyor, deck'ler için çekişmiyorlar.
+- **Kayıt seviyesi:** Müziği kendin için kıstığında kayıt ve mix videosu artık kısılmıyor.
+- **Kayıtlar kaybolmuyor:** MP3 dönüşümü başarısız olursa kayıt WAV olarak saklanıyor.
+- **Bozuk `config.json`:** Dosyan ezilmek yerine yalnız senin okuyabildiğin, tarihli bir yedeğe alınıyor ve uygulama uyarı gösteriyor. Yedekte Spotify secret olabilir, paylaşma.
+- **Güncelleme:** Geri alınan güncelleme, commit'lemediğin kendi değişikliklerini koruyor.
+- **Otomatik paket kurulumu:** `requirements.txt` değişince Python paketleri açılışta kuruluyor. İnternet yoksa uygulama uyarıyor ve yine açılıyor. Bu güncellemeden sonraki ilk açılış daha uzun sürebilir.
+- **Klip silmeden önce onay isteniyor.**
+- **Motor günlüğü** her platformda ayarlar penceresinde ve hata raporunda görünüyor.
+- **Kesme işaretli adlar çalışıyor (web arayüzü):** "Don't Stop Me Now" gibi parça, playlist ve klipler yeniden tıklanabiliyor, sürüklenebiliyor ve adlandırılabiliyor.
+- **Güvenlik (web arayüzü):** Parça, playlist, klip ve cihaz adları ile kapak URL'leri escape ediliyor; kötü niyetli bir başlık artık kod çalıştıramaz.
+- **Temiz kurulumda video dışa aktarma:** Pillow `requirements.txt` dosyasına eklendi.
+- **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
+- **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
+- **macOS uygulama ikonu:** Uygulama ikonu yeniden görünüyor ve artık logoyla aynı, indirilen pakette de.
+- **Dili Türkçe olmayan Windows:** Günlüğe yazılan Türkçe bir harf motorun isteği yarıda bırakmasına yol açabiliyordu. Aynı anda değişen ayarlar da artık kaydedilirken hata vermiyor.
+- **macOS derlemesi eski Xcode'da da çalışıyor:** Uygulamanın kaynağı daha küçük görünümlere ayrıldı; eski Swift sürümlerinde de derleniyor. Zip içindeki uygulama artık macOS 14 ve üstünde hem Apple Silicon hem Intel Mac'lerde açılıyor.
+- **Mix videolarına yeni görünüm:** Pikap artık gerçek bir 3B sahne: fırçalı metal gövde, etiketinde kapak olan siyah plak, gölgeler, sabit duran ışık yansıması ve şarkıyla birlikte içe kayan kol. Plaklar tabladan kaldırılarak değişiyor. Video sonunda plak Soundpad Studio logosuna dönüşüyor ve site adresi çıkıyor.
+- **Temiz kayıt klasörü:** `SoundpadStudio_Mixes` artık yalnızca ses ve video dosyalarını gösteriyor. Geçiş verisi gizli bir alt klasöre taşındı, eski kayıtlarınki de. Videonun yanına açıklama metni dosyası konmuyor.
+- **macOS uygulaması `~/soundpad` dışında da çalışıyor:** Uygulama motoru kendi yanında ya da kurulduğu klasörde, sonra `~/soundpad` içinde arıyor. Bulamazsa sonsuza kadar beklemek yerine ne yapman gerektiğini yazıyor.
+- **Release paketi:** Video dışa aktarıcı, OBS overlay ve eksik kalan diğer çalışma dosyaları pakette.
+- **Dokümanlar ve site:** Doğru API token başlığı, tam kuruluma götüren indirme düğmesi, güncel repo linkleri ve tamamlanmış Türkçe çeviri.
+
+---
+
 ## v1.7.0 (2026-12-14)
 
 ### English

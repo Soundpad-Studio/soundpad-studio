@@ -5,13 +5,18 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import webbrowser
 
+import ensure_deps
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENGINE_SCRIPT = os.path.join(BASE_DIR, "engine_server.py")
 ENGINE_URL = "http://127.0.0.1:18492"
+# engine_server.LOG_PATH ile aynı olmalı: arayüz ve hata raporu bu dosyayı okur
+LOG_PATH = os.path.join(tempfile.gettempdir() if os.name == "nt" else "/tmp", "byk1lla_engine.log")
 
 
 def engine_alive() -> bool:
@@ -25,7 +30,12 @@ def engine_alive() -> bool:
 def start_engine():
     if engine_alive():
         return
-    kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    try:
+        log = open(LOG_PATH, "w", encoding="utf-8")
+    except OSError:
+        log = subprocess.DEVNULL
+    # Windows'ta dosyaya yazarken varsayılan kodlama Türkçe harflerde hata verir
+    kwargs = {"stdout": log, "stderr": log, "env": {**os.environ, "PYTHONIOENCODING": "utf-8"}}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
     else:
@@ -90,6 +100,8 @@ def open_app_window():
 
 
 if __name__ == "__main__":
+    if not engine_alive():
+        ensure_deps.ensure()  # kurulum sürerken start_engine'in 10 sn'lik beklemesi dolmasın
     start_engine()
     open_app_window()
     print(f"Soundpad Studio is running at {ENGINE_URL}")

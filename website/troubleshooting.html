@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Troubleshooting: no sound, Discord, Bluetooth, Spotify | Soundpad Studio</title>
+  <meta name="description" content="Fixes for common Soundpad Studio problems on macOS, Windows and Linux: no sound, microphone not working, Discord hears nothing, Bluetooth headphones, music that will not play, Spotify login." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/troubleshooting" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/troubleshooting" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/sorun-giderme" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/troubleshooting" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/troubleshooting" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="Troubleshooting: no sound, Discord, Bluetooth, Spotify" />
+  <meta property="og:description" content="Fixes for common Soundpad Studio problems on macOS, Windows and Linux: no sound, microphone not working, Discord hears nothing, Bluetooth headphones, music that will not play, Spotify login." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/routing-en.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Troubleshooting", "item": "https://soundpad-studio.github.io/troubleshooting"}]}, {"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "macOS says it cannot open the downloaded app", "acceptedAnswer": {"@type": "Answer", "text": "Click Done, not Move to Trash. Then open System Settings > Privacy & Security, scroll to Security and click Open Anyway. The warning appears because the app is not notarized by Apple. If you run install_macos.sh instead, the app is built on your Mac and there is no warning."}}, {"@type": "Question", "name": "The app says the audio engine was not found", "acceptedAnswer": {"@type": "Answer", "text": "Unzip the whole archive and keep the app in that folder. Then run bash install_macos.sh there. The app looks next to itself, then in the folder it was installed from, then in ~/soundpad."}}, {"@type": "Question", "name": "I hear nothing in my headphones", "acceptedAnswer": {"@type": "Answer", "text": "Check that Headphones (OUT) is your real headset and not BlackHole or CABLE Input. Then check the volume sliders and the Headphone switch on the deck.On Windows prefer the entry marked WASAPI or DirectSound."}}, {"@type": "Question", "name": "Sound comes from the wrong device after I connect AirPods", "acceptedAnswer": {"@type": "Answer", "text": "Since v1.7.1 devices are remembered. On a Mac this uses their permanent ID, on Windows and Linux their name. The device list is read at startup, so connect the headphones, then restart the app.If it is still wrong, choose the device once in Audio Routing."}}, {"@type": "Question", "name": "Music sounds like a phone call on Bluetooth headphones", "acceptedAnswer": {"@type": "Answer", "text": "This happens when the headset’s own microphone is in use. Choose another one, such as the MacBook’s, as MIC."}}, {"@type": "Question", "name": "It crackles or the pitch is off", "acceptedAnswer": {"@type": "Answer", "text": "Set headphones, microphone and virtual cable to the same sample rate. On a Mac do this in Audio MIDI Setup (44,100 Hz). On Windows it is in Sound Control Panel, Properties, Advanced."}}, {"@type": "Question", "name": "The microphone does not work", "acceptedAnswer": {"@type": "Answer", "text": "The system may be blocking it. macOS: System Settings, Privacy & Security, Microphone. Windows: Settings, Privacy & security, Microphone, then let desktop apps use it.Also check that microphone gain is above 0% and try the noise gate at 0%."}}, {"@type": "Question", "name": "I cannot hear my own effect", "acceptedAnswer": {"@type": "Answer", "text": "Turn on Hear Yourself in the microphone effects card. It is off by default so your own voice does not distract you."}}, {"@type": "Question", "name": "Discord hears nothing", "acceptedAnswer": {"@type": "Answer", "text": "Check three things: the SEND line is on, SEND is the virtual cable, and Discord’s input is the other end of it. See the table for your system."}}, {"@type": "Question", "name": "Music cuts out or sounds muffled on Discord", "acceptedAnswer": {"@type": "Answer", "text": "Turn off Krisp noise suppression and echo cancellation in Discord. They are made for speech and filter music out."}}, {"@type": "Question", "name": "Others hear an echo", "acceptedAnswer": {"@type": "Answer", "text": "Discord’s output must be your real headphones. If SEND and the virtual input (BH_IN) are the same device, keep BH_IN gain at 0%."}}, {"@type": "Question", "name": "BlackHole is not in the list", "acceptedAnswer": {"@type": "Answer", "text": "After installing it, restart the Mac’s audio service with sudo killall coreaudiod, then restart the app."}}, {"@type": "Question", "name": "Linux: both streams go to my headphones", "acceptedAnswer": {"@type": "Answer", "text": "Open pavucontrol, Playback tab. Send the first Python stream to your headphones and the second to Soundpad_SEND."}}, {"@type": "Question", "name": "Linux: the virtual microphone is gone after a restart", "acceptedAnswer": {"@type": "Answer", "text": "Start the app with ./start_linux.sh. It creates Soundpad_SEND again."}}, {"@type": "Question", "name": "A song does not play", "acceptedAnswer": {"@type": "Answer", "text": "Check that ffmpeg is installed: ffmpeg -version. If it is, yt-dlp may be out of date. Update it in the app folder:.venv/bin/pip install -U yt-dlpOn Windows: .venv\\Scripts\\pip install -U yt-dlp"}}, {"@type": "Question", "name": "Spotify says the redirect URI is invalid", "acceptedAnswer": {"@type": "Answer", "text": "Add exactly this address to your app in the Spotify developer dashboard: http://127.0.0.1:8888/callback. Then enter your own Client ID and secret and restart the engine from Settings."}}, {"@type": "Question", "name": "My video has no sound after upload", "acceptedAnswer": {"@type": "Answer", "text": "The platform probably muted it over copyright. Play the file on your computer; if you hear it there, the export is fine."}}, {"@type": "Question", "name": "Where are the logs?", "acceptedAnswer": {"@type": "Answer", "text": "In the app, open Settings (⚙). On macOS and Linux you can also run tail -f /tmp/byk1lla_engine.log."}}, {"@type": "Question", "name": "How do I report a bug?", "acceptedAnswer": {"@type": "Answer", "text": "Use the bug report button in Settings; it adds the recent log lines. Read them before you send. You can also open an issue on GitHub."}}]}]</script>
+  <link rel="icon" type="image/png" href="assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="features.css" />
+</head>
+<body class="feat" data-bg="calm">
+  <!-- base:head -->
+  <div class="wipe" aria-hidden="true"><i></i><b><svg class="w-mark" viewBox="0 0 200 200"><circle class="w-ring" cx="100" cy="100" r="94" pathLength="1"/><g class="w-pad"><rect x="44" y="44" width="52" height="52" rx="11"/><path class="w-bars" d="M62 62v16M70 56v28M78 62v16"/></g><g class="w-pad w-play"><rect x="104" y="44" width="52" height="52" rx="11"/><path d="M124 60l14 10-14 10z"/></g><g class="w-pad"><rect x="44" y="104" width="52" height="52" rx="11"/><circle class="w-rec" cx="70" cy="130" r="5"/></g><g class="w-pad"><rect x="104" y="104" width="52" height="52" rx="11"/><g class="w-disc"><circle cx="130" cy="130" r="10"/><path d="M130 123v-3"/></g></g></svg><span>Soundpad Studio</span></b></div>
+  <script>try { const h = document.documentElement, s = sessionStorage; if (s.sp_wipe) h.classList.add('wipe-in'); else if (!s.sp_seen && document.body.dataset.bg === 'home') h.classList.add('boot'); s.sp_seen = 1; s.removeItem('sp_wipe'); } catch (_) { /* depolama kapalı: perde oynamaz */ }</script>
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary>Features</summary><div class="drop"><a href="dj-mixer"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting" aria-current="page">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="pill-btn" href="tr/sorun-giderme" hreflang="tr" lang="tr">Türkçe</a>
+        <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
+      </div>
+    </div>
+  </header>
+  <!-- /base:head -->
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Find what is wrong, fix it</h1><p>Start with the sentence that matches your problem. If you are not sure, press <strong>Auto-Setup</strong> in the Audio Routing panel first; it fills in any missing devices.</p></div></section>
+
+<div class="container"><div class="q-nav"><a href="#install">Install and first launch</a><a href="#sound">Sound and devices</a><a href="#mic">Microphone</a><a href="#discord">Discord, OBS and games</a><a href="#music">Music, Spotify and video</a><a href="#report">Still stuck</a></div></div>
+<section class="f-sec" id="install"><div class="container f-two"><h2>Install and first launch</h2><div class="q-list">
+<details class="fold"><summary>macOS says it cannot open the downloaded app</summary><div class="a"><p>Click <strong>Done</strong>, not Move to Trash. Then open <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll to Security and click <strong>Open Anyway</strong>. The warning appears because the app is not notarized by Apple. If you run install_macos.sh instead, the app is built on your Mac and there is no warning.</p></div></details>
+<details class="fold"><summary>The app says the audio engine was not found</summary><div class="a"><p>Unzip the whole archive and keep the app in that folder. Then run bash install_macos.sh there. The app looks next to itself, then in the folder it was installed from, then in ~/soundpad.</p></div></details>
+</div></div></section>
+
+<section class="f-sec" id="sound"><div class="container f-two"><h2>Sound and devices</h2><div class="q-list">
+<details class="fold"><summary>I hear nothing in my headphones</summary><div class="a"><p>Check that <strong>Headphones Output (OUT)</strong> is your real headset and not BlackHole or CABLE Input. Then check the volume sliders and the Headphone switch on the deck.</p><p>On Windows prefer the entry marked WASAPI or DirectSound.</p></div></details>
+<details class="fold"><summary>Sound comes from the wrong device after I connect AirPods</summary><div class="a"><p>Since v1.7.1 devices are remembered. On a Mac this uses their permanent ID, on Windows and Linux their name. The device list is read at startup, so connect the headphones, then restart the app.</p><p>If it is still wrong, choose the device once in Audio Routing.</p></div></details>
+<details class="fold"><summary>Music sounds like a phone call on Bluetooth headphones</summary><div class="a"><p>This happens when the headset’s own microphone is in use. Choose another one, such as the MacBook’s, as <strong>MIC</strong>.</p></div></details>
+<details class="fold"><summary>It crackles or the pitch is off</summary><div class="a"><p>Set headphones, microphone and virtual cable to the same sample rate. On a Mac do this in Audio MIDI Setup (44,100 Hz). On Windows it is in Sound Control Panel, Properties, Advanced.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="mic"><div class="container f-two"><h2>Microphone</h2><div class="q-list">
+<details class="fold"><summary>The microphone does not work</summary><div class="a"><p>The system may be blocking it. macOS: System Settings, Privacy &amp; Security, Microphone. Windows: Settings, Privacy &amp; security, Microphone, then let desktop apps use it.</p><p>Also check that microphone gain is above 0% and try the noise gate at 0%.</p></div></details>
+<details class="fold"><summary>I cannot hear my own effect</summary><div class="a"><p>Turn on <strong>Hear Yourself</strong> in the microphone effects card. It is off by default so your own voice does not distract you.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="discord"><div class="container f-two"><h2>Discord, OBS and games</h2><div class="q-list">
+<details class="fold"><summary>Discord hears nothing</summary><div class="a"><p>Check three things: the SEND line is on, SEND is the virtual cable, and Discord’s input is the other end of it. See the <a href="streaming">table for your system</a>.</p></div></details>
+<details class="fold"><summary>Music cuts out or sounds muffled on Discord</summary><div class="a"><p>Turn off Krisp noise suppression and echo cancellation in Discord. They are made for speech and filter music out.</p></div></details>
+<details class="fold"><summary>Others hear an echo</summary><div class="a"><p>Discord’s output must be your real headphones. If SEND and the virtual input (BH_IN) are the same device, keep BH_IN gain at 0%.</p></div></details>
+<details class="fold"><summary>BlackHole is not in the list</summary><div class="a"><p>After installing it, restart the Mac’s audio service with <code>sudo killall coreaudiod</code>, then restart the app.</p></div></details>
+<details class="fold"><summary>Linux: both streams go to my headphones</summary><div class="a"><p>Open <code>pavucontrol</code>, Playback tab. Send the first Python stream to your headphones and the second to <code>Soundpad_SEND</code>.</p></div></details>
+<details class="fold"><summary>Linux: the virtual microphone is gone after a restart</summary><div class="a"><p>Start the app with <code>./start_linux.sh</code>. It creates <code>Soundpad_SEND</code> again.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="music"><div class="container f-two"><h2>Music, Spotify and video</h2><div class="q-list">
+<details class="fold"><summary>A song does not play</summary><div class="a"><p>Check that ffmpeg is installed: <code>ffmpeg -version</code>. If it is, yt-dlp may be out of date. Update it in the app folder:</p><p><code>.venv/bin/pip install -U yt-dlp</code></p><p>On Windows: <code>.venv\Scripts\pip install -U yt-dlp</code></p></div></details>
+<details class="fold"><summary>Spotify says the redirect URI is invalid</summary><div class="a"><p>Add exactly this address to your app in the Spotify developer dashboard: <code>http://127.0.0.1:8888/callback</code>. Then enter your own Client ID and secret and restart the engine from Settings.</p></div></details>
+<details class="fold"><summary>My video has no sound after upload</summary><div class="a"><p>The platform probably muted it over copyright. Play the file on your computer; if you hear it there, the export is fine.</p></div></details>
+</div></div></section>
+<section class="f-sec" id="report"><div class="container f-two"><h2>Still stuck</h2><div class="q-list">
+<details class="fold"><summary>Where are the logs?</summary><div class="a"><p>In the app, open Settings (⚙). On macOS and Linux you can also run <code>tail -f /tmp/byk1lla_engine.log</code>.</p></div></details>
+<details class="fold"><summary>How do I report a bug?</summary><div class="a"><p>Use the bug report button in Settings; it adds the recent log lines. Read them before you send. You can also <a href="https://github.com/Soundpad-Studio/soundpad-studio/issues">open an issue on GitHub</a>.</p></div></details>
+</div></div></section>
+    <div class="container f-next"><a class="big" href="dj-mixer"><span>Next</span>DJ mixer</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
+  </main>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting" aria-current="page">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

@@ -30,14 +30,14 @@ brew install python ffmpeg blackhole-2ch
 ## 2. Clone & Build
 
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x build.sh
 ./build.sh
 ```
 
 `build.sh` automatically:
-1. Creates `.venv` and installs `requirements.txt` (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`).
+1. Creates `.venv` and installs `requirements.txt` (`numpy`, `sounddevice`, `soundfile`, `pedalboard`, `spotipy`, `yt-dlp`, `pillow`).
 2. Verifies `engine_server.py` syntax.
 3. Builds `~/Applications/byk1lla Soundpad Studio.app` using `swiftc -O -framework MediaPlayer`.
 4. Creates `config.json` from `config.example.json` if missing.
@@ -49,6 +49,19 @@ open ~/Applications/"byk1lla Soundpad Studio.app"
 ```
 
 The SwiftUI app automatically starts `engine_server.py` on `http://127.0.0.1:18492` if it is not already running.
+
+### Downloaded the zip instead?
+
+1. Unzip the whole archive into a folder you will keep. The app and the audio engine are in the same folder and need each other.
+2. Open Terminal in that folder and run `bash install_macos.sh`. It installs the Python packages and builds the app on your Mac, so macOS shows no warning for it.
+
+If you open the app from the zip directly, macOS blocks it, because it is not notarized by Apple:
+
+1. In the warning, click **Done**. Do not move the app to the Trash.
+2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
+3. Next to the app name, click **Open Anyway** and confirm with your password.
+
+The app looks for the engine next to itself, then in the folder it was installed from, then in `~/soundpad`. If there is none, its window tells you what to do.
 
 ---
 
@@ -63,7 +76,7 @@ In the **Audio Routing** panel:
 - **Discord (SEND):** `BlackHole 2ch`
 - **Virtual Input (BH_IN):** `BlackHole 2ch` (keep `BH_IN` gain at `0%` if `SEND` is also `BlackHole 2ch` to prevent feedback)
 - **Microphone (MIC):** Your real microphone
-- Toggle **Send to Discord / SEND line** ON.
+- Toggle **Broadcast (SEND)** ON.
 
 ### Step C — Configure Discord
 1. Open **Discord → Settings → Voice & Video**.

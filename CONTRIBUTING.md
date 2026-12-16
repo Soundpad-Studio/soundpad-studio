@@ -12,8 +12,8 @@ All contributors and community members are expected to follow our [Code of Condu
 
 ## Ways to Contribute
 
-- **Report Bugs:** Open a [Bug Report](https://github.com/byk1lla/soundpad-studio/issues/new?template=bug_report.md) with your OS, app version, virtual audio cable, and engine logs.
-- **Suggest Features & Presets:** Open a [Feature Request](https://github.com/byk1lla/soundpad-studio/issues/new?template=feature_request.md).
+- **Report Bugs:** Open a [Bug Report](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=bug_report.md) with your OS, app version, virtual audio cable, and engine logs.
+- **Suggest Features & Presets:** Open a [Feature Request](https://github.com/Soundpad-Studio/soundpad-studio/issues/new?template=feature_request.md).
 - **Improve Documentation:** Help refine platform guides (`docs/GUIDE_MACOS.md`, `docs/GUIDE_WINDOWS.md`, `docs/GUIDE_LINUX.md`), troubleshooting steps, or translations.
 - **Fix Bugs or Build Features:** Look for issues labeled `good first issue` or `help wanted`.
 - **Test Across Platforms:** Real-world testing on Windows (WASAPI / DirectSound / VB-Cable), Linux (PipeWire / PulseAudio), and macOS (Apple Silicon & Intel / BlackHole) is especially valuable.

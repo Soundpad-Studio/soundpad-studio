@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security Vulnerability Report
-    url: https://github.com/byk1lla/soundpad-studio/blob/main/SECURITY.md
+    url: https://github.com/Soundpad-Studio/soundpad-studio/blob/main/SECURITY.md
     about: Do not open public issues for security vulnerabilities. Follow our Security Policy instead.
   - name: Setup Guides & Troubleshooting
-    url: https://github.com/byk1lla/soundpad-studio/blob/main/SUPPORT.md
+    url: https://github.com/Soundpad-Studio/soundpad-studio/blob/main/SUPPORT.md
     about: Check macOS, Windows, and Linux setup guides and common audio routing fixes.

@@ -483,6 +483,18 @@ class SoundpadEngineAuditTests(unittest.TestCase):
         # Path traversal still rejected
         self.assertIsNone(eng._match_local_sound_allowlist("../../etc/passwd"))
 
+    def test_21_pad_image_upload_accepts_only_images(self):
+        open(os.path.join(eng.SOUNDS_DIR, "pad.mp3"), "wb").close()
+        png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 16).decode()
+        with mock.patch.object(eng, "PAD_IMAGES_DIR", os.path.join(self.tmpdir, "pad_images")):
+            for name, data in (("a.png", base64.b64encode(b"<script>").decode()), ("a.html", png), ("a.png", "%%")):
+                status = self._req("POST", "/set_pad_image", {"name": "pad.mp3", "filename": name, "data_b64": data})[0]
+                self.assertEqual(status, 400, name)
+            self.assertFalse(os.path.exists(eng.PAD_IMAGES_DIR))
+            status = self._req("POST", "/set_pad_image", {"name": "pad.mp3", "filename": "../../x.PNG", "data_b64": png})[0]
+            self.assertEqual(status, 200)
+            self.assertEqual(os.listdir(eng.PAD_IMAGES_DIR), ["pad.mp3.png"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

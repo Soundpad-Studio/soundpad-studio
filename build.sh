@@ -4,6 +4,7 @@ set -euo pipefail
 APP_NAME="byk1lla Soundpad Studio"
 APP_BUNDLE="${HOME}/Applications/${APP_NAME}.app"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "${SCRIPT_DIR}"
 
 echo "==> [1/4] Setting up Python virtual environment..."
 if [ ! -d "${SCRIPT_DIR}/.venv" ]; then
@@ -27,6 +28,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 <dict>
     <key>CFBundleExecutable</key>
     <string>SoundpadStudio</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.byk1lla.soundpadstudio</string>
     <key>CFBundleName</key>
@@ -47,10 +50,19 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 </plist>
 EOF
 
+# Uygulama ~/Applications'a, motor bu klasöre kuruluyor: uygulama motoru nerede arayacağını bilsin
+plutil -replace SoundpadEngineDir -string "${SCRIPT_DIR}" "${APP_BUNDLE}/Contents/Info.plist"
+
+"${SCRIPT_DIR}/.venv/bin/python3" "${SCRIPT_DIR}/make_icon.py" "${APP_BUNDLE}"
+
 echo "==> [4/4] Compiling SwiftUI app with swiftc..."
 swiftc -O -framework MediaPlayer \
   "${SCRIPT_DIR}/SwiftApp/SoundpadStudio.swift" \
-  -o "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio"
+  -o "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.new"
+mv -f "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.new" "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio"  # açık uygulamanın dosyası ezilmesin
+rm -f "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.bak"  # eski güncelleyicinin yedeği imzayı geçersiz kılar
+codesign --force --sign - "${APP_BUNDLE}"
+codesign --verify --strict "${APP_BUNDLE}"
 
 if [ ! -f "${SCRIPT_DIR}/config.json" ] && [ -f "${SCRIPT_DIR}/config.example.json" ]; then
   cp "${SCRIPT_DIR}/config.example.json" "${SCRIPT_DIR}/config.json"

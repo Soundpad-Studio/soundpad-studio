@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DJ mixer: two decks, private cue, automatic crossfades | Soundpad Studio</title>
+  <meta name="description" content="How the two-deck mixer in Soundpad Studio works: Headphone and ON AIR switches, crossfader, cue points, Smart Mix and Auto-Mix for a whole playlist." />
+  <link rel="canonical" href="https://soundpad-studio.github.io/dj-mixer" />
+  <link rel="alternate" hreflang="en" href="https://soundpad-studio.github.io/dj-mixer" />
+  <link rel="alternate" hreflang="tr" href="https://soundpad-studio.github.io/tr/dj-mikser" />
+  <link rel="alternate" hreflang="x-default" href="https://soundpad-studio.github.io/dj-mixer" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://soundpad-studio.github.io/dj-mixer" />
+  <meta property="og:site_name" content="Soundpad Studio" />
+  <meta property="og:title" content="DJ mixer: two decks, private cue, automatic crossfades" />
+  <meta property="og:description" content="How the two-deck mixer in Soundpad Studio works: Headphone and ON AIR switches, crossfader, cue points, Smart Mix and Auto-Mix for a whole playlist." />
+  <meta property="og:image" content="https://soundpad-studio.github.io/assets/shots/decks-en.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Soundpad Studio", "item": "https://soundpad-studio.github.io/"}, {"@type": "ListItem", "position": 2, "name": "DJ mixer", "item": "https://soundpad-studio.github.io/dj-mixer"}]}</script>
+  <link rel="icon" type="image/png" href="assets/soundpad_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="features.css" />
+</head>
+<body class="feat" data-bg="dj">
+  <!-- base:head -->
+  <div class="wipe" aria-hidden="true"><i></i><b><svg class="w-mark" viewBox="0 0 200 200"><circle class="w-ring" cx="100" cy="100" r="94" pathLength="1"/><g class="w-pad"><rect x="44" y="44" width="52" height="52" rx="11"/><path class="w-bars" d="M62 62v16M70 56v28M78 62v16"/></g><g class="w-pad w-play"><rect x="104" y="44" width="52" height="52" rx="11"/><path d="M124 60l14 10-14 10z"/></g><g class="w-pad"><rect x="44" y="104" width="52" height="52" rx="11"/><circle class="w-rec" cx="70" cy="130" r="5"/></g><g class="w-pad"><rect x="104" y="104" width="52" height="52" rx="11"/><g class="w-disc"><circle cx="130" cy="130" r="10"/><path d="M130 123v-3"/></g></g></svg><span>Soundpad Studio</span></b></div>
+  <script>try { const h = document.documentElement, s = sessionStorage; if (s.sp_wipe) h.classList.add('wipe-in'); else if (!s.sp_seen && document.body.dataset.bg === 'home') h.classList.add('boot'); s.sp_seen = 1; s.removeItem('sp_wipe'); } catch (_) { /* depolama kapalı: perde oynamaz */ }</script>
+  <canvas id="webglBg" aria-hidden="true"></canvas>
+  <div class="noise"></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-bar">
+      <a class="brand" href="./"><img src="assets/soundpad_logo.png" width="32" height="32" alt="" /><span>SOUNDPAD STUDIO</span></a>
+      <nav class="top-nav" id="topNav" aria-label="Main">
+        <details name="top"><summary class="here">Features</summary><div class="drop"><a href="dj-mixer" aria-current="page"><b>DJ mixer</b><span>Two decks, private cue, automatic mixes</span></a><a href="mic-effects"><b>Mic effects</b><span>Auto-Tune and 20 more, with before/after demos</span></a><a href="music-effects"><b>Music effects</b><span>Slowed, 8D, nightcore on any song</span></a><a href="streaming"><b>Streaming</b><span>Discord, OBS overlay and chat triggers</span></a><a href="recording-video"><b>Recording &amp; video</b><span>WAV, MP3 and a spinning vinyl video</span></a></div></details>
+        <details name="top"><summary>Guides</summary><div class="drop"><a href="docs/guide-macos"><b>Install on macOS</b><span>macOS 14 or newer</span></a><a href="docs/guide-windows"><b>Install on Windows</b><span>Windows 10 and 11</span></a><a href="docs/guide-linux"><b>Install on Linux</b><span>PipeWire or PulseAudio</span></a><a href="docs/user-guide"><b>User guide</b><span>Every tab and button explained</span></a><a href="docs/changelog"><b>Changelog</b><span>What changed in each version</span></a></div></details>
+        <a href="troubleshooting">Troubleshooting</a>
+        <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="pill-btn" href="tr/dj-mikser" hreflang="tr" lang="tr">Türkçe</a>
+        <a class="pill-btn go" href="./#installPanel">Download</a>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topNav" aria-label="Menu"><i></i><i></i></button>
+      </div>
+    </div>
+  </header>
+  <!-- /base:head -->
+  <main id="main">
+    <section class="f-hero"><div class="container"><h1>Two decks, one of them private</h1><p>Play a song to your stream while you line up the next one in your headphones. When it is ready, fade it in by hand or let the app do it at the second you choose.</p></div></section>
+
+<section class="f-sec"><div class="container f-two"><div><h2>Headphone and ON AIR are separate switches</h2><p>Each deck has its own two switches. <strong>Headphone</strong> decides what you hear. <strong>ON AIR</strong> decides what Discord, OBS or your recording hears.</p><p>With only Headphone on, the deck is in cue: you can search, skip and adjust without anyone noticing.</p></div><div><div class="f-table" tabindex="0" role="region" aria-label="Headphone"><table><thead><tr><th scope="col">Headphone</th><th scope="col">ON AIR</th><th scope="col">Result</th></tr></thead><tbody><tr><th scope="row">On</th><td>Off</td><td>Cue. Only you hear the deck.</td></tr><tr><th scope="row">On</th><td>On</td><td>Live. You and your listeners hear it.</td></tr><tr><th scope="row">Off</th><td>On</td><td>Only your listeners hear it.</td></tr><tr><th scope="row">Off</th><td>Off</td><td>The deck plays silently.</td></tr></tbody></table></div></div></div></section>
+<section class="f-sec"><div class="container"><figure class="f-shot ui"><img src="assets/shots/decks-en.webp" width="1600" height="925" loading="lazy" alt="The two decks in the web interface. Track names are made up." /><figcaption>The two decks in the web interface. Track names are made up.</figcaption></figure></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>A crossfader that does not dip in the middle</h2><p>The fade uses an equal-power curve, so the mix does not get quieter halfway through. Drag the fader, or use the buttons: <strong>◄ A (3s)</strong>, <strong>50/50</strong> and <strong>B ► (3s)</strong> move it for you.</p></div><div><svg class="f-curve" viewBox="0 0 900 300" role="img" aria-label="Deck A fades out while Deck B fades in">
+<path d="M300 30V250M620 30V250" stroke="rgba(255,255,255,.2)" stroke-dasharray="4 5"/>
+<path d="M60,40 L70,40 L80,40 L90,40 L100,40 L110,40 L120,40 L130,40 L140,40 L150,40 L160,40 L170,40 L180,40 L190,40 L200,40 L210,40 L220,40 L230,40 L240,40 L250,40 L260,40 L270,40 L280,40 L290,40 L300,40 L310,40 L320,40 L330,40 L340,40 L350,41 L360,42 L370,44 L380,46 L390,49 L400,53 L410,58 L420,64 L430,71 L440,79 L450,89 L460,99 L470,109 L480,121 L490,133 L500,145 L510,157 L520,169 L530,180 L540,191 L550,202 L560,211 L570,219 L580,227 L590,232 L600,236 L610,239 L620,240 L630,240 L640,240 L650,240 L660,240 L670,240 L680,240 L690,240 L700,240 L710,240 L720,240 L730,240 L740,240 L750,240 L760,240 L770,240 L780,240 L790,240 L800,240 L810,240 L820,240 L830,240 L840,240 L850,240 L860,240" fill="none" stroke="#1fe38a" stroke-width="3"/><path d="M60,240 L70,240 L80,240 L90,240 L100,240 L110,240 L120,240 L130,240 L140,240 L150,240 L160,240 L170,240 L180,240 L190,240 L200,240 L210,240 L220,240 L230,240 L240,240 L250,240 L260,240 L270,240 L280,240 L290,240 L300,240 L310,239 L320,236 L330,232 L340,227 L350,219 L360,211 L370,202 L380,191 L390,180 L400,169 L410,157 L420,145 L430,133 L440,121 L450,109 L460,99 L470,89 L480,79 L490,71 L500,64 L510,58 L520,53 L530,49 L540,46 L550,44 L560,42 L570,41 L580,40 L590,40 L600,40 L610,40 L620,40 L630,40 L640,40 L650,40 L660,40 L670,40 L680,40 L690,40 L700,40 L710,40 L720,40 L730,40 L740,40 L750,40 L760,40 L770,40 L780,40 L790,40 L800,40 L810,40 L820,40 L830,40 L840,40 L850,40 L860,40" fill="none" stroke="#ff5e1a" stroke-width="3"/>
+<text x="60" y="26" style="fill:#1fe38a">DECK A</text><text x="860" y="26" text-anchor="end" style="fill:#ff5e1a">DECK B</text>
+<text x="300" y="274" text-anchor="middle">B comes in</text><text x="460" y="274" text-anchor="middle">6 s by default</text><text x="620" y="274" text-anchor="middle">A is out</text>
+</svg></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Smart Mix: you pick the second, it does the fade</h2><p>Tell it when Deck A should leave and where Deck B should start. The fade can last 1 to 20 seconds; 6 is the default.</p><p>If Deck A is already past that point, it goes back to about 8 seconds before the switch so you can hear the lead-in.</p></div><div><ol class="f-steps"><li><div>Load a song on each deck.</div></li><li><div>Type the Deck A time where you want to switch, for example 1:20.</div></li><li><div>Type the Deck B time where it should start, for example the chorus at 0:15.</div></li><li><div>Choose the fade length and press <strong>Smart Mix</strong>. Both decks go ON AIR for the switch.</div></li></ol></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Auto-Mix: a whole list without touching it</h2><p>Add at least two songs and start the list. The next song is prepared about 45 seconds before the current one ends, then fades in over the last seconds.</p><p>A song that will not open is skipped. You can shuffle the list, or press <strong>Mix Next</strong> when you are bored.</p></div><div><div class="f-note"><p><strong>What it does not do:</strong> the app estimates and shows BPM, but it does not match the tempo or key of two songs. Pick songs that already sit well together.</p></div></div></div></section>
+<section class="f-sec"><div class="container"><h2>Small tools for mashups</h2><div class="f-table" tabindex="0" role="region" aria-label="Tool"><table><thead><tr><th scope="col">Tool</th><th scope="col">What it is for</th></tr></thead><tbody><tr><th scope="row">CUE point</th><td>Save a spot and jump back to it.</td></tr><tr><th scope="row">−10 / −5 / +5 / +10 s, mm:ss</th><td>Jump by seconds or type an exact time.</td></tr><tr><th scope="row">Deck B pitch</th><td>±12 semitones, to bring the second song into the first one’s key by ear.</td></tr><tr><th scope="row">Vocal Focus</th><td>An EQ that keeps roughly 260 Hz to 7.2 kHz, so the voice stands out.</td></tr><tr><th scope="row">Beat / Bass</th><td>Keeps what is below about 520 Hz, so you can put another vocal on top.</td></tr></tbody></table></div><div class="f-note"><p>Vocal Focus and Beat / Bass are filters, not stem separation. You will still hear some of the rest of the song.</p></div></div></section>
+<section class="f-sec"><div class="container f-two"><div><h2>Where the music comes from</h2><p>Search shows ten results. Audio is played from YouTube, and from SoundCloud if that fails. You can also load your own files.</p><p>Connect Spotify with your own Client ID to browse liked songs and playlists or follow what is playing there. Spotify supplies the list, not the sound.</p></div><div><div class="f-note"><p>You are responsible for the rights to the music you play on a stream or publish in a video.</p></div></div></div></section>
+    <div class="container f-next"><a class="big" href="mic-effects"><span>Next</span>Mic effects</a><a class="mag-btn primary" href="./#installPanel">Download for free</a></div>
+  </main>
+  <!-- base:foot -->
+  <footer class="footer">
+    <div class="container">
+      <div class="foot-links">
+      <a href="dj-mixer" aria-current="page">DJ mixer</a>
+      <a href="mic-effects">Mic effects</a>
+      <a href="music-effects">Music effects</a>
+      <a href="streaming">Streaming</a>
+      <a href="recording-video">Recording &amp; video</a>
+      <a href="docs/user-guide">User guide</a>
+      <a href="troubleshooting">Troubleshooting</a>
+      <a href="docs/changelog">Changelog</a>
+      <a href="docs/roadmap">Roadmap</a>
+      <a href="docs/support">Support</a>
+      <a href="docs/security">Security</a>
+      <a href="docs/license">License</a>
+      <a href="docs/third-party-notices">Third-party notices</a>
+      <a href="docs/contributing">Contributing</a>
+      <a href="docs/code-of-conduct">Code of conduct</a>
+      <a href="https://github.com/Soundpad-Studio/soundpad-studio" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a>
+      </div>
+      <span>SOUNDPAD STUDIO • GNU GPL-3.0 • BYK1LLA</span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+  <!-- /base:foot -->
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c6ff226782124889b011b7a2bb1eb1a6"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

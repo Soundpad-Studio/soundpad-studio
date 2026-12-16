@@ -2,7 +2,7 @@
 
 > **Dil:** [English Guide (USER_GUIDE.md)](USER_GUIDE.md) | **Türkçe**
 
-**Soundpad Studio v1.6.0** için tek tıkla kurulumdan Auto-DJ BPM mixlemeye, MP3/WAV mix kaydetmeden 20 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
+**Soundpad Studio v1.7.1** için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
 
 ---
 
@@ -10,20 +10,33 @@
 
 ### macOS 14+ (Native SwiftUI Uygulaması)
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_macos.sh
 ./install_macos.sh
 ```
 `install_macos.sh` Homebrew, Python 3, FFmpeg ve BlackHole 2ch'yi otomatik kurar, `.venv` oluşturur, `byk1lla Soundpad Studio.app` uygulamasını derleyip otomatik açar.
 
+### Zip dosyasını mı indirdin?
+
+1. Arşivin tamamını kalıcı bir klasöre aç. Uygulama ve ses motoru aynı klasörde, birbirlerine ihtiyaçları var.
+2. O klasörde Terminal'i açıp `bash install_macos.sh` çalıştır. Python paketlerini kurar ve uygulamayı senin Mac'inde derler, bu yüzden macOS uyarı göstermez.
+
+Zip'teki uygulamayı doğrudan açarsan macOS engeller, çünkü uygulama Apple onaylı değil:
+
+1. Uyarıda **Bitti**'ye bas. Uygulamayı Çöp Sepeti'ne taşıma.
+2. **Sistem Ayarları > Gizlilik ve Güvenlik**'i aç, **Güvenlik** bölümüne in.
+3. Uygulama adının yanındaki **Yine de Aç**'a bas ve parolanla onayla.
+
+Uygulama motoru önce kendi yanında, sonra kurulduğu klasörde, sonra `~/soundpad` içinde arar. Hiçbirinde yoksa ne yapman gerektiğini penceresinde yazar.
+
 ### Windows 10/11
 1. Repoyu indirin ve **`install_windows.bat`** dosyasına çift tıklayın (Python 3.12 + FFmpeg + bağımlılıklar otomatik kurulur).
-2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Kur (Auto-Setup)** butonuna basın.
+2. Discord / Roblox / OBS'e ses göndermek için [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) kurup uygulama içinden **Otomatik Diz** butonuna basın.
 
 ### Linux (PipeWire / PulseAudio)
 ```bash
-git clone https://github.com/byk1lla/soundpad-studio.git ~/soundpad
+git clone https://github.com/Soundpad-Studio/soundpad-studio.git ~/soundpad
 cd ~/soundpad
 chmod +x install_linux.sh
 ./install_linux.sh
@@ -38,9 +51,9 @@ chmod +x install_linux.sh
 ### Ses Akış Mimarisi
 ```mermaid
 flowchart LR
-    A["Deck A (Şarkı + 14 Müzik FX)"] --> CF["Crossfader / Auto-DJ BPM Sync"]
+    A["Deck A (Şarkı + 14 Müzik FX)"] --> CF["Crossfader / Auto-Mix"]
     B["Deck B (Mashup + Vokal/Beat EQ)"] --> CF
-    MIC["Mikrofon + 20 Pedalboard FX"] --> MIX["44.1 kHz Çift Hatlı Mikser"]
+    MIC["Mikrofon + 21 Pedalboard FX"] --> MIX["44.1 kHz Çift Hatlı Mikser"]
     PAD["Soundpad Klipleri + Kısayollar"] --> MIX
     CF --> MIX
     MIX -->|"Kulaklık (OUT / CUE)"| EAR["Sadece Senin Kulağın (Ön Dinleme)"]
@@ -62,14 +75,14 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 
 ---
 
-## 4. BPM & Pitch Uyumlu Auto-DJ (Playlist Mixleme)
+## 4. Auto-Mix (Playlist Mixleme)
 
 1. **Beğenilenler** veya herhangi bir **Spotify Playlist**'ini aç.
 2. *Baştan Çal* yanındaki **`🎛 Playlisti Mixle`** butonuna bas.
 3. Auto-DJ otomatik olarak:
    - **DJ Mix Modu**'nu açar ve ilk şarkıyı **Deck A**'da başlatır.
-   - Şarkının bitimine 10 saniye kala (veya sen **`⏭ Şimdi Geç`** dediğinde) sıradaki şarkıyı **Deck B**'ye yükler.
-   - İki şarkının **BPM'ini tahmin edip** gelen şarkının pitch'ini uyumlu hale getirir (`-3.5..+3.5 st`) ve 6 saniyelik yumuşak crossfade sırasında pitch'i doğal tonuna (`0.0 st`) kaydırır!
+   - Sıradaki şarkıyı bitişten yaklaşık 45 saniye önce **Deck B**'de hazırlar, 10 saniye kala (veya sen **`⏭ Şimdi Geç`** dediğinde) geçişi başlatır.
+   - İki şarkının **BPM'ini tahmin edip gösterir**; tempoyu ya da tonu eşitlemez. Çalan şarkının son saniyelerinde, en fazla 7 saniyelik yumuşak bir geçiş yapar.
 
 ---
 
@@ -77,7 +90,7 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 
 **DJ Mix Modu**'nda crossfader'ın hemen altında:
 1. **`MP3`** veya **`WAV`** seç; istersen **`+ Mik`** işaretleyip mikrofon efektlerini de kayda dahil et.
-2. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (`.mixmeta.json`) yanına kaydedilir.
+2. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir. Baştaki dijital sessizlik otomatik kırpılır. Klasörde yalnızca ses ve video dosyaların durur, geçiş zamanlaması gizli bir alt klasörde saklanır.
 3. **`9:16`** (Reels / TikTok / Shorts) veya **`16:9`** (YouTube / Discord) seçip **`🎬 Video Al`** butonuna bas:
    - **3D Yazı-Tura Kapak Geçişi:** Crossfader Deck A'dan Deck B'ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.
    - **48 Bant FFT Spektrum:** Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.
@@ -103,7 +116,7 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 ![Soundpad Studio Türkçe Ayarlar](screenshots/tr/settings-modal.png)
 
 - Spotify Beğenilenler ve Playlistlerin için **Client ID / Client Secret** bilgilerini buradan güvenle girebilirsin (yalnızca yerel `config.json` dosyasında `0600` izinle saklanır).
-- Ses cihazı değiştirdiğinde **Ses Akışlarını Sıfırla** veya **Otomatik Kur** butonlarını kullanabilirsin.
+- Ses cihazı değiştirdiğinde **Ses Akışlarını Sıfırla** veya **Otomatik Diz** butonlarını kullanabilirsin.
 
 ---
 
@@ -113,5 +126,5 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 >
 > **Planlanan Video Serisi:**
 > 1. *60 Saniyede Tak-Çalıştır Kurulum & Discord/Roblox Ses Yönlendirme*
-> 2. *DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-DJ BPM Mix*
-> 3. *20 Mikrofon Efekti & 14 Şarkı Efekti Canlı Demo*
+> 2. *DJ Mix Modu: CUE Ön Dinleme, ON AIR Drop ve Auto-Mix*
+> 3. *21 Mikrofon Efekti & 14 Şarkı Efekti Canlı Demo*

@@ -27,11 +27,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Linux audio libraries (PortAudio / libsndfile)
+      - name: Install Linux audio libraries (PortAudio / libsndfile) and ffmpeg
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 libsndfile1
+          sudo apt-get install -y libportaudio2 libsndfile1 ffmpeg pulseaudio
+          pulseaudio --start --exit-idle-time=-1  # runner'da ses kartı yok, PortAudio sunucu arıyor
+
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
 
       - name: Install Python dependencies
         run: |
@@ -40,8 +49,8 @@ jobs:
 
       - name: Validate Python syntax & undefined names (pyflakes)
         run: |
-          python -m py_compile engine_server.py launcher.py
-          pyflakes engine_server.py launcher.py
+          python -m py_compile engine_server.py launcher.py ensure_deps.py mix_video_exporter.py
+          pyflakes engine_server.py launcher.py ensure_deps.py mix_video_exporter.py make_icon.py tests
 
       - name: Run automated test suite
         run: python -m unittest discover -s tests -v
