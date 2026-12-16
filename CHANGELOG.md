@@ -25,6 +25,7 @@
 - **Video export on clean installs:** Pillow is now in `requirements.txt`.
 - **Auto-Mix with Shuffle:** No longer fails on start.
 - **Open last video:** The button opens the file again, and failures are written to the engine log.
+- **macOS app icon:** The app shows its icon again, also in the downloadable package.
 - **Release package:** Includes the video exporter, the OBS overlay and the remaining runtime files.
 - **Docs & website:** Correct API token header, download button that leads to the full installer, updated repository links and a complete Turkish translation.
 
@@ -49,6 +50,7 @@
 - **Temiz kurulumda video dışa aktarma:** Pillow `requirements.txt` dosyasına eklendi.
 - **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
 - **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
+- **macOS uygulama ikonu:** Uygulama ikonu yeniden görünüyor, indirilen pakette de.
 - **Release paketi:** Video dışa aktarıcı, OBS overlay ve eksik kalan diğer çalışma dosyaları pakette.
 - **Dokümanlar ve site:** Doğru API token başlığı, tam kuruluma götüren indirme düğmesi, güncel repo linkleri ve tamamlanmış Türkçe çeviri.
 

@@ -43,6 +43,8 @@ jobs:
           <dict>
               <key>CFBundleExecutable</key>
               <string>SoundpadStudio</string>
+              <key>CFBundleIconFile</key>
+              <string>AppIcon</string>
               <key>CFBundleIdentifier</key>
               <string>com.byk1lla.soundpadstudio</string>
               <key>CFBundleName</key>
@@ -60,6 +62,7 @@ jobs:
           </dict>
           </plist>
           EOF
+          python3 make_icon.py "dist/byk1lla Soundpad Studio.app"
           swiftc -O -framework MediaPlayer SwiftApp/SoundpadStudio.swift -o "dist/byk1lla Soundpad Studio.app/Contents/MacOS/SoundpadStudio"
 
       - name: Package release archive

@@ -27,6 +27,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 <dict>
     <key>CFBundleExecutable</key>
     <string>SoundpadStudio</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.byk1lla.soundpadstudio</string>
     <key>CFBundleName</key>
@@ -46,6 +48,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 </dict>
 </plist>
 EOF
+
+"${SCRIPT_DIR}/.venv/bin/python3" "${SCRIPT_DIR}/make_icon.py" "${APP_BUNDLE}"
 
 echo "==> [4/4] Compiling SwiftUI app with swiftc..."
 swiftc -O -framework MediaPlayer \

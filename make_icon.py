@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 from PIL import Image, ImageDraw
 
 iconset = os.path.expanduser("~/soundpad/AppIcon.iconset")
@@ -43,7 +44,8 @@ for s in [16, 32, 128, 256, 512]:
     render_icon(s).save(f"{iconset}/icon_{s}x{s}.png")
     render_icon(s * 2).save(f"{iconset}/icon_{s}x{s}@2x.png")
 
-icns_out = os.path.expanduser("~/Applications/byk1lla Soundpad Studio.app/Contents/Resources/AppIcon.icns")
+app = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Applications/byk1lla Soundpad Studio.app")
+icns_out = os.path.join(app, "Contents/Resources/AppIcon.icns")
 os.makedirs(os.path.dirname(icns_out), exist_ok=True)
 subprocess.run(["iconutil", "-c", "icns", iconset, "-o", icns_out], check=True)
 print("Minimal vektör ikon oluşturuldu:", icns_out)
