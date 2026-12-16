@@ -58,7 +58,8 @@ plutil -replace SoundpadEngineDir -string "${SCRIPT_DIR}" "${APP_BUNDLE}/Content
 echo "==> [4/4] Compiling SwiftUI app with swiftc..."
 swiftc -O -framework MediaPlayer \
   "${SCRIPT_DIR}/SwiftApp/SoundpadStudio.swift" \
-  -o "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio"
+  -o "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.new"
+mv -f "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.new" "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio"  # açık uygulamanın dosyası ezilmesin
 rm -f "${APP_BUNDLE}/Contents/MacOS/SoundpadStudio.bak"  # eski güncelleyicinin yedeği imzayı geçersiz kılar
 codesign --force --sign - "${APP_BUNDLE}"
 codesign --verify --strict "${APP_BUNDLE}"
