@@ -95,7 +95,7 @@ At the top-left of the Music section, switch anytime between:
 
 Inside **DJ Mix Mode**, right below the Crossfader:
 1. Choose **`MP3`** or **`WAV`**, and optionally check **`+ Mic`** to include your processed voice FX.
-2. Click **`● REC MIX`** to start recording and **`■ STOP`** to finalize. Leading digital silence is automatically trimmed so your mix starts right on the beat, and a `.mixmeta.json` timeline is saved alongside it.
+2. Click **`● REC MIX`** to start recording and **`■ STOP`** to finalize. Leading digital silence is automatically trimmed so your mix starts right on the beat. The folder holds only your audio and video files; transition timing is kept in a hidden subfolder.
 3. Choose **`9:16`** (Reels / TikTok / YouTube Shorts) or **`16:9`** (YouTube / Discord) and click **`🎬 Mix Video`**:
    - **3D Coin-Flip Cover Transition:** As the crossfader moves from Deck A to Deck B, the centered album sleeve flips 180° with a spinning vinyl disc and beat-reactive bounce.
    - **48-Band FFT Spectrum:** Real-time audio-reactive spectrum bars inside a glassmorphism HUD with transition markers.

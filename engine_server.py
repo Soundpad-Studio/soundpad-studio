@@ -1,5 +1,6 @@
 import base64
 from collections import deque
+import ctypes
 import glob
 import hmac
 import json
@@ -2984,10 +2985,31 @@ def _recording_timeline_sampler():
         time.sleep(0.25)
 
 
-def _save_mix_sidecar(audio_path: str):
-    """Write <audio_base>.mixmeta.json alongside recorded mix for animated video export."""
+def _mix_sidecar_path(audio_path: str) -> str:
+    """Geçiş zamanları gizli klasörde durur: kayıt klasöründe yalnızca ses ve video görünsün."""
+    folder = os.path.join(RECORDINGS_DIR, ".mixmeta")
+    os.makedirs(folder, exist_ok=True)
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetFileAttributesW(folder, 2)  # FILE_ATTRIBUTE_HIDDEN
+    return os.path.join(folder, os.path.splitext(os.path.basename(audio_path))[0] + ".mixmeta.json")
+
+
+def _tidy_recordings():
+    """Eski sürümlerin kayıtların yanına bıraktığı yardımcı dosyaları gizli klasöre taşı."""
+    if not os.path.isdir(RECORDINGS_DIR):
+        return
     try:
-        sidecar = os.path.splitext(audio_path)[0] + ".mixmeta.json"
+        for fn in os.listdir(RECORDINGS_DIR):
+            if fn.endswith((".mixmeta.json", ".caption.txt")):
+                os.replace(os.path.join(RECORDINGS_DIR, fn), os.path.join(os.path.dirname(_mix_sidecar_path(fn)), fn))
+    except OSError as e:
+        log_engine(f"Kayıt klasörü toplanamadı: {e}")
+
+
+def _save_mix_sidecar(audio_path: str):
+    """Write the deck timeline of a recorded mix for animated video export."""
+    try:
+        sidecar = _mix_sidecar_path(audio_path)
         payload = {
             "version": APP_VERSION,
             "deck_a": {
@@ -3145,7 +3167,7 @@ def _find_latest_mix_audio() -> str:
 
 
 def _dump_replay_buffer_mix() -> str:
-    """Save the last ~90s of live mixed audio + exact sample-locked keyframes to a fresh WAV + .mixmeta.json."""
+    """Save the last ~90s of live mixed audio + exact sample-locked keyframes to a fresh WAV + timeline file."""
     if sf is None:
         return ""
     with replay_lock:
@@ -3158,7 +3180,7 @@ def _dump_replay_buffer_mix() -> str:
     os.makedirs(RECORDINGS_DIR, exist_ok=True)
     stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
     wav_path = os.path.join(RECORDINGS_DIR, f"live_mix_{stamp}.wav")
-    sidecar = os.path.splitext(wav_path)[0] + ".mixmeta.json"
+    sidecar = _mix_sidecar_path(wav_path)
     with sf.SoundFile(wav_path, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="PCM_16") as wf:
         for _, blk in aud_items:
             wf.write(blk)
@@ -3238,10 +3260,12 @@ def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
                 video_export_progress = round(max(0.0, min(1.0, float(pct))), 3)
                 video_export_status = msg
 
-            fallback_meta = None
-            sidecar = os.path.splitext(target_audio)[0] + ".mixmeta.json"
-            if not os.path.exists(sidecar):
-                fallback_meta = {
+            try:
+                with open(_mix_sidecar_path(target_audio), encoding="utf-8") as f:
+                    meta = json.load(f)
+            except (OSError, ValueError) as e:
+                log_engine(f"Mix zaman çizelgesi okunamadı, çalan parçalar kullanılıyor: {e}")
+                meta = {
                     "deck_a": {"title": current_music_title, "artist": current_music_artist, "art": current_music_art},
                     "deck_b": {"title": deck_b_title, "artist": deck_b_artist, "art": deck_b_art},
                     "keyframes": [],
@@ -3250,7 +3274,7 @@ def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
             res_path = mix_video_exporter.render_mix_video(
                 audio_path=target_audio,
                 output_path=out_path,
-                meta=fallback_meta,
+                meta=meta,
                 aspect=aspect_norm,
                 ffmpeg_bin=ffmpeg_bin,
                 progress_cb=_on_prog,
@@ -5067,6 +5091,7 @@ if __name__ == "__main__":
             pass
     check_github_update(async_mode=True)
     threading.Thread(target=mixer_worker, daemon=True).start()
+    _tidy_recordings()
     threading.Thread(target=spotify_watcher_worker, daemon=True).start()
     restart_sheekbot_sse()
     _http_server = ThreadingHTTPServer(("127.0.0.1", PORT), APIHandler)

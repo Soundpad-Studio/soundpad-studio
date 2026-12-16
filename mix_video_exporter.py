@@ -7,7 +7,6 @@ transitions, 48-band FFT spectrum visualizer, and DJ HUD.
 
 from __future__ import annotations
 
-import json
 import math
 import os
 import subprocess
@@ -817,15 +816,6 @@ def render_mix_video(
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
     meta = meta or {}
-    if not meta:
-        sidecar = os.path.splitext(audio_path)[0] + ".mixmeta.json"
-        if os.path.exists(sidecar):
-            try:
-                with open(sidecar, "r", encoding="utf-8") as f:
-                    meta = json.load(f)
-            except Exception:
-                meta = {}
-
     aspect_norm = "landscape" if str(aspect).strip().lower() in ("landscape", "16:9", "wide", "youtube") else "vertical"
     width, height = (1280, 720) if aspect_norm == "landscape" else (720, 1280)
     fps = 30
@@ -1246,22 +1236,6 @@ def render_mix_video(
             raise RuntimeError(f"FFmpeg encode failed ({ret}): {stderr_bytes.decode('utf-8', errors='replace')[:220]}")
 
         os.replace(tmp_out, output_path)
-        caption_path = os.path.splitext(output_path)[0] + ".caption.txt"
-        try:
-            mix_headline = f"{a_title} → {b_title}" if has_b else a_title
-            artist_line = f"{a_artist} × {b_artist}" if (has_b and b_artist and b_artist != a_artist) else a_artist
-            caption_body = (
-                f"{resolved_hook}\n\n"
-                f"Tracklist: {mix_headline}\n"
-                f"Artists: {artist_line}\n\n"
-                f"Mixed live in Soundpad Studio (Free & Open Source):\n"
-                f"https://soundpad-studio.github.io\n\n"
-                f"#djmix #mashup #soundpadstudio #transitions #shorts #reels #tiktok #musicproducer\n"
-            )
-            with open(caption_path, "w", encoding="utf-8") as cf_out:
-                cf_out.write(caption_body)
-        except Exception:
-            pass
         if progress_cb:
             progress_cb(1.0, f"Video hazır: {os.path.basename(output_path)}")
         return output_path

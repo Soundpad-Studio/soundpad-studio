@@ -174,6 +174,18 @@ class EngineRegressionTests(unittest.TestCase):
 class RecordingSafetyTests(unittest.TestCase):
     """İçinde ses olan kayıt hiçbir hatada silinmez."""
 
+    def test_recordings_folder_shows_only_media(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(eng, "RECORDINGS_DIR", d):
+            for fn in ("mix_1.wav", "mix_1.mixmeta.json", "mix_1_9x16.mp4", "mix_1_9x16.caption.txt"):
+                with open(os.path.join(d, fn), "w", encoding="utf-8") as f:
+                    f.write(fn)
+            eng._tidy_recordings()
+            eng._save_mix_sidecar(os.path.join(d, "mix_2.mp3"))
+            self.assertEqual(sorted(x for x in os.listdir(d) if not x.startswith(".")), ["mix_1.wav", "mix_1_9x16.mp4"])
+            with open(eng._mix_sidecar_path(os.path.join(d, "mix_1.wav")), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "mix_1.mixmeta.json")
+            self.assertTrue(os.path.exists(eng._mix_sidecar_path("mix_2.mp3")))
+
     def _record(self, ffmpeg):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

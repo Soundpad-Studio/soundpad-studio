@@ -90,7 +90,7 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
 
 **DJ Mix Modu**'nda crossfader'ın hemen altında:
 1. **`MP3`** veya **`WAV`** seç; istersen **`+ Mik`** işaretleyip mikrofon efektlerini de kayda dahil et.
-2. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir. Baştaki dijital sessizlik otomatik kırpılır ve geçiş zamanlaması (`.mixmeta.json`) yanına kaydedilir.
+2. **`● MİXİ KAYDET`** ile kaydı başlat, **`■ DURDUR`** ile bitir. Baştaki dijital sessizlik otomatik kırpılır. Klasörde yalnızca ses ve video dosyaların durur, geçiş zamanlaması gizli bir alt klasörde saklanır.
 3. **`9:16`** (Reels / TikTok / Shorts) veya **`16:9`** (YouTube / Discord) seçip **`🎬 Video Al`** butonuna bas:
    - **3D Yazı-Tura Kapak Geçişi:** Crossfader Deck A'dan Deck B'ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.
    - **48 Bant FFT Spektrum:** Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.
