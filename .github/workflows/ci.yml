@@ -31,7 +31,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 libsndfile1 ffmpeg
+          sudo apt-get install -y libportaudio2 libsndfile1 ffmpeg pulseaudio
+          pulseaudio --start --exit-idle-time=-1  # runner'da ses kartı yok, PortAudio sunucu arıyor
 
       - name: Install ffmpeg (macOS)
         if: runner.os == 'macOS'

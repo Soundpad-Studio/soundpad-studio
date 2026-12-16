@@ -1890,6 +1890,8 @@ struct ContentView: View {
         }()
         let cardAlpha = store.overlayTheme == "solid" ? 0.98 : store.overlayAlpha
         let cardCorner = CGFloat(max(4.0, store.overlayRadius * 0.5))
+        let bounce: CGFloat = store.overlayBounce ? CGFloat(1.0 + lvl * 0.07) : 1.0
+        let progressW: CGFloat = CGFloat(105.0 * pct)
         return HStack(spacing: 8) {
             ZStack(alignment: .leading) {
                 if store.overlayShowVinyl {
@@ -1919,7 +1921,7 @@ struct ContentView: View {
                 .shadow(color: .black.opacity(0.6), radius: 5, y: 2)
             }
             .frame(width: store.overlayShowVinyl ? 50 : 42, height: 42)
-            .scaleEffect(store.overlayBounce ? (1.0 + CGFloat(lvl) * 0.07) : 1.0)
+            .scaleEffect(bounce)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -1947,10 +1949,9 @@ struct ContentView: View {
                 if store.overlayShowSpec {
                     HStack(spacing: 1.5) {
                         ForEach(0..<14, id: \.self) { i in
-                            let h = 3.0 + abs(sin(Double(i) * 0.7 + st.current_pos * 4.0)) * (4.0 + lvl * 6.0)
                             RoundedRectangle(cornerRadius: 1)
                                 .fill(accent)
-                                .frame(width: 2.5, height: CGFloat(h))
+                                .frame(width: 2.5, height: overlayBarHeight(i, phase: 0.7, time: st.current_pos * 4.0, base: 3.0, range: 4.0 + lvl * 6.0))
                         }
                     }
                     .frame(height: 10, alignment: .bottom)
@@ -1959,7 +1960,7 @@ struct ContentView: View {
                 if store.overlayShowProg {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.16)).frame(height: 2.5)
-                        Capsule().fill(accent).frame(width: CGFloat(105.0 * pct), height: 2.5)
+                        Capsule().fill(accent).frame(width: progressW, height: 2.5)
                     }
                     .frame(width: 105)
                 }
@@ -1983,6 +1984,12 @@ struct ContentView: View {
                 .stroke(store.overlayTheme == "neon" ? accent : Color.white.opacity(0.18), lineWidth: store.overlayTheme == "neon" ? 1.5 : 1)
         )
         .shadow(color: store.overlayTheme == "neon" ? accent.opacity(0.45) : .black.opacity(0.65), radius: store.overlayTheme == "neon" ? 10 : 8, y: 4)
+    }
+
+    // Ayrı fonksiyon: eski Swift bu hesabı görünümün içinde süre sınırında çözemiyor.
+    private func overlayBarHeight(_ i: Int, phase: Double, time: Double, base: Double, range: Double) -> CGFloat {
+        let wave: Double = abs(sin(Double(i) * phase + time))
+        return CGFloat(base + wave * range)
     }
 
     private func overlayLayerChip(id: String, icon: String, title: String, tint: Color, onRemove: @escaping () -> Void) -> some View {
@@ -2388,8 +2395,8 @@ struct ContentView: View {
         if store.overlayElVis {
             HStack(spacing: 3) {
                 ForEach(0..<26, id: \.self) { i in
-                    let h = 5.0 + abs(sin(Double(i) * 0.65 + st.current_pos * 5.0)) * 16.0
-                    RoundedRectangle(cornerRadius: 2).fill(ovAccentColor).frame(width: 4, height: CGFloat(h))
+                    RoundedRectangle(cornerRadius: 2).fill(ovAccentColor)
+                        .frame(width: 4, height: overlayBarHeight(i, phase: 0.65, time: st.current_pos * 5.0, base: 5.0, range: 16.0))
                 }
             }
             .padding(.horizontal, 10)

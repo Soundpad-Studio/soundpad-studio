@@ -26,6 +26,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 from urllib.parse import urlparse
 
+for _stream in (sys.stdout, sys.stderr):  # Türkçe karakter, kod sayfası farklı Windows'ta print'i çökertmesin
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 if __name__ == "__main__":
     import ensure_deps
     ensure_deps.ensure()  # üçüncü taraf import'lardan önce olmalı
@@ -257,38 +261,42 @@ def load_config():
 load_config()
 
 
+_config_save_lock = threading.Lock()  # aynı anda iki kayıt: Windows'ta erişim hatası, her yerde eski ayarın yeniyi ezmesi
+
+
 def save_config():
     """Atomic, thread-safe config persistence with restricted 0600 permissions."""
     if config_save_blocked:
         return
-    with state_lock:
-        snapshot = json.loads(json.dumps(config))
-    try:
-        parent = os.path.dirname(CONFIG_PATH) or "."
-        os.makedirs(parent, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=".config_", suffix=".tmp", dir=parent)
+    with _config_save_lock:
+        with state_lock:
+            snapshot = json.loads(json.dumps(config))
         try:
+            parent = os.path.dirname(CONFIG_PATH) or "."
+            os.makedirs(parent, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".config_", suffix=".tmp", dir=parent)
             try:
-                os.chmod(tmp, 0o600)
-            except OSError:
-                pass
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(snapshot, f, indent=2, ensure_ascii=False)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, CONFIG_PATH)
-            try:
-                os.chmod(CONFIG_PATH, 0o600)
-            except OSError:
-                pass
-        except Exception:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
-    except Exception as e:
-        print(f"[config] kaydetme hatası: {e}", flush=True)
+                try:
+                    os.chmod(tmp, 0o600)
+                except OSError:
+                    pass
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(snapshot, f, indent=2, ensure_ascii=False)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, CONFIG_PATH)
+                try:
+                    os.chmod(CONFIG_PATH, 0o600)
+                except OSError:
+                    pass
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+        except Exception as e:
+            print(f"[config] kaydetme hatası: {e}", flush=True)
 
 
 SETTING_FLOAT_RANGES = {
