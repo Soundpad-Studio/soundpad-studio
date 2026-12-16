@@ -34,7 +34,7 @@
     "keywords": "free soundboard, open source voice changer, live autotune, discord music mixer, dual deck dj, obs browser source overlay, sheekbot twitch kick triggers, blackhole 2ch, vb-cable, pipewire audio router, 3d vinyl mix video exporter, slowed reverb nightcore 8d audio",
     "author": { "@type": "Person", "name": "byk1lla", "url": "https://github.com/byk1lla" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "featureList": "Dual-Deck DJ Mashup Mixer, Headphone CUE vs ON AIR Routing, Smart Mix Auto-Transitions, Real-Time Auto-Tune, 21 Live Microphone Voice FX, 14 Live Music FX (Slowed+Reverb, Nightcore, 8D Surround, Bass Boost), Customizable Soundboard with Hotkeys & Video Clip Import, OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot Live SSE Chat Triggers (!pad, !fx), Spotify & YouTube Streaming, 3D Picture-Disc Vinyl Mix Video Exporter (9:16 & 16:9)"
+    "featureList": "Dual-Deck DJ Mashup Mixer, Headphone CUE vs ON AIR Routing, Smart Mix Auto-Transitions, Real-Time Auto-Tune, 21 Live Microphone Voice FX, 14 Live Music FX (Slowed+Reverb, Nightcore, 8D Surround, Bass Boost), Customizable Soundboard with Hotkeys & Video Clip Import, OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot Live SSE Chat Triggers (!pad, !fx), Spotify & YouTube Streaming, 3D Turntable Mix Video Exporter (9:16 & 16:9)"
   }
   </script>
   <script type="application/ld+json">
@@ -72,20 +72,9 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-bg="home">
-  <!-- Açılış yalnız oturumun ilk ziyaretinde oynar -->
-  <div class="preloader">
-    <div class="pre-top">
-      <span>SOUNDPAD STUDIO // AUDIO ENGINE v1.7.1</span>
-      <span>GPL-3.0 • LOCAL-FIRST</span>
-    </div>
-    <div class="pre-center">
-      <div class="pre-brand">INITIALIZING DSP</div>
-      <div class="pre-count">00%</div>
-    </div>
-    <div class="pre-bar-wrap"><div class="pre-bar"></div></div>
-  </div>
-  <script>try { if (sessionStorage.sp_seen) document.querySelector('.preloader').remove(); sessionStorage.sp_seen = 1; } catch (_) { /* depolama kapalı: açılış her seferinde oynar */ }</script>
   <!-- base:head -->
+  <div class="wipe" aria-hidden="true"><i></i><b><svg class="w-mark" viewBox="0 0 200 200"><circle class="w-ring" cx="100" cy="100" r="94" pathLength="1"/><g class="w-pad"><rect x="44" y="44" width="52" height="52" rx="11"/><path class="w-bars" d="M62 62v16M70 56v28M78 62v16"/></g><g class="w-pad w-play"><rect x="104" y="44" width="52" height="52" rx="11"/><path d="M124 60l14 10-14 10z"/></g><g class="w-pad"><rect x="44" y="104" width="52" height="52" rx="11"/><circle class="w-rec" cx="70" cy="130" r="5"/></g><g class="w-pad"><rect x="104" y="104" width="52" height="52" rx="11"/><g class="w-disc"><circle cx="130" cy="130" r="10"/><path d="M130 123v-3"/></g></g></svg><span>Soundpad Studio</span></b></div>
+  <script>try { const h = document.documentElement, s = sessionStorage; if (s.sp_wipe) h.classList.add('wipe-in'); else if (!s.sp_seen && document.body.dataset.bg === 'home') h.classList.add('boot'); s.sp_seen = 1; s.removeItem('sp_wipe'); } catch (_) { /* depolama kapalı: perde oynamaz */ }</script>
   <canvas id="webglBg" aria-hidden="true"></canvas>
   <div class="noise"></div>
   <a class="skip" href="#main"><span data-tr="İçeriğe geç">Skip to content</span></a>
@@ -257,7 +246,7 @@
           <a class="b-card" href="recording-video" data-tr-href="tr/kayit-ve-video">
             <span data-i18n="n5" class="b-num">05 // CONTENT</span>
             <h3 data-i18n="b5t">3D Vinyl Mix Video Exporter</h3>
-            <p data-i18n="b5d">Render 9:16 Shorts/Reels &amp; 16:9 YouTube MP4s with a 3D angled turntable, S-tonearm, picture-disc vinyl swap &amp; captions.</p>
+            <p data-i18n="b5d">Render 9:16 Shorts/Reels &amp; 16:9 YouTube MP4s with a realistic 3D turntable and animated record swaps.</p>
             <span class="guide-link" data-i18n="how">See how it works →</span>
           </a>
         </div>

@@ -15,7 +15,7 @@
     b4t: "Streamer Elements & SheekBot",
     b4d: "Sürükle-bırak OBS/SIGIL overlay editörü ve port açmadan Twitch/Kick/YouTube !pad & !fx canlı chat tetikleyicileri.",
     b5t: "3D Plak Mix Video Dışa Aktarıcı",
-    b5d: "Mixlerini 3D açılı pikap, S-kol, picture-disc plak değişimi ve hazır açıklamayla 9:16 Shorts/Reels MP4’e çevir.",
+    b5d: "Mixlerini gerçekçi 3D pikap ve plak değişimi animasyonuyla 9:16 Shorts/Reels MP4’e çevir.",
     s2k: "ARAYÜZ",
     s2t: "macOS’ta Native SwiftUI. Windows & Linux’ta birebir Masaüstü Web UI.",
     s3k: "REHBERLER & KURULUM",
@@ -372,18 +372,4 @@
     setTimeout(() => { btn.textContent = label(btn.dataset.i18n); }, 1500);
   };
   if (lang === 'tr') applyLang();
-
-  // Açılış sayacı; perdeyi CSS kaldırır
-  const pre = document.querySelector('.preloader');
-  if (pre) {
-    const t0 = performance.now();
-    const tick = (now) => {
-      const v = Math.min(100, Math.round((now - t0) / 9));
-      pre.querySelector('.pre-count').textContent = String(v).padStart(2, '0') + '%';
-      pre.querySelector('.pre-bar').style.width = v + '%';
-      if (v < 100) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    pre.addEventListener('animationend', () => pre.remove());
-  }
 })();

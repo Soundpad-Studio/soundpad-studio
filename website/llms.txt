@@ -1,6 +1,6 @@
 # Soundpad Studio
 
-> Free, open-source desktop audio studio combining a Dual-Deck DJ Mashup Mixer, 21 Live Microphone FX with real-time Auto-Tune, 14 Music FX, a customizable Soundboard, an OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot live chat triggers, and a 3D Picture-Disc Vinyl Mix Video Exporter. Licensed under GNU GPL-3.0. Low-latency live audio; the app itself sends no telemetry.
+> Free, open-source desktop audio studio combining a Dual-Deck DJ Mashup Mixer, 21 Live Microphone FX with real-time Auto-Tune, 14 Music FX, a customizable Soundboard, an OBS/SIGIL Streamer Elements Overlay Canvas, SheekBot live chat triggers, and a 3D Turntable Mix Video Exporter. Licensed under GNU GPL-3.0. Low-latency live audio; the app itself sends no telemetry.
 
 ## Quick Facts
 - **Website:** https://soundpad-studio.github.io/

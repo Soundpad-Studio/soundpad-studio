@@ -304,7 +304,34 @@ const siteBg = window.siteBg = { bands: new Float32Array(16), playing: false };
     });
   }
 
-  // 6. Dokümanlar ve dil
+  // 6. Sayfa değişirken perde yükselir; yeni sayfa açılınca yukarı çıkar (base'teki betik)
+  const pageLink = (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || (a.pathname === location.pathname && a.search === location.search)) return null;
+    return a;
+  };
+  document.addEventListener('pointerover', (e) => {  // perde kalkana kadar sayfa hazır olsun
+    const a = pageLink(e);
+    if (!a || a.dataset.ready) return;
+    a.dataset.ready = '1';
+    const l = document.createElement('link');
+    l.rel = 'prefetch';
+    l.href = a.href;
+    document.head.append(l);
+  });
+  document.addEventListener('click', (e) => {
+    const a = pageLink(e);
+    if (!a || still.matches || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    try { sessionStorage.sp_wipe = 1; } catch (_) { /* depolama kapalı: yeni sayfa perdesiz açılır */ }
+    const root = document.documentElement;
+    root.classList.remove('boot', 'wipe-in');
+    root.classList.add('wipe-out');
+    setTimeout(() => { location.href = a.href; }, 540);
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) document.documentElement.classList.remove('wipe-out', 'wipe-in'); });
+
+  // 7. Dokümanlar ve dil
   window.filterDocs = (q) => document.querySelectorAll('.doc-nav-link').forEach((a) => { a.hidden = !a.textContent.toLowerCase().includes(q.toLowerCase()); });
   window.copyCodeBlock = async (btn) => {
     const label = btn.textContent;
