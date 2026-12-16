@@ -1177,7 +1177,7 @@ def render_mix_video(
         cy_logo = int(height * (0.34 if aspect_norm == "landscape" else 0.33))
         h1 = "MIXED WITH SOUNDPAD STUDIO"
         pill_os = "FREE & OPEN SOURCE  •  GPL-3.0"
-        url_txt = "github.com/Soundpad-Studio/soundpad-studio"
+        url_txt = "soundpad-studio.github.io"
         plat_txt = "macOS  •  Windows  •  Linux"
 
         for oi in range(outro_frames):
@@ -1255,7 +1255,7 @@ def render_mix_video(
                 f"Tracklist: {mix_headline}\n"
                 f"Artists: {artist_line}\n\n"
                 f"Mixed live in Soundpad Studio (Free & Open Source):\n"
-                f"https://github.com/Soundpad-Studio/soundpad-studio\n\n"
+                f"https://soundpad-studio.github.io\n\n"
                 f"#djmix #mashup #soundpadstudio #transitions #shorts #reels #tiktok #musicproducer\n"
             )
             with open(caption_path, "w", encoding="utf-8") as cf_out:
