@@ -40,9 +40,15 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
     path = _find_font(bold=bold)
     if path:
         try:
-            return ImageFont.truetype(path, size=size)
-        except Exception:
-            pass
+            font = ImageFont.truetype(path, size=size)
+        except OSError:
+            return ImageFont.load_default()
+        if bold:
+            try:  # SF tek dosyada bütün ağırlıkları taşıyor; kalın ayrıca seçilmeli
+                font.set_variation_by_name("Bold")
+            except (OSError, ValueError):
+                pass  # değişken font değil: kalın dosya zaten seçildi
+        return font
     return ImageFont.load_default()
 
 
@@ -198,40 +204,6 @@ def _load_studio_logo(size: int) -> Image.Image:
     return out
 
 
-def _prepare_vinyl_disc(cover_img: Image.Image, disc_size: int) -> Image.Image:
-    """Create a full-bleed Picture-Disc vinyl record with album art fitted inside the round disc."""
-    disc = Image.new("RGBA", (disc_size, disc_size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(disc, "RGBA")
-    cx = cy = disc_size // 2
-    r_outer = disc_size // 2 - 4
-
-    # Outer dark vinyl rim
-    draw.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer], fill=(14, 15, 19, 255), outline=(255, 255, 255, 48), width=2)
-
-    # Full circular album art inside the vinyl disc
-    r_art = int(r_outer * 0.93)
-    art_sz = r_art * 2
-    art_sq = cover_img.resize((art_sz, art_sz), Image.Resampling.LANCZOS).convert("RGBA")
-    amask = Image.new("L", (art_sz, art_sz), 0)
-    ImageDraw.Draw(amask).ellipse([0, 0, art_sz - 1, art_sz - 1], fill=255)
-    disc.paste(art_sq, (cx - r_art, cy - r_art), amask)
-
-    # Concentric vinyl grooves + subtle glossy sheen over the picture disc
-    groove_layer = Image.new("RGBA", (disc_size, disc_size), (0, 0, 0, 0))
-    gdraw = ImageDraw.Draw(groove_layer, "RGBA")
-    for frac in (0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.50, 0.43, 0.36):
-        rg = int(r_outer * frac)
-        gdraw.ellipse([cx - rg, cy - rg, cx + rg, cy + rg], outline=(10, 12, 16, 48), width=2)
-        gdraw.ellipse([cx - rg + 1, cy - rg + 1, cx + rg - 1, cy + rg - 1], outline=(255, 255, 255, 20), width=1)
-    # Center collar ring + spindle hole
-    r_collar = int(r_outer * 0.13)
-    gdraw.ellipse([cx - r_collar, cy - r_collar, cx + r_collar, cy + r_collar], fill=(20, 22, 28, 235), outline=(255, 255, 255, 110), width=2)
-    r_hole = max(9, int(r_outer * 0.045))
-    gdraw.ellipse([cx - r_hole, cy - r_hole, cx + r_hole, cy + r_hole], fill=(10, 11, 14, 255), outline=(255, 255, 255, 140), width=2)
-    disc = Image.alpha_composite(disc, groove_layer)
-    return disc
-
-
 def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Image.Image:
     """Create a matte anodized Teenage-Engineering/MPC hardware chassis with subtle album glow."""
     w, h = cover_img.size
@@ -255,6 +227,7 @@ def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Imag
     # Matte anodized gunmetal chassis base (#131418) blended with subtle album mood
     chassis = Image.new("RGBA", (width, height), (19, 20, 24, 210))
     bg = Image.alpha_composite(glow, chassis)
+    bg = bg.convert("RGB")
     draw = ImageDraw.Draw(bg, "RGBA")
 
     # Subtle machined dot-matrix texture
@@ -268,217 +241,349 @@ def _prepare_ambient_bg(cover_img: Image.Image, width: int, height: int) -> Imag
         draw.ellipse([sx - 6, sy - 6, sx + 6, sy + 6], fill=(28, 30, 36, 255), outline=(255, 255, 255, 28), width=1)
         draw.line([(sx - 3, sy - 2), (sx + 3, sy + 2)], fill=(10, 11, 14, 220), width=1)
 
-    return bg.convert("RGB")
+    return bg
 
 
-_PERSP_CACHE: dict[tuple[int, float, float], tuple[float, ...]] = {}
+def _soft(edge: float, r: np.ndarray, px: float) -> np.ndarray:
+    """1 inside radius `edge`, 0 outside, with a one-pixel soft border."""
+    return np.clip((edge - r) / px + 0.5, 0.0, 1.0)
 
 
-def _get_perspective_coeffs(size: int, tilt_y: float = 0.72, top_shrink: float = 0.085) -> tuple[float, ...]:
-    """Compute & cache PIL PERSPECTIVE coefficients mapping a square to a 3D tilted plane."""
-    key = (size, tilt_y, top_shrink)
-    if key in _PERSP_CACHE:
-        return _PERSP_CACHE[key]
-    w = float(size)
-    y_top = w * (1.0 - tilt_y) * 0.5
-    y_bot = w * (1.0 + tilt_y) * 0.5
-    # Output (tilted) -> Input (square) mapping for PIL.Image.Transform.PERSPECTIVE
-    out_pts = [
-        (w * top_shrink, y_top),
-        (w * (1.0 - top_shrink), y_top),
-        (w, y_bot),
-        (0.0, y_bot),
-    ]
-    in_pts = [(0.0, 0.0), (w, 0.0), (w, w), (0.0, w)]
-    matrix = []
-    rhs = []
-    for (ox, oy), (ix, iy) in zip(out_pts, in_pts):
-        matrix.append([ox, oy, 1.0, 0.0, 0.0, 0.0, -ix * ox, -ix * oy])
-        matrix.append([0.0, 0.0, 0.0, ox, oy, 1.0, -iy * ox, -iy * oy])
-        rhs.extend([ix, iy])
-    coeffs = tuple(float(v) for v in np.linalg.solve(np.array(matrix, dtype=np.float64), np.array(rhs, dtype=np.float64)))
-    _PERSP_CACHE[key] = coeffs
-    return coeffs
+def _polar_grid(size: int) -> tuple[np.ndarray, np.ndarray]:
+    ax = (np.arange(size) + 0.5) / size * 2.0 - 1.0
+    x, y = np.meshgrid(ax, ax)
+    return np.hypot(x, y), np.arctan2(y, x)
 
 
-def _tilt_perspective_rgba(img_sq: Image.Image, tilt_y: float = 0.72, top_shrink: float = 0.085) -> Image.Image:
-    """Warp a square RGBA image into a 3D-angled perspective plane."""
-    sz = img_sq.width
-    coeffs = _get_perspective_coeffs(sz, tilt_y=tilt_y, top_shrink=top_shrink)
-    return img_sq.transform((sz, sz), Image.Transform.PERSPECTIVE, coeffs, resample=Image.Resampling.BILINEAR)
+def _rgba(rgb: np.ndarray, alpha: np.ndarray) -> Image.Image:
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8), "RGBA")
 
 
-def _draw_platter_base(
-    draw: ImageDraw.ImageDraw,
-    cx: float,
-    cy: float,
-    card_size: int,
-    t: float,
-    accent: tuple[int, int, int],
-):
-    """Draw a 3D-angled DJ turntable plinth, thick machined platter bevel, and stroboscopic dots."""
-    rx = int(card_size * 0.63)
-    tilt_y = 0.72
-    ry = int(rx * tilt_y)
+class _Turntable:
+    """Tek kameradan görülen 3B pikap. Birim: tabla yarıçapı; x sağa, y izleyiciye, z yukarı."""
 
-    # 1. 3D Angled Turntable Plinth (machined deck body underneath the platter)
-    pw_top = int(rx * 1.18)
-    pw_bot = int(rx * 1.30)
-    py_top = int(cy - ry * 1.16)
-    py_bot = int(cy + ry * 1.18)
-    # Front 3D thickness edge of plinth
-    draw.polygon(
-        [(cx - pw_bot, py_bot), (cx + pw_bot, py_bot), (cx + pw_bot, py_bot + 14), (cx - pw_bot, py_bot + 14)],
-        fill=(14, 15, 19, 255),
-        outline=(55, 60, 72, 160),
-    )
-    # Top deck surface of plinth
-    draw.polygon(
-        [(cx - pw_top, py_top), (cx + pw_top, py_top), (cx + pw_bot, py_bot), (cx - pw_bot, py_bot)],
-        fill=(24, 26, 32, 248),
-        outline=(68, 74, 88, 190),
-    )
-    # Recessed Start/Stop hardware button on bottom-left of plinth
-    bx, by = int(cx - pw_bot + 26), int(py_bot - 30)
-    draw.rectangle([bx, by, bx + 28, by + 16], fill=(16, 17, 22, 255), outline=(95, 102, 118, 220), width=1)
-    draw.rectangle([bx + 5, by + 5, bx + 11, by + 11], fill=(*accent, 235))
+    ELEV = 0.805  # kameranın yüksekliği (radyan)
+    DIST = 6.0
+    DISC_R = 0.94
+    LABEL_R = 0.64  # kapak resminin plak içindeki yarıçapı
+    PLATTER_Z = 0.085
+    PIVOT = (1.03, -0.80)
+    DOTS = 72
+    PHASES = 8
 
-    # 2. 3D Platter Sidewall Thickness (stacked bevel below ellipse)
-    for dz in range(11, 0, -2):
-        shade = 26 + (11 - dz) * 2
-        draw.ellipse(
-            [cx - rx, cy - ry + dz, cx + rx, cy + ry + dz],
-            fill=(shade, shade + 2, shade + 6, 255),
-            outline=(70, 75, 88, 180) if dz == 11 else None,
-        )
+    def __init__(self, cx: float, cy: float, radius: float):
+        self.cx, self.cy, self.radius = cx, cy, radius
+        self.tex = int(radius * 2.2)
+        self.light = self._make_light()
+        r, _ = _polar_grid(160)
+        self.shadow = _rgba(np.zeros((160, 160, 3)), np.clip((0.95 - r) / 0.35, 0.0, 1.0) ** 1.4)
+        r, _ = _polar_grid(self.tex)
+        self.edge = _rgba(np.full((*r.shape, 3), 6.0), _soft(0.995, r, 2.0 / self.tex))
+        self._rest = None
+        self.deck = self._make_deck()
+        self.platters = [self._make_platter(i / self.PHASES) for i in range(self.PHASES)]
+        glow_r, _ = _polar_grid(128)
+        self.glow = Image.fromarray((np.clip(1.0 - glow_r, 0.0, 1.0) ** 2.2 * 255).astype(np.uint8), "L")
 
-    # 3. Platter Top Face + Recessed Well
-    draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(20, 22, 28, 255), outline=(92, 98, 112, 220), width=2)
-    draw.ellipse([cx - rx + 12, cy - ry + 9, cx + rx - 12, cy + ry - 9], fill=(12, 13, 17, 255), outline=(48, 52, 62, 180), width=1)
+    # ---- kamera ----
+    def project(self, x, y, z=0.0, view=None):
+        cx, cy, radius, elev = view or (self.cx, self.cy, self.radius, self.ELEV)
+        k = self.DIST * radius / (self.DIST - (y * math.cos(elev) + z * math.sin(elev)))
+        return cx + x * k, cy + (y * math.sin(elev) - z * math.cos(elev)) * k
 
-    # 4. Rotating Stroboscopic Dots around 3D tilted rim
-    n_dots = 36
-    base_ang = t * 0.55
-    for i in range(n_dots):
-        ang = base_ang + (2.0 * math.pi * i) / n_dots
-        dx = cx + (rx - 6) * math.cos(ang)
-        dy = cy + (ry - 5) * math.sin(ang)
-        col = (*accent, 175) if (i % 3 == 0) else (175, 182, 198, 85)
-        draw.ellipse([dx - 2, dy - 1.5, dx + 2, dy + 1.5], fill=col)
+    @staticmethod
+    def _warp(img: Image.Image, quad, resample=Image.Resampling.BICUBIC):
+        """Map the image corners (TL, TR, BR, BL) to screen points; returns the image and its position."""
+        x0, y0 = math.floor(min(p[0] for p in quad)) - 1, math.floor(min(p[1] for p in quad)) - 1
+        x1, y1 = math.ceil(max(p[0] for p in quad)) + 1, math.ceil(max(p[1] for p in quad)) + 1
+        w, h = img.size
+        rows, rhs = [], []
+        for (sx, sy), (ix, iy) in zip(quad, ((0, 0), (w, 0), (w, h), (0, h))):
+            ox, oy = sx - x0, sy - y0
+            rows += [[ox, oy, 1, 0, 0, 0, -ix * ox, -ix * oy], [0, 0, 0, ox, oy, 1, -iy * ox, -iy * oy]]
+            rhs += [ix, iy]
+        coeffs = tuple(np.linalg.solve(np.array(rows, dtype=float), np.array(rhs, dtype=float)))
+        return img.transform((x1 - x0, y1 - y0), Image.Transform.PERSPECTIVE, coeffs, resample=resample), (x0, y0)
 
-    # 5. 3D Raised Chrome Spindle Pin
-    draw.line([(cx, cy + 2), (cx, cy - 8)], fill=(215, 222, 235, 255), width=4)
-    draw.ellipse([cx - 3, cy - 10, cx + 3, cy - 6], fill=(255, 255, 255, 255))
+    def _plane(self, img, cx, cy, z, half, tilt=0.0, view=None, deg=0.0, resample=Image.Resampling.BILINEAR):
+        """Draw a square texture lying on the scene, turned by `deg` and tilted towards the camera."""
+        a = math.radians(deg)
+        quad = []
+        for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            x, y = half * (dx * math.cos(a) - dy * math.sin(a)), half * (dx * math.sin(a) + dy * math.cos(a))
+            quad.append(self.project(cx + x, cy + y * math.cos(tilt), z + y * math.sin(tilt), view))
+        return self._warp(img, quad, resample)
 
+    # ---- dokular (bir kez üretilir) ----
+    def make_disc(self, cover: Image.Image) -> Image.Image:
+        """Black grooved record with the cover as a large label."""
+        n = self.tex
+        r, a = _polar_grid(n)
+        px = 2.0 / n
+        rng = np.random.default_rng(7)
+        noise = np.interp(r, np.linspace(0, 1, n // 5), rng.normal(size=n // 5))
+        tone = 15.0 + 4.5 * noise + 2.5 * np.sin(3 * a + r * 9.0)
+        for gap in (0.71, 0.79, 0.885):  # parça araları
+            tone -= 9.0 * np.exp(-((r - gap) / 0.006) ** 2)
+        tone = np.where(r > 0.955, 17.0, tone) + 46.0 * np.exp(-((r - 0.985) / 0.007) ** 2)
+        rgb = np.dstack([tone, tone, tone * 1.1 + 1.0])
+        side = int(round(n * self.LABEL_R))
+        art = np.zeros((n, n, 3))
+        o = (n - side) // 2
+        art[o:o + side, o:o + side] = np.asarray(cover.convert("RGB").resize((side, side), Image.Resampling.LANCZOS), dtype=float)
+        m = _soft(self.LABEL_R - 0.008, r, px)[..., None]
+        rgb = rgb * (1 - m) + art * m
+        rgb += 70.0 * (np.exp(-((r - self.LABEL_R) / 0.005) ** 2))[..., None]
+        return _rgba(rgb, _soft(0.995, r, px))
 
-def _paste_vinyl_record(
-    canvas: Image.Image,
-    vinyl_disc: Image.Image,
-    cx: float,
-    cy: float,
-    angle: float,
-    scale: float = 1.0,
-    alpha: float = 1.0,
-):
-    """Rotate, 3D-tilt, scale, and composite a Picture-Disc vinyl record onto the platter."""
-    alpha = max(0.0, min(1.0, float(alpha)))
-    if alpha <= 0.02:
-        return
-    rot = vinyl_disc.rotate(-angle, resample=Image.Resampling.BILINEAR, expand=False)
-    tilted = _tilt_perspective_rgba(rot, tilt_y=0.72, top_shrink=0.085)
-    if abs(scale - 1.0) > 0.005:
-        nw = max(24, int(round(tilted.width * scale)))
-        nh = max(24, int(round(tilted.height * scale)))
-        tilted = tilted.resize((nw, nh), Image.Resampling.BILINEAR)
-    if alpha < 0.99:
-        ra = tilted.getchannel("A").point(lambda px: int(px * alpha))
-        tilted.putalpha(ra)
-    px = int(round(cx - tilted.width / 2))
-    py = int(round(cy - tilted.height / 2))
-    canvas.alpha_composite(tilted, (px, py))
+    def _make_light(self) -> Image.Image:
+        """Işık yansıması: plak döner, bu katman sabit kalır."""
+        r, a = _polar_grid(self.tex)
+        lobe = np.abs(np.cos(a + 0.95))
+        rng = np.random.default_rng(3)
+        lines = np.interp(r, np.linspace(0, 1, self.tex // 4), rng.uniform(0.55, 1.0, size=self.tex // 4))
+        groove = (0.50 * lobe ** 26 + 0.16 * np.abs(np.cos(a + 0.45)) ** 60 + 0.05 * lobe ** 4) * lines
+        art = 0.13 * lobe ** 7
+        edge = _soft(self.LABEL_R, r, 2.0 / self.tex)
+        alpha = (groove * (1 - edge) + art * edge) * _soft(0.985, r, 2.0 / self.tex)
+        return _rgba(np.full((*r.shape, 3), (226.0, 233.0, 255.0)), alpha)
 
+    def _make_deck(self):
+        hw, y0, y1 = 1.22, -1.12, 1.16
+        u = self.radius * 2.0  # doku pikseli / birim
+        w, h = int(2 * hw * u), int((y1 - y0) * u)
+        rng = np.random.default_rng(11)
+        streaks = np.asarray(Image.fromarray(rng.normal(128, 40, (h, w // 70)).clip(0, 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=float) - 128.0
+        gx, gy = np.meshgrid(np.linspace(0, 1, w), np.linspace(0, 1, h))
+        tone = 40.0 + streaks * 0.07 + 26.0 * np.exp(-((gx * 0.8 + gy - 0.42) / 0.30) ** 2) - 14.0 * gy
+        dist = np.hypot((gx * 2 - 1) * hw, y0 + gy * (y1 - y0))
+        tone *= 1.0 - 0.62 * np.clip((1.11 - dist) / 0.10, 0.0, 1.0)  # tablanın çevresindeki gölge
+        img = Image.fromarray(np.dstack([tone, tone * 1.02, tone * 1.10]).clip(0, 255).astype(np.uint8), "RGB").convert("RGBA")
+        d = ImageDraw.Draw(img)
 
-def _draw_tonearm(
-    draw: ImageDraw.ImageDraw,
-    cx: float,
-    cy: float,
-    card_size: int,
-    t: float,
-    arm_park: float = 0.0,
-):
-    """Draw an authentic Technics-style 3D S-shaped tonearm, gimbal, counterweight, and angled headshell."""
-    rx = int(card_size * 0.63)
-    ry = int(rx * 0.72)
+        def box(x, y, hx, hy):
+            return [(x - hx + hw) * u, (y - hy - y0) * u, (x + hx + hw) * u, (y + hy - y0) * u]
 
-    # Gimbal pivot mounted on upper-right of 3D plinth
-    piv_x = cx + rx * 0.95
-    piv_y = cy - ry * 0.58
+        def knob(x, y, rad, tones):
+            for i, c in enumerate(tones):
+                k = rad * (1 - i * 0.16)
+                d.ellipse(box(x, y, k, k), fill=(c, c + 1, c + 5, 255))
+        knob(*self.PIVOT, 0.205, (12, 70, 44, 30, 36))
+        knob(-0.93, 0.67, 0.062, (12, 84, 58, 26))
+        d.rounded_rectangle(box(-1.06, 0.99, 0.095, 0.095), radius=0.025 * u, fill=(14, 15, 19, 255))
+        d.rounded_rectangle(box(-1.06, 0.985, 0.080, 0.080), radius=0.02 * u, fill=(92, 96, 106, 255))
+        d.rounded_rectangle(box(-1.06, 0.98, 0.070, 0.070), radius=0.018 * u, fill=(70, 73, 83, 255))
+        for x in (-0.885, -0.765):
+            d.rounded_rectangle(box(x, 1.045, 0.045, 0.034), radius=0.01 * u, fill=(16, 17, 21, 255))
+            d.rounded_rectangle(box(x, 1.040, 0.037, 0.026), radius=0.008 * u, fill=(62, 65, 74, 255))
+        d.rounded_rectangle(box(1.09, 0.78, 0.022, 0.27), radius=0.02 * u, fill=(10, 11, 14, 255))
+        for i in range(9):
+            y = 0.54 + i * 0.06
+            d.line([box(1.13, y, 0, 0)[:2], box(1.155 + 0.02 * (i == 4), y, 0, 0)[:2]], fill=(120, 125, 138, 255), width=2)
+        d.rounded_rectangle(box(1.09, 0.80, 0.062, 0.040), radius=0.012 * u, fill=(150, 155, 166, 255))
+        d.rectangle(box(1.09, 0.80, 0.062, 0.005), fill=(24, 25, 30, 255))
+        font = _load_font(int(0.075 * u), bold=True)
+        label = "SOUNDPAD STUDIO"
+        x, y = box(0.96, 1.055, 0, 0)[:2]
+        d.text((x - d.textlength(label, font=font), y - 0.045 * u), label, font=font, fill=(150, 156, 170, 255))
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([1, 1, w - 2, h - 2], radius=int(0.07 * u), fill=255)
+        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(rim).rounded_rectangle([2, 2, w - 3, h - 3], radius=int(0.07 * u), outline=(190, 198, 214, 120), width=3)
+        img.alpha_composite(rim)
+        img.putalpha(mask)
 
-    # Play tip on vinyl groove vs parked rest clip on plinth edge
-    play_x = cx + rx * 0.50
-    play_y = cy + ry * 0.36 + math.sin(t * 2.0) * 1.2
-    park_x = cx + rx * 1.10
-    park_y = cy + ry * 0.42
-    tip_x = play_x + (park_x - play_x) * arm_park
-    tip_y = play_y + (park_y - play_y) * arm_park
+        quad = [self.project(x, y) for x, y in ((-hw, y0), (hw, y0), (hw, y1), (-hw, y1))]
+        # Ön yüz ve yerdeki gölge, gövdeyle aynı katmanda
+        low = [self.project(x, y1, -0.15) for x in (hw, -hw)]
+        pad = int(self.radius * 0.28)
+        lx0, ly0 = int(min(p[0] for p in quad)) - pad, int(quad[0][1]) - pad
+        lx1, ly1 = int(max(p[0] for p in quad)) + pad, int(low[0][1]) + pad
+        ss = 2
+        layer = Image.new("RGBA", ((lx1 - lx0) * ss, (ly1 - ly0) * ss), (0, 0, 0, 0))
+        at = lambda p, dx=0, dy=0: ((p[0] - lx0 + dx) * ss, (p[1] - ly0 + dy) * ss)  # noqa: E731
+        ImageDraw.Draw(layer).polygon([at(quad[0], 10, 24), at(quad[1], -10, 24), at(low[0], 0, 14), at(low[1], 0, 14)], fill=(0, 0, 0, 190))
+        layer = layer.filter(ImageFilter.GaussianBlur(self.radius * 0.07 * ss))
+        ld = ImageDraw.Draw(layer)
+        inset = self.radius * 0.05
+        steps = 24
+        for i in range(steps):
+            f0, f1 = i / steps, (i + 1) / steps
+            c = int(58 - 40 * f0)
+            row = [(quad[3][0] + (low[1][0] - quad[3][0]) * f + inset, quad[3][1] - 3 + (low[1][1] - quad[3][1]) * f) for f in (f0, f1)]
+            right = [(quad[2][0] + (low[0][0] - quad[2][0]) * f - inset, yy) for f, (_, yy) in zip((f0, f1), row)]
+            ld.polygon([at(row[0]), at(right[0]), at(right[1]), at(row[1])], fill=(c, c + 1, c + 6, 255))
+        for x in (-0.95, 0.95):  # ayaklar
+            fx, fy = self.project(x, y1, -0.15)
+            ld.rounded_rectangle([*at((fx, fy), -24, -2), *at((fx, fy), 24, 9)], radius=8, fill=(9, 10, 12, 255))
+        top, pos = self._warp(img, quad)
+        layer = layer.reduce(ss)
+        layer.alpha_composite(top, (pos[0] - lx0, pos[1] - ly0))
+        return layer, (lx0, ly0)
 
-    # Tonearm rest clip on plinth
-    draw.rectangle([park_x - 5, park_y - 4, park_x + 7, park_y + 6], fill=(34, 38, 46, 255), outline=(120, 126, 140, 220), width=1)
+    def _make_platter(self, phase: float):
+        """Metal tabla: yan yüzünde dönen strobe noktaları, üstünde kauçuk mat."""
+        ss = 3
+        pts = [self.project(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 64)]
+        x0, y0 = int(min(p[0] for p in pts)) - 6, int(min(p[1] for p in pts)) - 24
+        x1, y1 = int(max(p[0] for p in pts)) + 6, int(max(p[1] for p in pts)) + 6
+        img = Image.new("RGBA", ((x1 - x0) * ss, (y1 - y0) * ss), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        at = lambda a, z, r=1.0: tuple((p - o) * ss for p, o in zip(self.project(r * math.cos(a), r * math.sin(a), z), (x0, y0)))  # noqa: E731
+        z1 = self.PLATTER_Z
+        n = 360
+        for i in range(n):
+            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1.4) / n
+            shine = 62 + 110 * max(0.0, math.cos(a0 - 2.1)) ** 10 + 70 * max(0.0, math.cos(a0 - 0.75)) ** 18
+            c = int(min(235, shine))
+            d.polygon([at(a0, 0), at(a1, 0), at(a1, z1), at(a0, z1)], fill=(c, c + 2, min(255, c + 8), 255))
+        step = 2 * math.pi / self.DOTS
+        for i in range(self.DOTS):
+            a = (i + phase) * step
+            if math.sin(a) < -0.15:
+                continue
+            for z, k in ((0.060, 0.30), (0.028, 0.20)):
+                d.polygon([at(a - step * k, z - 0.009), at(a + step * k, z - 0.009), at(a + step * k, z + 0.009), at(a - step * k, z + 0.009)], fill=(20, 21, 26, 255))
+        ring = [at(a, z1) for a in np.linspace(0, 2 * math.pi, 240)]
+        d.polygon(ring, fill=(120, 125, 136, 255))
+        for k, c in ((0.985, 92), (0.965, 14), (0.955, 22)):
+            d.polygon([at(a, z1, k) for a in np.linspace(0, 2 * math.pi, 240)], fill=(c, c + 1, c + 4, 255))
+        for k in np.linspace(0.16, 0.92, 14):
+            d.line([at(a, z1, k) for a in np.linspace(0, 2 * math.pi, 200)], fill=(33, 35, 41, 255), width=ss)
+        return img.reduce(ss), (x0, y0)
 
-    # Unit vector from pivot to tip & perpendicular normal
-    vx, vy = tip_x - piv_x, tip_y - piv_y
-    arm_len = max(1.0, math.hypot(vx, vy))
-    ux, uy = vx / arm_len, vy / arm_len
-    nx, ny = -uy, ux
+    # ---- kare çizimi ----
+    @staticmethod
+    def _put(canvas, layer, pos):
+        canvas.paste(layer, pos, layer)
 
-    # 1. Counterweight behind pivot
-    cw0_x, cw0_y = piv_x - ux * 16.0, piv_y - uy * 16.0
-    cw1_x, cw1_y = piv_x - ux * 42.0, piv_y - uy * 42.0
-    draw.line([(cw0_x + 3, cw0_y + 5), (cw1_x + 3, cw1_y + 5)], fill=(0, 0, 0, 135), width=14)
-    draw.line([(cw0_x, cw0_y), (cw1_x, cw1_y)], fill=(72, 76, 88, 255), width=13)
-    draw.line([(cw0_x - ux * 6, cw0_y - uy * 6), (cw0_x - ux * 20, cw0_y - uy * 20)], fill=(175, 182, 196, 255), width=13)
-    draw.line([(cw0_x - ux * 2, cw0_y - uy * 2), (cw1_x, cw1_y)], fill=(235, 240, 248, 160), width=2)
+    def draw_disc(self, canvas, disc, deg, x=0.0, y=0.0, z=0.0, tilt=0.0, view=None, light_deg=0.0):
+        top = z + self.PLATTER_Z + 0.02
+        if view is not None:
+            around, light = [], self._plane(self.light, x, y, top, self.DISC_R, tilt, view, light_deg)
+        elif (x, y, z, tilt) == (0.0, 0.0, 0.0, 0.0):  # duran plakta yalnızca yüzey değişir
+            if self._rest is None:
+                self._rest = self._around(x, y, z, tilt), self._plane(self.light, x, y, top, self.DISC_R)
+            around, light = self._rest
+        else:
+            around, light = self._around(x, y, z, tilt), self._plane(self.light, x, y, top, self.DISC_R, tilt)
+        for layer, pos in around:
+            self._put(canvas, layer, pos)
+        self._put(canvas, *self._plane(disc, x, y, top, self.DISC_R, tilt, view, deg, Image.Resampling.BICUBIC))
+        self._put(canvas, *light)
 
-    # 2. 3D Gimbal Housing Assembly
-    draw.ellipse([piv_x - 24, piv_y - 18, piv_x + 24, piv_y + 18], fill=(18, 20, 26, 255), outline=(88, 94, 108, 230), width=2)
-    draw.ellipse([piv_x - 16, piv_y - 12, piv_x + 16, piv_y + 12], fill=(42, 46, 56, 255), outline=(150, 158, 174, 220), width=1)
-    draw.rectangle([piv_x - 8, piv_y - 14, piv_x + 8, piv_y + 10], fill=(64, 70, 82, 255), outline=(200, 208, 222, 210), width=1)
-    draw.ellipse([piv_x - 4, piv_y - 6, piv_x + 4, piv_y + 2], fill=(255, 107, 43, 255))
+    def _around(self, x, y, z, tilt):
+        """Plağın tablaya düşen gölgesi ve kalınlığı."""
+        fade = 0.75 - min(0.5, z * 0.5)
+        shadow, pos = self._plane(self.shadow, x + 0.04 + z * 0.12, y + 0.04 + z * 0.35, self.PLATTER_Z, self.DISC_R * (1.06 + z * 0.25))
+        shadow.putalpha(shadow.getchannel("A").point(lambda v: int(v * fade)))
+        return (shadow, pos), self._plane(self.edge, x, y, z + self.PLATTER_Z + 0.002, self.DISC_R, tilt)
 
-    # 3. Smooth S-Shaped Brushed Chrome Tonearm Tube
-    pts = []
-    shadow_pts = []
-    steps = 18
-    lift_z = 4.0 + 7.0 * arm_park
-    for i in range(steps + 1):
-        s = i / float(steps)
-        # S-curve: swing gently right (+normal) then inward (-normal) toward headshell
-        s_off = math.sin(s * math.pi * 1.85) * 14.0 * (1.0 - 0.35 * s)
-        px = piv_x + vx * s + nx * s_off
-        py = piv_y + vy * s + ny * s_off - math.sin(s * math.pi) * 3.0
-        pts.append((px, py))
-        shadow_pts.append((px + 4, py + lift_z + 5))
+    def draw_deck(self, canvas, accent, glow: float, platter_deg: float):
+        g = int(self.radius * 3.4)
+        halo = self.glow.resize((g, g), Image.Resampling.BILINEAR).point(lambda v: int(v * (0.16 + 0.22 * glow)))
+        canvas.paste(Image.new("RGB", (g, g), accent), (int(self.cx - g / 2), int(self.cy - g / 2)), halo)
+        self._put(canvas, *self.deck)
+        step = 360.0 / self.DOTS
+        self._put(canvas, *self.platters[int(platter_deg % step / step * self.PHASES) % self.PHASES])
+        # Strobe lambası tablanın kenarına vuruyor
+        lx, ly = self.project(-0.90, 0.645, 0.05)
+        s = int(self.radius * 0.36)
+        spot = self.glow.resize((s, s), Image.Resampling.BILINEAR).point(lambda v: int(v * (0.55 + 0.45 * glow)))
+        canvas.paste(Image.new("RGB", (s, s), accent), (int(lx - s / 2), int(ly - s / 2)), spot)
 
-    draw.line(shadow_pts, fill=(0, 0, 0, 125), width=6, joint="curve")
-    draw.line(pts, fill=(148, 156, 170, 255), width=6, joint="curve")
-    draw.line([(x, y - 1) for (x, y) in pts], fill=(242, 246, 255, 220), width=2, joint="curve")
+    def draw_arm(self, canvas, progress: float, park: float):
+        """S kollu pikap kolu. progress: plak boyunca içe kayma, park: 0 plakta, 1 yerinde."""
+        ss, unit = 3, self.radius
+        px, py = self.PIVOT
+        base, length = math.hypot(px, py), 1.22
+        reach = 0.90 - 0.20 * progress
+        reach += (1.13 - reach) * _smoothstep(min(1.0, park * 1.6 - 0.6) if park > 0.375 else 0.0)
+        phi = math.acos((base ** 2 + length ** 2 - reach ** 2) / (2 * base * length))
+        ang = math.atan2(-py, -px) - phi
+        lift = 0.10 * _smoothstep(park * 2.5)
+        c, s = math.cos(ang), math.sin(ang)
+        x0, y0 = [int(v) for v in self.project(0.02, -1.25, 0.3)]
+        x1, y1 = [int(v) for v in self.project(1.40, 0.80)]
+        w, h = x1 - x0, y1 - y0
 
-    # 4. Angled DJ Headshell + Cartridge + Finger Lift
-    hx, hy = pts[-1]
-    # Angle headshell inward toward the spindle
-    ang_h = math.atan2(vy, vx) + 0.38
-    hux, huy = math.cos(ang_h), math.sin(ang_h)
-    hnx, hny = -huy, hux
-    c0x, c0y = hx, hy
-    c1x, c1y = hx + hux * 22.0, hy + huy * 22.0
-    draw.line([(c0x + 3, c0y + lift_z + 4), (c1x + 3, c1y + lift_z + 4)], fill=(0, 0, 0, 130), width=10)
-    draw.line([(c0x, c0y), (c1x, c1y)], fill=(28, 30, 36, 255), width=10)
-    draw.line([(c0x + hux * 3, c0y + huy * 3), (c1x - hux * 2, c1y - huy * 2)], fill=(75, 82, 96, 255), width=6)
-    # Finger lift wire on outer side
-    fl_x, fl_y = hx + hux * 10.0 - hnx * 9.0, hy + huy * 10.0 - hny * 9.0
-    draw.line([(hx + hux * 10.0, hy + huy * 10.0), (fl_x, fl_y)], fill=(220, 226, 238, 240), width=2)
-    # Glowing stylus needle indicator
-    draw.ellipse([c1x - 3, c1y - 3, c1x + 3, c1y + 3], fill=(255, 107, 43, 255))
+        def pt(along, side, z):
+            x, y = px + c * along - s * side, py + s * along + c * side
+            return tuple((p - o) * ss for p, o in zip(self.project(x, y, z), (x0, y0)))
+
+        def height(along):
+            return 0.17 + (0.135 - 0.17) * max(0.0, along) / length + lift * max(0.0, along) / length
+
+        tube_end = length - 0.17
+        spine = [(tube_end * i / 28, 0.055 * math.sin(2 * math.pi * i / 28) * (1 - 0.3 * i / 28)) for i in range(29)]
+        # Kafa, oluğa teğet olacak şekilde içe açılı
+        head = [(tube_end, 0.0), (length + 0.015, 0.075)]
+        shadow = Image.new("L", (w * ss, h * ss), 0)
+        sd = ImageDraw.Draw(shadow)
+        ground = 0.10
+        off = 0.05 + lift * 0.5
+        sd.line([pt(a + off * 0.3, b - off, ground) for a, b in spine], fill=150, width=int(0.035 * unit * ss), joint="curve")
+        sd.line([pt(a + off * 0.3, b - off, ground) for a, b in head], fill=170, width=int(0.085 * unit * ss))
+        shadow = shadow.reduce(ss).filter(ImageFilter.GaussianBlur(2.5 + lift * 25))
+        canvas.paste(Image.new("RGB", (w, h), (0, 0, 0)), (x0, y0), shadow)
+
+        arm = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+        d = ImageDraw.Draw(arm)
+
+        def rod(a0, a1, width, tones, z=0.17):
+            """Silindir: üst üste daralan çizgilerle yuvarlak yüzey."""
+            for share, shift, tone in tones:
+                d.line([pt(a0, shift * width, z), pt(a1, shift * width, z)], fill=(tone, min(255, tone + 2), min(255, tone + 8), 255), width=max(1, int(width * share * unit * ss)))
+        metal = ((1.0, 0.0, 40), (0.82, -0.04, 96), (0.5, 0.10, 168), (0.18, 0.18, 238))
+        dark = ((1.0, 0.0, 16), (0.84, 0.0, 44), (0.45, 0.12, 78), (0.14, 0.20, 168))
+        rest = self.project(1.03, 0.36)  # kol dayanağı
+        rx, ry = (rest[0] - x0) * ss, (rest[1] - y0) * ss
+        d.rounded_rectangle([rx - 11 * ss, ry - 15 * ss, rx + 11 * ss, ry + 2 * ss], radius=3 * ss, fill=(22, 23, 28, 255))
+        d.rounded_rectangle([rx - 8 * ss, ry - 15 * ss, rx + 8 * ss, ry - 10 * ss], radius=2 * ss, fill=(86, 90, 100, 255))
+        for width, tone in ((0.170, 18), (0.150, 46), (0.060, 84)):  # milin gövdesi
+            d.line([pt(0.0, 0.0, 0.0), pt(0.0, 0.0, 0.17)], fill=(tone, tone + 1, tone + 5, 255), width=int(width * unit * ss))
+        rod(-0.12, 0.0, 0.055, metal)
+        rod(-0.30, -0.12, 0.150, dark)
+        rod(-0.17, -0.145, 0.152, metal)
+        line = [pt(a, b, height(a)) for a, b in spine]
+        for width, shift, tone in ((0.040, 0, 34), (0.032, 0, 118), (0.019, -0.006, 188), (0.007, -0.010, 250)):
+            d.line([(x + shift * unit * ss, y + shift * unit * ss) for x, y in line], fill=(tone, min(255, tone + 2), min(255, tone + 7), 255), width=max(1, int(width * unit * ss)), joint="curve")
+        gx, gy = pt(0.0, 0.0, 0.17)
+        for k, tone in ((0.092, 20), (0.080, 78), (0.062, 40), (0.030, 190), (0.022, 120)):
+            d.ellipse([gx - k * unit * ss, gy - k * 0.78 * unit * ss, gx + k * unit * ss, gy + k * 0.78 * unit * ss], fill=(tone, tone + 1, tone + 6, 255))
+        hz = height(length)
+        (a0, b0), (a1, b1) = head
+        for width, tone, z in ((0.098, 12, hz - 0.02), (0.090, 58, hz), (0.066, 34, hz)):
+            d.line([pt(a0, b0, z), pt(a1, b1, z)], fill=(tone, tone + 1, tone + 5, 255), width=int(width * unit * ss))
+        d.line([pt(a0 - 0.02, b0 - 0.004, hz), pt(a0 + 0.03, b0 + 0.012, hz)], fill=(205, 210, 222, 255), width=int(0.05 * unit * ss))
+        d.line([pt(a0 + 0.10, b0 - 0.005, hz), pt(a0 + 0.12, b0 - 0.085, hz + 0.02)], fill=(225, 230, 240, 255), width=int(0.012 * unit * ss))
+        d.line([pt(a1 - 0.03, b1 - 0.045, hz), pt(a1 - 0.005, b1 + 0.03, hz)], fill=(255, 107, 43, 255), width=int(0.020 * unit * ss))
+        arm = arm.reduce(ss)
+        canvas.paste(arm, (x0, y0), arm)
+
+    def draw(self, canvas, accent, glow, platter_deg, discs, degs, swap, progress):
+        """swap: 0 ilk plak yerinde, 1 ikinci plak yerinde; arası plak değişimi."""
+        def part(a, b):
+            return _smoothstep((swap - a) / (b - a))
+        self.draw_deck(canvas, accent, glow, platter_deg)
+        sx, sy = self.project(0, 0, self.PLATTER_Z + 0.05)
+        pin = self.radius * 0.019
+
+        def spindle():
+            d = ImageDraw.Draw(canvas)
+            bx, by = self.project(0, 0, self.PLATTER_Z)
+            d.line([(bx, by), (sx, sy)], fill=(150, 155, 168), width=int(pin * 1.9))
+            d.ellipse([sx - pin, sy - pin * 0.8, sx + pin, sy + pin * 0.8], fill=(236, 240, 248))
+        up, out = part(0.12, 0.42), part(0.24, 0.60)
+        inn, down = part(0.42, 0.78), part(0.60, 0.88)
+        spindle()
+        if out < 1.0:
+            self.draw_disc(canvas, discs[0], degs[0], x=-2.7 * out, z=0.55 * up, tilt=-0.45 * up)
+        if inn > 0.0:
+            self.draw_disc(canvas, discs[1], degs[1], y=-3.3 * (1 - inn), z=1.0 * (1 - down), tilt=0.55 * (1 - down))
+        if up == 0.0 or down == 1.0:
+            spindle()
+        self.draw_arm(canvas, progress, part(0.0, 0.20) - part(0.84, 1.0))
 
 
 def _draw_led_spectrum(
@@ -718,46 +823,6 @@ def _find_transition_markers(keyframes: list[dict], duration: float, has_b: bool
     return markers[:8]
 
 
-def _paste_cover_coin_flip(
-    canvas: Image.Image,
-    cover_card: Image.Image,
-    vinyl_disc: Image.Image,
-    cx: float,
-    cy: float,
-    scale_y: float,
-    x_squeeze: float,
-    vinyl_angle: float,
-    vinyl_offset_x: float,
-    shade: float = 1.0,
-):
-    """Composite a spinning vinyl + 3D Y-axis coin-flipped cover card onto canvas."""
-    x_squeeze = max(0.025, min(1.0, float(x_squeeze)))
-    scale_y = max(0.05, float(scale_y))
-
-    # 1. Vinyl peeking out from behind the sleeve (squeezes horizontally with the coin)
-    if abs(vinyl_offset_x) > 1.0 and x_squeeze > 0.12:
-        v_h = max(16, int(round(vinyl_disc.height * scale_y)))
-        v_w = max(6, int(round(vinyl_disc.width * scale_y * x_squeeze)))
-        v_rot = vinyl_disc.rotate(-vinyl_angle, resample=Image.Resampling.BILINEAR, expand=False)
-        v_scaled = v_rot.resize((v_w, v_h), Image.Resampling.BILINEAR)
-        if shade < 0.99:
-            v_scaled = ImageEnhance.Brightness(v_scaled).enhance(shade)
-        vx = int(round(cx + vinyl_offset_x * scale_y * x_squeeze - v_scaled.width / 2))
-        vy = int(round(cy - v_scaled.height / 2))
-        canvas.alpha_composite(v_scaled, (vx, vy))
-
-    # 2. Cover sleeve card (3D coin flip squeeze on X-axis)
-    c_h = max(16, int(round(cover_card.height * scale_y)))
-    c_w = max(6, int(round(cover_card.width * scale_y * x_squeeze)))
-    c_scaled = cover_card.resize((c_w, c_h), Image.Resampling.BILINEAR)
-    if shade < 0.99:
-        c_scaled = ImageEnhance.Brightness(c_scaled).enhance(shade)
-
-    px = int(round(cx - c_scaled.width / 2))
-    py = int(round(cy - c_scaled.height / 2))
-    canvas.alpha_composite(c_scaled, (px, py))
-
-
 def _draw_crossfader_rail(
     draw: ImageDraw.ImageDraw,
     x0: int,
@@ -876,8 +941,11 @@ def render_mix_video(
 
     card_size = 360 if aspect_norm == "landscape" else 430
 
-    vinyl_a = _prepare_vinyl_disc(img_a, int(card_size * 1.16))
-    vinyl_b = _prepare_vinyl_disc(img_b, int(card_size * 1.16)) if has_b else vinyl_a
+    center_x = width * 0.5
+    cover_x = (width * 0.245) if aspect_norm == "landscape" else center_x
+    cover_y = (height * 0.49) if aspect_norm == "landscape" else (height * 0.325)
+    table = _Turntable(cover_x, cover_y, card_size * (0.53 if aspect_norm == "landscape" else 0.56))
+    discs = [table.make_disc(img_a), table.make_disc(img_b) if has_b else None]
 
     font_badge = _load_font(18 if aspect_norm == "landscape" else 20, bold=True)
     font_title = _load_font(42 if aspect_norm == "landscape" else 40, bold=True)
@@ -886,8 +954,7 @@ def render_mix_video(
     font_mono = _load_font(17 if aspect_norm == "landscape" else 19, bold=True)
 
     logo_mini = _load_studio_logo(30 if aspect_norm == "landscape" else 32)
-    logo_outro = _load_studio_logo(156 if aspect_norm == "landscape" else 184)
-    outro_sec = 2.5
+    outro_sec = 3.6
     outro_frames = int(round(outro_sec * fps))
 
     markers = _find_transition_markers(keyframes, duration, has_b)
@@ -937,11 +1004,12 @@ def render_mix_video(
         ])
     proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-    center_x = width * 0.5
-    cover_x = (width * 0.245) if aspect_norm == "landscape" else center_x
-    cover_y = (height * 0.46) if aspect_norm == "landscape" else (height * 0.325)
     cf_display = 0.0
     cf_max_step = 1.0 / (2.8 * float(fps))
+    swap = 0.0  # plak değişimi kendi hızında ilerler: crossfader ortada kalsa da tabla boş kalmaz
+    disc_degs = [0.0, 0.0]
+    platter_deg = 0.0
+    track_frames = 0
 
     last_main_rgb = None
     try:
@@ -973,7 +1041,7 @@ def render_mix_video(
             else:
                 frame = Image.blend(bg_a, bg_b, cf_eased)
 
-            canvas = frame.convert("RGBA")
+            canvas = frame  # RGB: PIL saydam çizgileri yalnızca RGB tuvalde karıştırır
             draw = ImageDraw.Draw(canvas, "RGBA")
 
             # 2. Top Hardware Telemetry Header (Zero floating pills)
@@ -981,7 +1049,7 @@ def render_mix_video(
             accent_now = _lerp_color(accent_a, accent_b, cf_eased)
             margin_x = 56 if aspect_norm == "landscape" else 44
             top_y = 26 if aspect_norm == "landscape" else 46
-            canvas.alpha_composite(logo_mini, (margin_x, top_y))
+            canvas.paste(logo_mini, (margin_x, top_y), logo_mini)
             brand_txt = "SOUNDPAD STUDIO  //  LIVE MIX"
             draw.text((margin_x + logo_mini.width + 10, top_y + 5), brand_txt, font=font_badge, fill=(228, 232, 240, 245))
 
@@ -1022,42 +1090,27 @@ def render_mix_video(
                     draw.text((margin_x, hk_y), "▸", font=font_sub, fill=(255, 107, 43, a_txt))
                     draw.text((margin_x + 20, hk_y), hk_txt, font=font_sub, fill=(238, 242, 248, a_txt))
 
-            # 3. Turntable Platter + Picture-Disc Vinyl + Lift & Swap Transition + Tonearm
-            _draw_platter_base(draw, cover_x, cover_y, card_size, t, accent_now)
-            pulse = 1.0 + bass_val * 0.032
-            vinyl_deg = (t * 44.0) % 360.0
-
-            if not has_b or cf_eased <= 0.01:
-                _paste_vinyl_record(canvas, vinyl_a, cover_x, cover_y, vinyl_deg, scale=pulse, alpha=1.0)
-                arm_park = 0.0
-            elif cf_eased >= 0.99:
-                _paste_vinyl_record(canvas, vinyl_b, cover_x, cover_y, vinyl_deg + 35.0, scale=pulse, alpha=1.0)
-                arm_park = 0.0
-            else:
-                if cf_eased < 0.5:
-                    p = _smoothstep(cf_eased * 2.0)
-                    arm_park = _smoothstep(min(1.0, cf_eased * 4.5))
-                    lift_scale = pulse * (1.0 + 0.07 * math.sin(p * math.pi))
-                    dx = -p * 340.0
-                    dy = -p * 110.0
-                    alpha = max(0.0, 1.0 - max(0.0, (p - 0.50) / 0.50))
-                    _paste_vinyl_record(canvas, vinyl_a, cover_x + dx, cover_y + dy, vinyl_deg, scale=lift_scale, alpha=alpha)
-                else:
-                    p = _smoothstep((cf_eased - 0.5) * 2.0)
-                    arm_park = _smoothstep(min(1.0, (1.0 - cf_eased) * 4.5))
-                    drop_scale = pulse * (1.0 + 0.07 * (1.0 - p))
-                    dx = (1.0 - p) * 340.0
-                    dy = -(1.0 - p) * 110.0
-                    alpha = min(1.0, p / 0.40)
-                    _paste_vinyl_record(canvas, vinyl_b, cover_x + dx, cover_y + dy, vinyl_deg + 35.0, scale=drop_scale, alpha=alpha)
-
-            _draw_tonearm(draw, cover_x, cover_y, card_size, t, arm_park=arm_park)
+            # 3. Turntable: the record swap follows the crossfader's side, the arm follows the track
+            side_b = has_b and cf_eased > 0.5
+            if f_idx == 0:
+                swap = 1.0 if side_b else 0.0
+            before = swap
+            swap = min(1.0, swap + 1.0 / (2.0 * fps)) if side_b else max(0.0, swap - 1.0 / (2.0 * fps))
+            if (before < 0.5) != (swap < 0.5):
+                track_frames = 0
+            track_frames += 1
+            spin = 115.0 / fps * _smoothstep((f_idx + 1) / (0.9 * fps))
+            platter_deg += spin
+            disc_degs[0] += spin * (1.0 - 0.75 * _smoothstep(swap / 0.5))
+            disc_degs[1] += spin * (1.0 - 0.75 * _smoothstep((1.0 - swap) / 0.5))
+            needle = min(1.0, track_frames / max(1.0, total_frames * (0.6 if has_b else 1.0)))
+            table.draw(canvas, accent_now, bass_val, platter_deg, discs, disc_degs, swap, needle)
 
             cur_a_t = snap.get("a_title") or a_title
             cur_a_ar = snap.get("a_artist") or a_artist
             cur_b_t = snap.get("b_title") or b_title
             cur_b_ar = snap.get("b_artist") or b_artist
-            if cf_eased < 0.5 or not has_b:
+            if swap < 0.5:
                 show_t, show_ar = cur_a_t, cur_a_ar
                 deck_lbl = "DECK A"
                 deck_col = accent_a
@@ -1154,78 +1207,64 @@ def render_mix_video(
             rw = draw.textlength(t_right, font=font_mono)
             draw.text((bar_x1 - rw, bar_y + 12), t_right, font=font_mono, fill=(175, 184, 200, 225))
 
-            main_rgb = canvas.convert("RGB")
-            last_main_rgb = main_rgb
-            proc.stdin.write(main_rgb.tobytes())
+            last_main_rgb = canvas
+            proc.stdin.write(canvas.tobytes())
 
             if progress_cb and (f_idx % 15 == 0 or f_idx == total_frames - 1):
                 pct = 0.15 + 0.72 * ((f_idx + 1) / float(total_frames))
                 progress_cb(pct, f"Video işleniyor ({int(pct * 100)}%)...")
 
-        # 7. Branded Outro CTA Card with Smooth Cross-Dissolve, Logo Zoom-In & Slide-Up
-        outro_bg = bg_b.copy() if has_b else bg_a.copy()
-        cy_logo = int(height * (0.34 if aspect_norm == "landscape" else 0.33))
-        h1 = "MIXED WITH SOUNDPAD STUDIO"
-        pill_os = "FREE & OPEN SOURCE  •  GPL-3.0"
-        url_txt = "soundpad-studio.github.io"
-        plat_txt = "macOS  •  Windows  •  Linux"
-
+        # 7. Outro: çalan plak kameraya döner, yavaşlar ve etiketi logoya dönüşür
+        outro_bg = bg_b if swap >= 0.5 and has_b else bg_a
+        last_i = 1 if swap >= 0.5 else 0
+        logo = _load_studio_logo(600)
+        label = Image.new("RGB", logo.size, logo.getpixel((300, 60))[:3])
+        label.paste(logo.crop((72, 72, 528, 528)), (72, 72))  # yalnızca tuşlar: karenin kenarı yuvarlak etikette görünmesin
+        logo_disc = table.make_disc(label)
+        wide = aspect_norm == "landscape"
+        end_view = (width * 0.27, height * 0.5, 214.0, math.pi / 2) if wide else (center_x, height * 0.34, 252.0, math.pi / 2)
+        start_view = (table.cx, table.cy, table.radius, table.ELEV)
+        lines = [
+            ("Mixed with", _load_font(26 if wide else 30), (168, 176, 192), 0),
+            ("Soundpad Studio", _load_font(66 if wide else 72, bold=True), (250, 251, 255), 44),
+            ("soundpad-studio.github.io", _load_font(30 if wide else 34, bold=True), (6, 20, 14), 168),
+            ("Free and open source for macOS, Windows and Linux", _load_font(20 if wide else 22), (168, 176, 192), 256),
+        ]
+        text_y = height * 0.5 - 140 if wide else height * 0.575
+        turn_frames = 1.5 * fps
+        deg0 = disc_degs[last_i] % 360.0
         for oi in range(outro_frames):
             if cancel_event is not None and cancel_event.is_set():
                 proc.kill()
                 raise RuntimeError("Video export cancelled")
+            p = min(1.0, (oi + 1) / turn_frames)
+            move = _smoothstep(p)
+            canvas = outro_bg.copy()
+            if last_main_rgb is not None and oi < 0.6 * fps:
+                canvas = Image.blend(last_main_rgb, canvas, _smoothstep((oi + 1) / (0.6 * fps)))
+            glow_px = int(end_view[2] * 4.2 * (0.4 + 0.6 * move))
+            halo = table.glow.resize((glow_px, glow_px)).point(lambda v, k=0.34 * move: int(v * k))
+            view = tuple(a + (b - a) * move for a, b in zip(start_view, end_view))
+            canvas.paste(Image.new("RGB", halo.size, (34, 211, 138)), (int(view[0] - glow_px / 2), int(view[1] - glow_px / 2)), halo)
+            # Yavaşlayarak tam dik konumda durur
+            deg = 360.0 - (360.0 - deg0) * (1.0 - p) ** 2
+            face = Image.blend(discs[last_i], logo_disc, _smoothstep((p - 0.15) / 0.5))
+            table.draw_disc(canvas, face, deg, view=view, light_deg=-70.0 * _smoothstep((oi - 0.5 * fps) / (2.4 * fps)))
 
-            # Smooth 0.67s (20 frames) entrance easing
-            p_in = min(1.0, (oi + 1) / 20.0)
-            ease = _smoothstep(p_in)
-            # Subtle spring overshoot on logo scale (0.68 -> 1.04 -> 1.0)
-            if p_in < 0.75:
-                l_scale = 0.68 + 0.36 * _smoothstep(p_in / 0.75)
-            else:
-                l_scale = 1.04 - 0.04 * _smoothstep((p_in - 0.75) / 0.25)
-
-            if last_main_rgb is not None and ease < 0.99:
-                base_frame = Image.blend(last_main_rgb, outro_bg, ease)
-            else:
-                base_frame = outro_bg.copy()
-
-            ocanvas = base_frame.convert("RGBA")
-            odraw = ImageDraw.Draw(ocanvas)
-
-            # Scaled & faded Logo
-            lsz = max(24, int(round(logo_outro.width * l_scale)))
-            l_img = logo_outro.resize((lsz, lsz), Image.Resampling.BILINEAR)
-            if ease < 0.99:
-                la = l_img.getchannel("A").point(lambda px: int(px * ease))
-                l_img.putalpha(la)
-            ocanvas.alpha_composite(l_img, (int(center_x - lsz / 2), cy_logo - lsz // 2))
-
-            # Slide-up text & CTA pill
-            slide_y = int(round((1.0 - ease) * 34.0))
-            txt_a = int(round(255 * ease))
-            h1_w = odraw.textlength(h1, font=font_title)
-            odraw.text((center_x - h1_w / 2, cy_logo + logo_outro.height // 2 + 28 + slide_y), h1, font=font_title, fill=(255, 255, 255, txt_a))
-
-            pos_w = int(odraw.textlength(pill_os, font=font_badge)) + 44
-            pos_y = cy_logo + logo_outro.height // 2 + 88 + slide_y
-            pulse_glow = 0.5 + 0.5 * math.sin(oi * 0.22)
-            px0_o = int(center_x - pos_w / 2)
-            odraw.rectangle(
-                [px0_o, pos_y, px0_o + pos_w, pos_y + 36],
-                fill=(22, 24, 30, int(round(220 * ease))),
-                outline=(34, 211, 138, int(round((140 + 80 * pulse_glow) * ease))),
-                width=2,
-            )
-            odraw.rectangle([px0_o + 12, pos_y + 13, px0_o + 20, pos_y + 21], fill=(34, 211, 138, txt_a))
-            odraw.text((px0_o + 30, pos_y + 7), pill_os, font=font_badge, fill=(240, 253, 244, txt_a))
-
-            uw = odraw.textlength(url_txt, font=font_artist)
-            odraw.text((center_x - uw / 2, pos_y + 58), url_txt, font=font_artist, fill=(34, 211, 238, txt_a))
-
-            plw = odraw.textlength(plat_txt, font=font_sub)
-            odraw.text((center_x - plw / 2, pos_y + 102), plat_txt, font=font_sub, fill=(196, 206, 224, int(round(225 * ease))))
-
-            proc.stdin.write(ocanvas.convert("RGB").tobytes())
+            odraw = ImageDraw.Draw(canvas, "RGBA")
+            for li, (txt, font, col, dy) in enumerate(lines):
+                show = _smoothstep((oi - (0.95 + 0.14 * li) * fps) / (0.45 * fps))
+                if show <= 0.0:
+                    continue
+                tw = odraw.textlength(txt, font=font)
+                tx = width * 0.48 if wide else center_x - tw / 2
+                ty = text_y + dy + (1.0 - show) * 22
+                if li == 2:  # adres: yeşil tuş
+                    px0 = tx if wide else tx - 26
+                    odraw.rounded_rectangle([px0, ty - 14, px0 + tw + 52, ty + font.size + 18], radius=14, fill=(34, 211, 138, int(255 * show)))
+                    tx = px0 + 26
+                odraw.text((tx, ty), txt, font=font, fill=(*col, int(255 * show)))
+            proc.stdin.write(canvas.tobytes())
         if progress_cb:
             progress_cb(0.95, "Outro & MP4 paketleniyor...")
 

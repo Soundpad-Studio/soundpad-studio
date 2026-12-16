@@ -26,6 +26,7 @@
 - **Auto-Mix with Shuffle:** No longer fails on start.
 - **Open last video:** The button opens the file again, and failures are written to the engine log.
 - **macOS app icon:** The app shows its icon again and it now matches the logo, also in the downloadable package.
+- **New look for mix videos:** The turntable is now a real 3D scene with a brushed deck, a black record with the cover on its label, shadows, fixed light reflections and an arm that moves inward with the song. Records are swapped by lifting them off the platter. The video ends with the record turning into the Soundpad Studio logo and the website address.
 - **Clean recordings folder:** `SoundpadStudio_Mixes` now shows only audio and video files. Transition data moved to a hidden subfolder, also for older recordings, and videos no longer come with a caption text file.
 - **macOS app outside `~/soundpad`:** The app finds its engine next to itself or in the folder it was installed from, then in `~/soundpad`. If it finds none, it tells you what to do instead of waiting forever.
 - **Release package:** Includes the video exporter, the OBS overlay and the remaining runtime files.
@@ -53,6 +54,7 @@
 - **Karıştırma açıkken Auto-Mix:** Artık başlarken hata vermiyor.
 - **Son videoyu aç:** Düğme dosyayı yeniden açıyor, hatalar motor loguna yazılıyor.
 - **macOS uygulama ikonu:** Uygulama ikonu yeniden görünüyor ve artık logoyla aynı, indirilen pakette de.
+- **Mix videolarına yeni görünüm:** Pikap artık gerçek bir 3B sahne: fırçalı metal gövde, etiketinde kapak olan siyah plak, gölgeler, sabit duran ışık yansıması ve şarkıyla birlikte içe kayan kol. Plaklar tabladan kaldırılarak değişiyor. Video sonunda plak Soundpad Studio logosuna dönüşüyor ve site adresi çıkıyor.
 - **Temiz kayıt klasörü:** `SoundpadStudio_Mixes` artık yalnızca ses ve video dosyalarını gösteriyor. Geçiş verisi gizli bir alt klasöre taşındı, eski kayıtlarınki de. Videonun yanına açıklama metni dosyası konmuyor.
 - **macOS uygulaması `~/soundpad` dışında da çalışıyor:** Uygulama motoru kendi yanında ya da kurulduğu klasörde, sonra `~/soundpad` içinde arıyor. Bulamazsa sonsuza kadar beklemek yerine ne yapman gerektiğini yazıyor.
 - **Release paketi:** Video dışa aktarıcı, OBS overlay ve eksik kalan diğer çalışma dosyaları pakette.

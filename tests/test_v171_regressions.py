@@ -171,6 +171,24 @@ class EngineRegressionTests(unittest.TestCase):
             self.assertIn(f"## v{eng.APP_VERSION} ", f.read())
 
 
+class MixVideoTurntableTests(unittest.TestCase):
+    def test_record_swap_and_needle(self):
+        from PIL import Image
+        import mix_video_exporter as mve
+        table = mve._Turntable(200, 160, 110)
+        discs = [table.make_disc(Image.new("RGB", (64, 64), c)) for c in ((250, 0, 0), (0, 0, 250))]
+
+        def label(swap, progress=0.0):  # etiketin mile değmeyen bir noktası
+            canvas = Image.new("RGB", (400, 400))
+            table.draw(canvas, (34, 211, 138), 0.5, 10.0, discs, [0.0, 0.0], swap, progress)
+            return canvas.getpixel((170, 160)), canvas.tobytes()
+        (r, _, b), start = label(0.0)
+        self.assertGreater(r, b)
+        (r, _, b), _ = label(1.0)
+        self.assertGreater(b, r)
+        self.assertNotEqual(start, label(0.0, 1.0)[1])  # iğne şarkı boyunca içe kayar
+
+
 class RecordingSafetyTests(unittest.TestCase):
     """İçinde ses olan kayıt hiçbir hatada silinmez."""
 
