@@ -2,7 +2,7 @@
 
 > **Dil:** [English Guide (USER_GUIDE.md)](USER_GUIDE.md) | **Türkçe**
 
-**Soundpad Studio v1.7.1** için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
+**Soundpad Studio v1.7.2** için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
 
 ---
 
@@ -95,6 +95,7 @@ Müzik panelinin **en üst solunda** iki mod arasında tek tıkla geçebilirsin:
    - **3D Yazı-Tura Kapak Geçişi:** Crossfader Deck A'dan Deck B'ye geçerken albüm kapağı dönen vinil plakla birlikte 180° döner ve bas vuruşuna göre nefes alır.
    - **48 Bant FFT Spektrum:** Gerçek sesten üretilen canlı ekolayzır ve geçiş noktası işaretli cam HUD paneli.
 4. Hazır olunca yeşil **`▶`** butonuyla MP4 videoyu direkt aç, ya da **`📁 Klasör`** ile `~/Music/SoundpadStudio_Mixes/` klasörüne git.
+5. **Tek şarkıyı efektleriyle** dışa aktarmak için şarkıyı çal, efektleri seç ve **Canlı Şarkı FX** bölümünde **`WAV`**, **`MP3`**, **`9:16`** ya da **`16:9`** düğmesine bas. Şarkının tamamı arka planda işlenir. Dosyada pitch hızı da değiştirir: slowed yavaşlar, nightcore hızlanır.
 
 ---
 

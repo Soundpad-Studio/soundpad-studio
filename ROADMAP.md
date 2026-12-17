@@ -30,7 +30,7 @@ Want to help shape or build something below? Check [CONTRIBUTING.md](CONTRIBUTIN
 
 ---
 
-## Next: v1.7.2
+## Next: v1.7.3
 
 - [ ] **Document the local token limit:** State in `SECURITY.md` that any program on the same computer can get a session through `GET /`.
 - [ ] **Temporary chat FX:** When an FX triggered from chat ends, it must not undo a mic preset the streamer picked in the meantime.

@@ -318,7 +318,7 @@
     <div class="logo"><svg class="i" aria-hidden="true"><use href="#i-soundwave"/></svg></div>
     <div class="grow" style="flex-basis:260px">
       <div class="row"><span class="name">byk1lla Soundpad Studio</span>
-        <button id="verBadge" class="ver" onclick="openPatchNotes()" data-tr-title="Yama notları" title="Patch notes">v1.7.1 • Notes</button>
+        <button id="verBadge" class="ver" onclick="openPatchNotes()" data-tr-title="Yama notları" title="Patch notes">v1.7.2 • Notes</button>
         <button id="updBadge" class="pill green hide" onclick="openSettings('system')"></button></div>
       <div class="row mut" style="gap:6px;margin-top:3px;font-size:11px"><span id="connDot" class="dot orange"></span><span id="statusText" role="status">Connecting to audio engine...</span></div>
     </div>
@@ -504,6 +504,13 @@
 
     <section class="sec t- purple col" style="gap:10px">
       <div class="row"><span class="tint"><svg class="i" aria-hidden="true"><use href="#i-soundwave"/></svg></span><span class="lbl grow" data-tr="CANLI ŞARKI FX (PITCH • REVERB • BASS • 8D)">LIVE MUSIC FX (PITCH • REVERB • BASS • 8D)</span><button class="s" onclick="api('music_preset',{preset:'clean'})"><svg class="i" aria-hidden="true"><use href="#i-arrow-counterclockwise"/></svg><span data-tr="FX Sıfırla">Reset FX</span></button></div>
+      <div class="row" id="fxExport">
+        <span class="t12 b" data-tr="Bu şarkıyı efektleriyle dışa aktar:">Export this song with its effects:</span>
+        <button class="s" data-fmt="wav">WAV</button><button class="s" data-fmt="mp3">MP3</button><button class="s" data-fmt="vertical"><svg class="i" aria-hidden="true"><use href="#i-film"/></svg><span>9:16</span></button><button class="s" data-fmt="landscape"><svg class="i" aria-hidden="true"><use href="#i-film"/></svg><span>16:9</span></button>
+        <button class="t green s" id="fxExportOpen" onclick="api('open_last_video')" title="Open the exported file" data-tr-title="Dışa aktarılan dosyayı aç" aria-label="Open file"><svg class="i" aria-hidden="true"><use href="#i-play-btn-fill"/></svg></button>
+        <b id="fxExportStatus" class="tint cut" style="font-size:11px" role="status"></b>
+        <span class="mut t10" data-tr="Pitch dosyada hızı da değiştirir: slowed yavaşlar, nightcore hızlanır.">In the file, pitch also changes speed: slowed gets slower, nightcore faster.</span>
+      </div>
       <div id="musicPresetsGrid" class="presets" data-endpoint="music_preset"></div>
       <div id="musicFxSliders" class="sliders"></div>
     </section>
@@ -651,7 +658,7 @@
         <div class="row"><input type="text" id="spRedirect" class="mono grow" value="http://127.0.0.1:8888/callback" aria-label="Redirect URI" /><button class="p green s" onclick="saveSpotifyKeys()"><svg class="i" aria-hidden="true"><use href="#i-key-fill"/></svg><span data-tr="Kaydet">Save Keys</span></button><button id="spClearBtn" class="t red s" onclick="api('spotify_config',{clear:true})" data-tr="Temizle">Clear</button></div></div>
     </div>
     <div class="scroll" data-spanel="system">
-      <div class="box"><div class="row"><span class="lbl grow" data-tr="SÜRÜM VE GITHUB GÜNCELLEMELERİ">VERSION &amp; GITHUB UPDATES</span><b id="setVerTxt" class="mono tint green" style="font-size:11px">v1.7.1</b></div>
+      <div class="box"><div class="row"><span class="lbl grow" data-tr="SÜRÜM VE GITHUB GÜNCELLEMELERİ">VERSION &amp; GITHUB UPDATES</span><b id="setVerTxt" class="mono tint green" style="font-size:11px">v1.7.2</b></div>
         <div id="updMsgTxt" class="mut" style="font-size:11px"></div>
         <div class="row"><button onclick="api('check_update')"><svg class="i" aria-hidden="true"><use href="#i-arrow-repeat"/></svg><span data-tr="Güncelleme Kontrol Et">Check Updates</span></button><button id="applyUpdBtn" class="p green" onclick="api('apply_update')"></button><button onclick="closeSettings();openPatchNotes()"><svg class="i" aria-hidden="true"><use href="#i-file-text-fill"/></svg><span data-tr="Yama Notları">Patch Notes</span></button></div></div>
       <div class="box"><span class="lbl" data-tr="GERİ BİLDİRİM VE HATA BİLDİRİMİ">FEEDBACK &amp; BUG REPORTS</span>
@@ -742,6 +749,15 @@ const STATUS_EN = [
   ['Kaydedildi:', 'Saved:'],
   ['Kaydediliyor', 'Recording'],
   ['MP3 dönüştürülüyor...', 'Encoding MP3...'],
+  ['Şarkı indiriliyor...', 'Downloading song...'],
+  ['Efektler uygulanıyor...', 'Applying effects...'],
+  ['Dışa aktarma hatası:', 'Export error:'],
+  ['Dışa aktarmak için önce bir şarkı çal', 'Play a song first to export it'],
+  ['Video hazırlanıyor...', 'Preparing video...'],
+  ['Ses analiz ediliyor', 'Analyzing audio'],
+  ['Albüm kapakları hazırlanıyor...', 'Preparing covers...'],
+  ['Video işleniyor', 'Rendering video'],
+  ['MP4 paketleniyor...', 'packing MP4...'],
   ['Kayıt hatası:', 'Recording error:'],
   ['Akıllı Mix Tamamlandı!', 'Smart Mix Complete!'],
   ['Akıllı Mix:', 'Smart Mix:'],
@@ -1157,7 +1173,7 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   put('statusText', esc(trStatus(st.status || 'Aktif')));
-  const ver = st.version || '1.7.1';
+  const ver = st.version || '1.7.2';
   put('verBadge', `v${esc(ver)} • ${tr('Notes', 'Notlar')}`);
   put('setVerTxt', 'v' + esc(ver));
   put('pnVer', 'byk1lla Soundpad Studio v' + esc(ver));
@@ -1222,7 +1238,12 @@ function renderAll(st) {
   put('exportVidBtn', btn('film', st.video_export_active ? PCT(st.video_export_progress || 0) : tr('Mix Video', 'Video Al')));
   show('openVidBtn', !st.video_export_active && st.last_video_path);
   $('recStatusLbl').className = 'tint ' + (st.video_export_active ? 'orange' : st.video_export_status ? 'green' : st.automix_status ? 'purple' : st.recording_active ? 'red' : 'green');
-  put('recStatusLbl', esc(st.video_export_status || trStatus(st.automix_status || st.recording_status)));
+  const exporting = !!st.video_export_active, exportText = esc(trStatus(st.video_export_status));
+  put('recStatusLbl', exportText || esc(trStatus(st.automix_status || st.recording_status)));
+  $('fxExport').querySelectorAll('[data-fmt]').forEach(b => { b.disabled = exporting || !st.current_track; });
+  $('fxExportStatus').className = 'tint cut ' + (exporting ? 'orange' : 'green');
+  put('fxExportStatus', exportText);
+  show('fxExportOpen', !exporting && st.last_video_path);
   $('smartMixBtn').disabled = !st.current_track || !st.deck_b_title;
 
   // Efekt düğmeleri
@@ -1373,6 +1394,7 @@ function cardItem(e, items) {
   return card ? items[Number(card.dataset.index)] : undefined;
 }
 
+$('fxExport').addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) api('export_music_fx', {format: b.dataset.fmt}); });
 for (const id of ['musicPresetsGrid', 'micPresetsGrid']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (b) api($(id).dataset.endpoint, {preset: b.dataset.preset}); });
 
 const musicGrid = $('musicListGrid');
@@ -1586,7 +1608,7 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 
 // ---- Loglar ---------------------------------------------------------------
 const logText = () => { const l = state?.engine_logs; return (Array.isArray(l) ? l.join('\n') : l) || 'No error logs.'; };
-const appInfo = () => [state?.version || '1.7.1', state?.platform || navigator.platform];
+const appInfo = () => [state?.version || '1.7.2', state?.platform || navigator.platform];
 function copyEngineLogs() { const [ver, plat] = appInfo(); navigator.clipboard?.writeText(`Soundpad Studio v${ver} | ${plat}\n\n${logText()}`); }
 function openPrefilledBugReport() {
   const [ver, plat] = appInfo();

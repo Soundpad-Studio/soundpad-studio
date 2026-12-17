@@ -171,6 +171,52 @@ class EngineRegressionTests(unittest.TestCase):
             self.assertIn(f"## v{eng.APP_VERSION} ", f.read())
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg bulunamadı")
+class MusicFxExportTests(unittest.TestCase):
+    def _export(self, preset):
+        """4 sn'lik 440 Hz tonu efektle basar; (ses, en güçlü frekans) döndürür."""
+        sr = eng.SAMPLE_RATE
+        tone = np.repeat(0.9 * np.sin(2 * np.pi * 440 * np.arange(sr * 4) / sr)[:, None], 2, axis=1)
+        with mock.patch.object(eng, "save_config"), mock.patch.dict(eng.config):
+            eng.apply_music_preset(preset)
+            cfg = dict(eng.config)
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "src.wav"), os.path.join(d, "out.wav")
+            eng.sf.write(src, tone, sr)
+            eng._render_music_fx(src, dst, cfg)
+            out, _ = eng.sf.read(dst, always_2d=True)
+        mono = out[sr // 2:sr * 2].mean(axis=1)
+        return out, np.argmax(np.abs(np.fft.rfft(mono * np.hanning(len(mono))))) * sr / len(mono)
+
+    def test_pitch_changes_the_real_speed_and_every_effect_is_applied(self):
+        sr, tail = eng.SAMPLE_RATE, 4
+        for preset, semi in (("slowed_reverb", -2.5), ("nightcore", 3.5), ("8d_audio", 0.0)):
+            out, freq = self._export(preset)
+            ratio = 2 ** (semi / 12)
+            self.assertAlmostEqual(len(out) / sr, 4 / ratio + tail, delta=0.05, msg=preset)
+            self.assertAlmostEqual(freq, 440 * ratio, delta=2, msg=preset)
+            self.assertLess(np.abs(out).max(), 0.999, preset)
+            self.assertGreater(np.abs(out[int((4 / ratio + 0.1) * sr):]).max(), 0.001, f"{preset}: yankı kuyruğu yok")
+        self.assertGreater(np.abs(out[:, 0] - out[:, 1]).max(), 0.1, "8D kanalları ayırmıyor")
+
+    def test_a_failed_download_never_becomes_another_song(self):
+        for duration, last in ((120.0, "scsearch1:x"), (0.0, "ytsearch1:x")):
+            with mock.patch.object(eng, "_run_tool", side_effect=RuntimeError("HTTP Error 403")) as run, \
+                    mock.patch.object(eng.time, "sleep"), mock.patch.object(eng, "log_engine"), tempfile.TemporaryDirectory() as d:
+                with self.assertRaisesRegex(RuntimeError, "403"):
+                    eng._download_track("x", duration, d)
+            cmds = [c.args[0] for c in run.call_args_list]
+            self.assertEqual([c[-1] for c in cmds[:3]], ["ytsearch1:x"] * 3)
+            self.assertEqual(cmds[-1][-1], last)
+            if duration:
+                self.assertIn("duration>=112 & duration<=128", cmds[-1][cmds[-1].index("--match-filter") + 1])
+
+    def test_every_preset_has_an_export_name(self):
+        with open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8") as f:
+            block = f.read().split("const MUSIC_PRESETS", 1)[1].split("];", 1)[0]
+        self.assertEqual(set(re.findall(r"id:'(\w+)'", block)) | {"custom"}, set(eng.MUSIC_FX_NAMES))
+
+
 class MixVideoTurntableTests(unittest.TestCase):
     def test_record_swap_and_needle(self):
         from PIL import Image

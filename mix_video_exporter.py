@@ -7,9 +7,11 @@ transitions, 48-band FFT spectrum visualizer, and DJ HUD.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import subprocess
+import sys
 import threading
 import urllib.request
 from io import BytesIO
@@ -1290,3 +1292,13 @@ def render_mix_video(
             except OSError:
                 pass
         raise
+
+
+if __name__ == "__main__":
+    # Motor bu dosyayı ayrı süreçte çalıştırır: bilgiler stdin'den JSON, ilerleme stdout'a "@[oran, mesaj]"
+    if hasattr(os, "nice"):
+        os.nice(10)
+    render_mix_video(
+        audio_path=sys.argv[1], output_path=sys.argv[2], meta=json.load(sys.stdin), aspect=sys.argv[3], ffmpeg_bin=sys.argv[4],
+        progress_cb=lambda pct, msg: print("@" + json.dumps([pct, msg]), flush=True),
+    )

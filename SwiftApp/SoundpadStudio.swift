@@ -97,7 +97,7 @@ struct UpdateInfo: Codable {
     let updating: Bool
     let message: String
 
-    init(current: String = "1.7.1", latest: String = "1.7.1", update_available: Bool = false, release_url: String = "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
+    init(current: String = "1.7.2", latest: String = "1.7.2", update_available: Bool = false, release_url: String = "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest", checking: Bool = false, updating: Bool = false, message: String = "") {
         self.current = current
         self.latest = latest
         self.update_available = update_available
@@ -109,7 +109,7 @@ struct UpdateInfo: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.7.1"
+        current = (try? c.decodeIfPresent(String.self, forKey: .current)) ?? "1.7.2"
         latest = (try? c.decodeIfPresent(String.self, forKey: .latest)) ?? current
         update_available = (try? c.decodeIfPresent(Bool.self, forKey: .update_available)) ?? false
         release_url = (try? c.decodeIfPresent(String.self, forKey: .release_url)) ?? "https://github.com/Soundpad-Studio/soundpad-studio/releases/latest"
@@ -244,7 +244,7 @@ struct StudioState: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         devices = (try? c.decodeIfPresent(DeviceList.self, forKey: .devices)) ?? DeviceList()
-        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.7.1"
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? "1.7.2"
         update_info = (try? c.decodeIfPresent(UpdateInfo.self, forKey: .update_info)) ?? UpdateInfo()
         mic_device = (try? c.decodeIfPresent(Int.self, forKey: .mic_device)) ?? 7
         bh_device = (try? c.decodeIfPresent(Int.self, forKey: .bh_device)) ?? 6
@@ -578,6 +578,15 @@ final class StudioStore: ObservableObject {
             .replacingOccurrences(of: "Kaydedildi:", with: "Saved:")
             .replacingOccurrences(of: "Kaydediliyor", with: "Recording")
             .replacingOccurrences(of: "MP3 dönüştürülüyor...", with: "Encoding MP3...")
+            .replacingOccurrences(of: "Şarkı indiriliyor...", with: "Downloading song...")
+            .replacingOccurrences(of: "Efektler uygulanıyor...", with: "Applying effects...")
+            .replacingOccurrences(of: "Dışa aktarma hatası:", with: "Export error:")
+            .replacingOccurrences(of: "Dışa aktarmak için önce bir şarkı çal", with: "Play a song first to export it")
+            .replacingOccurrences(of: "Video hazırlanıyor...", with: "Preparing video...")
+            .replacingOccurrences(of: "Ses analiz ediliyor", with: "Analyzing audio")
+            .replacingOccurrences(of: "Albüm kapakları hazırlanıyor...", with: "Preparing covers...")
+            .replacingOccurrences(of: "Video işleniyor", with: "Rendering video")
+            .replacingOccurrences(of: "MP4 paketleniyor...", with: "packing MP4...")
             .replacingOccurrences(of: "Kayıt hatası:", with: "Recording error:")
             .replacingOccurrences(of: "Akıllı Mix Tamamlandı!", with: "Smart Mix Complete!")
             .replacingOccurrences(of: "Akıllı Mix:", with: "Smart Mix:")
@@ -1781,7 +1790,7 @@ struct ContentView: View {
                     Text("byk1lla Soundpad Studio")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                     Button(action: { store.showPatchNotes = true }) {
-                        Text("v\(store.state?.version ?? "1.7.1") • \(store.tr("Notes", "Notlar"))")
+                        Text("v\(store.state?.version ?? "1.7.2") • \(store.tr("Notes", "Notlar"))")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -4490,7 +4499,7 @@ struct ContentView: View {
     @ViewBuilder
     private func mixStatusText(_ st: StudioState) -> some View {
         if st.video_export_active || !st.video_export_status.isEmpty {
-            Text(st.video_export_status)
+            Text(store.trStatus(st.video_export_status))
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(st.video_export_active ? .orange : .green)
                 .lineLimit(1)
@@ -4600,6 +4609,50 @@ struct ContentView: View {
         }
     }
 
+    private func musicFxExportButton(_ st: StudioState, _ label: String, _ icon: String, _ format: String) -> some View {
+        Button(action: { store.post("export_music_fx", payload: ["format": format]) }) {
+            Label(label, systemImage: icon)
+                .font(.caption2.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(st.video_export_active || st.current_track.isEmpty)
+    }
+
+    private func musicFxExportBar(_ st: StudioState) -> some View {
+        HStack(spacing: 8) {
+            Text(store.tr("Export this song with its effects:", "Bu şarkıyı efektleriyle dışa aktar:"))
+                .font(.caption.weight(.semibold))
+            musicFxExportButton(st, "WAV", "waveform", "wav")
+            musicFxExportButton(st, "MP3", "music.note", "mp3")
+            musicFxExportButton(st, "9:16", "film", "vertical")
+            musicFxExportButton(st, "16:9", "film", "landscape")
+            if !st.last_video_path.isEmpty && !st.video_export_active {
+                Button(action: { store.post("open_last_video") }) {
+                    Image(systemName: "play.rectangle.fill")
+                }
+                .buttonStyle(.bordered)
+                .tint(.green)
+                .controlSize(.small)
+                .help(store.tr("Open the exported file", "Dışa aktarılan dosyayı aç"))
+            }
+            if st.video_export_status.isEmpty {
+                Text(store.tr("In the file, pitch also changes speed: slowed gets slower, nightcore faster.",
+                              "Pitch dosyada hızı da değiştirir: slowed yavaşlar, nightcore hızlanır."))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            } else {
+                Text(store.trStatus(st.video_export_status))
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(st.video_export_active ? .orange : .green)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     private func musicFxSection(_ st: StudioState) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -4622,6 +4675,8 @@ struct ContentView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+
+            musicFxExportBar(st)
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], spacing: 8) {
                 ForEach(musicPresets, id: \.id) { preset in
@@ -5697,7 +5752,7 @@ struct PatchNotesSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.tr("What's New • Patch Notes", "Yenilikler • Yama Notları"))
                         .font(.title3.bold())
-                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.7.1")")
+                    Text("byk1lla Soundpad Studio v\(store.state?.version ?? "1.7.2")")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }

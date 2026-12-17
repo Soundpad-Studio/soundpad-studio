@@ -2,7 +2,7 @@
 
 > **Language:** **English** | [Türkçe Rehber (USER_GUIDE.tr.md)](USER_GUIDE.tr.md)
 
-Welcome to the complete visual guide for **Soundpad Studio v1.7.1**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-Mix Playlists**, **Live Mix Recording (WAV/MP3)**, **21 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
+Welcome to the complete visual guide for **Soundpad Studio v1.7.2**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-Mix Playlists**, **Live Mix Recording (WAV/MP3)**, **21 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
 
 ---
 
@@ -100,6 +100,7 @@ Inside **DJ Mix Mode**, right below the Crossfader:
    - **3D Coin-Flip Cover Transition:** As the crossfader moves from Deck A to Deck B, the centered album sleeve flips 180° with a spinning vinyl disc and beat-reactive bounce.
    - **48-Band FFT Spectrum:** Real-time audio-reactive spectrum bars inside a glassmorphism HUD with transition markers.
 4. Click **`▶`** when finished to open the rendered MP4 immediately, or **`📁 Folder`** to open `~/Music/SoundpadStudio_Mixes/`.
+5. To export **one song with its effects**, play it, pick the effects and press **`WAV`**, **`MP3`**, **`9:16`** or **`16:9`** in the **Live Music FX** section. The whole song is processed in the background. In the file, pitch changes speed too: slowed is slower, nightcore is faster.
 
 ---
 

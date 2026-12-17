@@ -84,7 +84,7 @@ SPOTIFY_CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SPOTIFY_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SPOTIFY_SCOPE = "user-read-currently-playing user-read-playback-state user-modify-playback-state user-library-read playlist-read-private playlist-read-collaborative"
 
-APP_VERSION = "1.7.1"
+APP_VERSION = "1.7.2"
 GITHUB_REPO = "Soundpad-Studio/soundpad-studio"
 SAMPLE_RATE = 44100
 FRAMES = 1024
@@ -799,13 +799,16 @@ class LiveMusicDSP:
         self._pb_reverb.dry_level = float(max(0.72, 1.0 - reverb_amt * 0.22))
         return self._pb_board
 
-    def process(self, block: np.ndarray) -> np.ndarray:
-        preset = str(config.get("music_fx_preset", "clean"))
-        pitch_semi = float(config.get("music_pitch_semi", 0.0))
-        reverb_amt = float(config.get("music_reverb", 0.0))
-        bass_amt = float(config.get("music_bass", 0.0))
-        lowpass_amt = float(config.get("music_lowpass", 0.0))
-        pan8d_amt = float(config.get("music_8d", 0.0))
+    def process(self, block: np.ndarray, cfg=None) -> np.ndarray:
+        """cfg: dışa aktarmanın sabitlediği ayarlar. Verilmezse canlı ayarlar."""
+        live = cfg is None
+        cfg = config if live else cfg
+        preset = str(cfg.get("music_fx_preset", "clean"))
+        pitch_semi = float(cfg.get("music_pitch_semi", 0.0))
+        reverb_amt = float(cfg.get("music_reverb", 0.0))
+        bass_amt = float(cfg.get("music_bass", 0.0))
+        lowpass_amt = float(cfg.get("music_lowpass", 0.0))
+        pan8d_amt = float(cfg.get("music_8d", 0.0))
         lofi_mode = (preset == "lofi_radio")
         phaser_mode = preset in ("vaporwave", "phaser_trip")
         drive_mode = (preset == "earrape_bass")
@@ -832,7 +835,8 @@ class LiveMusicDSP:
             try:
                 x = board(x, self.sr, reset=False)
             except Exception:
-                pass
+                if not live:
+                    raise  # efektsiz dosyayı efektli diye kaydetme
 
         if pan8d_amt > 0.01:
             t = (np.arange(n, dtype=np.float32) + self.pan_phase) / float(self.sr)
@@ -3227,6 +3231,36 @@ def _dump_replay_buffer_mix() -> str:
     return wav_path
 
 
+def _set_export_progress(pct: float, msg: str):
+    global video_export_progress, video_export_status
+    video_export_progress = round(max(0.0, min(1.0, float(pct))), 3)
+    video_export_status = msg
+
+
+def _render_video(audio_path: str, output_path: str, meta: dict, aspect: str) -> str:
+    """Videoyu düşük öncelikli ayrı süreçte çizer: canlı mikserle aynı Python kilidini paylaşmasın."""
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(BASE_DIR, "mix_video_exporter.py"), audio_path, output_path, aspect,
+         FFMPEG_BIN or resolve_bin("ffmpeg", "ffmpeg")],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+        creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+    )
+    tail = ""
+    with proc:
+        proc.stdin.write(json.dumps(meta))
+        proc.stdin.close()
+        for line in proc.stdout:
+            if stop_event.is_set():
+                proc.terminate()
+            if line.startswith("@"):
+                _set_export_progress(*json.loads(line[1:]))
+            else:
+                tail = line.strip() or tail
+    if proc.returncode != 0:
+        raise RuntimeError(tail or f"video süreci kapandı ({proc.returncode})")
+    return output_path
+
+
 def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
     """Render an animated DJ mix MP4 video from the latest recorded mix or live replay buffer."""
     global video_export_active, video_export_progress, video_export_status
@@ -3260,14 +3294,6 @@ def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
     def _run():
         global video_export_active, video_export_progress, video_export_status, last_video_path
         try:
-            import mix_video_exporter
-            ffmpeg_bin = FFMPEG_BIN or resolve_bin("ffmpeg", "ffmpeg")
-
-            def _on_prog(pct: float, msg: str):
-                global video_export_progress, video_export_status
-                video_export_progress = round(max(0.0, min(1.0, float(pct))), 3)
-                video_export_status = msg
-
             try:
                 with open(_mix_sidecar_path(target_audio), encoding="utf-8") as f:
                     meta = json.load(f)
@@ -3279,15 +3305,7 @@ def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
                     "keyframes": [],
                 }
 
-            res_path = mix_video_exporter.render_mix_video(
-                audio_path=target_audio,
-                output_path=out_path,
-                meta=meta,
-                aspect=aspect_norm,
-                ffmpeg_bin=ffmpeg_bin,
-                progress_cb=_on_prog,
-                cancel_event=stop_event,
-            )
+            res_path = _render_video(target_audio, out_path, meta, aspect_norm)
             last_video_path = res_path
             video_export_progress = 1.0
             video_export_status = f"Video hazır: {os.path.basename(res_path)}"
@@ -3295,6 +3313,126 @@ def start_mix_video_export(aspect: str = "vertical", audio_path: str = ""):
         except Exception as e:
             video_export_status = f"Video hatası: {e}"
             log_engine(f"Mix video export hatası: {e}")
+        finally:
+            video_export_active = False
+
+    threading.Thread(target=_run, daemon=True).start()
+    return True
+
+
+MUSIC_FX_NAMES = {
+    "clean": "", "custom": "Custom FX", "slowed_reverb": "Slowed + Reverb", "nightcore": "Nightcore",
+    "bass_boost": "Bass Boost", "underwater": "Underwater", "8d_audio": "8D Audio", "lofi_radio": "Lo-Fi Radio",
+    "concert": "Concert Hall", "vaporwave": "Vaporwave", "club_outside": "Outside Club", "phaser_trip": "Psychedelic",
+    "earrape_bass": "Mega Bass", "telephone_music": "Vintage Phone", "cathedral": "Cathedral",
+}
+
+
+def _run_tool(cmd, timeout):
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    if res.returncode != 0:
+        raise RuntimeError((res.stderr or "").strip().split("\n")[-1][-200:] or f"{os.path.basename(cmd[0])}: {res.returncode}")
+
+
+def _download_track(query: str, duration: float, folder: str) -> str:
+    """Çalan şarkıyı bütün olarak indirir. YouTube bazen geçici 403 veriyor: önce aynı şarkı yeniden denenir."""
+    # shortcut: 30 dk sınırı, daha uzun setler istenirse diskteki geçici WAV'ları parçala
+    limit = "!is_live & duration<=?1800"
+    url = _sanitize_media_url(query)
+    tries = [(url or f"ytsearch1:{query}", limit)] * 3
+    if not url and duration > 15.0:
+        # SoundCloud araması başka bir şarkı bulabilir: yalnızca süresi tutarsa kabul et
+        tries.append((f"scsearch1:{query}", f"{limit} & duration>={duration - 8:.0f} & duration<={duration + 8:.0f}"))
+    error = None
+    for target, match in tries:
+        try:
+            _run_tool(
+                [YT_DLP_BIN, "-f", "ba[ext=webm]/ba[ext=m4a]/bestaudio/best", "--no-playlist", "--no-warnings", "--quiet",
+                 "--match-filter", match, "-o", os.path.join(folder, "src.%(ext)s"), "--", target], 600)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            error = e
+            log_engine(f"Şarkı indirilemedi ({target}): {e}")
+            time.sleep(1.0)
+            continue
+        found = glob.glob(os.path.join(glob.escape(folder), "src.*"))
+        if found:
+            return found[0]
+    raise RuntimeError(error or "şarkı bulunamadı, canlı yayın ya da 30 dakikadan uzun")
+
+
+def _render_music_fx(src: str, dst: str, cfg: dict):
+    """src'yi cfg'deki müzik efektleriyle dst'ye basar. Pitch burada gerçek hızdır: slowed uzar, nightcore kısalır."""
+    ffmpeg_bin = FFMPEG_BIN or resolve_bin("ffmpeg", "ffmpeg")
+    semi = float(cfg.get("music_pitch_semi", 0.0))
+    cfg = {**cfg, "music_pitch_semi": 0.0}
+    af = f"aresample={SAMPLE_RATE}"
+    if abs(semi) >= 0.15:
+        af += f",asetrate={round(SAMPLE_RATE * 2 ** (semi / 12))},aresample={SAMPLE_RATE}"
+    if float(cfg.get("music_reverb", 0.0)) > 0.01:
+        af += ",apad=pad_dur=4"  # yankının kuyruğu kesilmesin
+    dry, wet = dst + ".dry.wav", dst + ".wet.wav"
+    _run_tool([ffmpeg_bin, "-y", "-v", "error", "-i", src, "-vn", "-af", af, "-ac", "2", "-c:a", "pcm_f32le", dry], 600)
+    os.remove(src)  # uzun şarkıda geçici dosyalar diski doldurmasın
+    dsp, peak = LiveMusicDSP(SAMPLE_RATE), 0.0
+    with sf.SoundFile(wet, mode="w", samplerate=SAMPLE_RATE, channels=2, subtype="FLOAT") as out:
+        for blk in sf.blocks(dry, blocksize=FRAMES * 8, dtype="float32", always_2d=True):
+            blk = dsp.process(blk, cfg)
+            peak = max(peak, float(np.max(np.abs(blk))))
+            out.write(blk)
+            time.sleep(0.001)  # canlı mikser sırasını beklemesin
+    os.remove(dry)
+    if peak < 1e-4:
+        raise RuntimeError("şarkıdan ses gelmedi")
+    codec = ["-c:a", "libmp3lame", "-b:a", "320k"] if dst.endswith(".mp3") else ["-c:a", "pcm_s16le"]
+    _run_tool([ffmpeg_bin, "-y", "-v", "error", "-i", wet, "-af", f"volume={min(1.0, 0.98 / peak):.5f}", *codec, dst], 600)
+
+
+def start_music_fx_export(fmt: str):
+    """Deck A'daki şarkıyı o an açık olan müzik efektleriyle baştan sona dosyaya çevirir (wav, mp3, vertical, landscape)."""
+    global video_export_active
+    with video_export_lock:
+        if video_export_active:
+            return False
+        query, title, artist, art = current_music_query, current_music_title, current_music_artist, current_music_art
+        duration = current_music_duration
+        cfg = {k: v for k, v in config.items() if k.startswith("music_")}
+        if not query:
+            _set_export_progress(0.0, "Dışa aktarmak için önce bir şarkı çal")
+            return False
+        video_export_active = True
+        _set_export_progress(0.02, "Şarkı indiriliyor...")
+
+    def _run():
+        global video_export_active, last_video_path
+        try:
+            fx = MUSIC_FX_NAMES.get(str(cfg.get("music_fx_preset")), "Custom FX")
+            full_title = f"{title} ({fx})" if fx else title
+            meta = {"deck_a": {"title": full_title, "artist": artist, "art": art}, "deck_b": {}, "keyframes": [], "hook_text": fx or title}
+            is_video = fmt in ("vertical", "landscape")
+            ext = {"vertical": "_9x16.mp4", "landscape": "_16x9.mp4"}.get(fmt, f".{fmt}")
+            # Kısaltma: dosya adı Linux'ta 255 baytı aşamaz
+            name = _sanitize_filename(re.sub(r"[/\\]|\.\.", " ", title)[:45]) or "Soundpad"
+            name += (f" ({fx})" if fx else "") + time.strftime("_%Y-%m-%d_%H-%M-%S") + ext
+            os.makedirs(RECORDINGS_DIR, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="soundpad_fx_") as tmp:
+                src = _download_track(query, duration, tmp)
+                _set_export_progress(0.1, "Efektler uygulanıyor...")
+                done = os.path.join(tmp, "out.mp3" if fmt == "mp3" else "out.wav")
+                _render_music_fx(src, done, cfg)
+                if is_video:
+                    done = _render_video(done, os.path.join(tmp, "out.mp4"), meta, fmt)
+                final = os.path.join(RECORDINGS_DIR, name)
+                shutil.move(done, final)
+            if not is_video:
+                # 'Video Al' bu dosyayı seçerse doğru ad ve kapakla çıksın
+                with open(_mix_sidecar_path(final), "w", encoding="utf-8") as f:
+                    json.dump(meta, f, ensure_ascii=False)
+            last_video_path = final
+            _set_export_progress(1.0, f"Kaydedildi: {name}")
+            log_engine(f"Efektli şarkı dışa aktarıldı: {final}")
+        except Exception as e:
+            _set_export_progress(0.0, f"Dışa aktarma hatası: {e}")
+            log_engine(f"Efektli dışa aktarma hatası: {e}")
         finally:
             video_export_active = False
 
@@ -4836,6 +4974,12 @@ class APIHandler(BaseHTTPRequestHandler):
             aspect = str(body.get("aspect", "vertical")).strip().lower()
             audio_path = str(body.get("audio_path", "")).strip()
             start_mix_video_export(aspect=aspect, audio_path=audio_path)
+        elif path == "/export_music_fx":
+            fmt = str(body.get("format", "")).strip().lower()
+            if fmt not in ("wav", "mp3", "vertical", "landscape"):
+                self._send_error_json(400, "Invalid export format (use wav, mp3, vertical or landscape)")
+                return
+            start_music_fx_export(fmt)
         elif path == "/open_last_video":
             open_last_video_file()
         elif path == "/open_bug_log":
