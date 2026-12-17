@@ -2,6 +2,20 @@
 
 ---
 
+## v1.7.2 (2026-12-17)
+
+### English
+- **Export a song with its effects:** The buttons in the music effects section turn the song on Deck A into a WAV, an MP3 or a 9:16 / 16:9 video with the spinning record, with every music effect that is on at that moment. You do not have to play or record it from start to end. In the file, pitch changes the speed too: slowed is really slower, nightcore is really faster. Songs up to 30 minutes work, live streams do not.
+- **Video export runs in its own process:** Videos, also mix videos, are now drawn in a separate low-priority process so they do not compete with the sound you are listening to.
+- **Export status in English:** Export messages now follow the app language.
+
+### Türkçe
+- **Şarkıyı efektleriyle dışa aktar:** Müzik efektleri bölümündeki düğmeler, Deck A'daki şarkıyı o an açık olan bütün müzik efektleriyle WAV, MP3 ya da dönen plaklı 9:16 / 16:9 videoya çevirir. Şarkıyı baştan sona çalıp kaydetmen gerekmez. Dosyada pitch hızı da değiştirir: slowed gerçekten yavaşlar, nightcore gerçekten hızlanır. 30 dakikaya kadar şarkılarda çalışır, canlı yayında çalışmaz.
+- **Video ayrı süreçte oluşuyor:** Videolar, mix videosu dahil, artık düşük öncelikli ayrı bir süreçte çiziliyor; dinlediğin sesle yarışmıyor.
+- **Dışa aktarma durumu İngilizce de:** Dışa aktarma mesajları artık uygulamanın dilinde görünüyor.
+
+---
+
 ## v1.7.1 (2026-12-17)
 
 ### English

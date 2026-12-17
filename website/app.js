@@ -115,7 +115,7 @@
     q5: "Yayın duymadan şarkı hazırlayabilir miyim?",
     a5: "Evet. O deck’te ON AIR’i kapat, Kulaklık’ı aç. ON AIR yapana kadar yalnız sen duyarsın. <a href=\"dj-mixer\" data-tr-href=\"tr/dj-mikser\">İki deck nasıl çalışır</a>",
     q6: "Slowed ya da 8D sürümü kaydedebilir miyim?",
-    a6: "Evet. Efektler WAV ya da MP3 kaydına girer, ondan video da çıkarabilirsin. Canlı efektler tonu değiştirir, hızı değil. <a href=\"recording-video\" data-tr-href=\"tr/kayit-ve-video\">Kayıt ve video</a>",
+    a6: "Evet. Şarkıyı efektleriyle WAV, MP3 ya da video olarak dışa aktar; dosyada hız gerçekten değişir. Canlıda efektler yalnızca tonu değiştirir. <a href=\"recording-video\" data-tr-href=\"tr/kayit-ve-video\">Kayıt ve video</a>",
     q7: "İki şarkının BPM’ini eşitliyor mu?",
     a7: "Hayır. BPM’i tahmin edip gösterir ve şarkılar arasında yumuşak geçer, ama tempolarını ya da tonlarını eşitlemez.",
     q8: "Bir şey çalışmıyor, nereye bakayım?",
