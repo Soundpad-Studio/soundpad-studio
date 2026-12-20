@@ -942,8 +942,8 @@ levels = {"ear": 0.0, "send": 0.0, "music": 0.0}
 DECK_BUFFER_BLOCKS = int(30.0 * SAMPLE_RATE / FRAMES)
 DECK_START_BLOCKS = int(1.0 * SAMPLE_RATE / FRAMES)  # ~1 sn; 0.23 sn iken YouTube'un yavaş ilk saniyesinde takılıyordu
 DECK_REBUFFER_BLOCKS = int(2.0 * SAMPLE_RATE / FRAMES)  # kesinti sonrası ~2 sn biriktir
-# Kesinti teşhisi: deck_* = internet/akış, out/send/mic = ses cihazı veya CPU
-audio_health = {"deck_a": 0, "deck_b": 0, "out": 0, "send": 0, "mic": 0}
+# Kesinti teşhisi: deck_* = internet/akış, out/send/mic/bh = ses cihazı veya CPU
+audio_health = {"deck_a": 0, "deck_b": 0, "out": 0, "send": 0, "mic": 0, "bh": 0}
 # stopped | loading | done (akış bitti, tamponda ses olabilir) | failed (hiç ses gelmedi)
 deck_state = {"A": "stopped", "B": "stopped"}
 deck_hold = {"A": False, "B": False}  # True: tampon dolar ama mikser çalmaz (Auto-Mix ön yüklemesi)
@@ -2499,7 +2499,10 @@ class _DeckReader:
 
 class _ClockBridge:
     """İki ses kartının saatini ayıran tampon + blok sınırında sürekli örnekleyici.
-    Doluluğa göre hızı en fazla ±%0.4 oynatır, böylece saat farkı tıkırtıya dönüşmez."""
+    Doluluğa göre hızı en fazla ±%0.4 oynatır, böylece saat farkı tıkırtıya dönüşmez.
+    Boşalınca hedefini bir blok büyütür: BlackHole gibi cihazlar sesi 90 ms'lik yığınlarla alıp veriyor."""
+
+    GROW_LIMIT = 8 * FRAMES  # ~185 ms; tampon ancak cihaz yığınla çalışırsa bu kadar büyür
 
     def __init__(self, src_sr, dst_sr, target=0, health_key=""):
         self.base = float(src_sr) / float(dst_sr)
@@ -2558,6 +2561,7 @@ class _ClockBridge:
                 if avail > 0:
                     out[:avail] = self._read(avail, step) * np.linspace(1.0, 0.0, avail, dtype="float32")[:, None]
                 self.primed = False
+                self.target = min(self.GROW_LIMIT, self.target + FRAMES)
                 audio_health[self.key] += 1
                 return out
             out = self._read(n, step)
@@ -2570,10 +2574,10 @@ class _ClockBridge:
 class _InputPump:
     """Mikrofonu kendi thread'inde okur; mikrofon takılınca müzik durmaz."""
 
-    def __init__(self, stream, sr):
+    def __init__(self, stream, sr, health_key="mic"):
         self.stream = stream
         self.frames = max(256, int(round(FRAMES * float(sr) / float(SAMPLE_RATE))))
-        self.bridge = _ClockBridge(sr, SAMPLE_RATE, self.frames * 2.25, "mic")
+        self.bridge = _ClockBridge(sr, SAMPLE_RATE, self.frames * 2.25, health_key)
         self.dead = False
         self._stop = threading.Event()
         self._th = threading.Thread(target=self._run, daemon=True)
@@ -2738,7 +2742,7 @@ def mixer_worker():
                     raw_st, bh_sr = _open_stream_with_sr(True, bh_idx, bh_ch, f"BH({bh_idx})")
                     input_retry_at["bh"] = time.monotonic() + 5.0
                     if raw_st is not None:
-                        bh_stream = _InputPump(raw_st, bh_sr)
+                        bh_stream = _InputPump(raw_st, bh_sr, "bh")
                 elif bh_stream is not None and (bh_gain <= 0.01 or bh_loop_conflict or bh_stream.dead):
                     bh_stream.close()
                     bh_stream = None
