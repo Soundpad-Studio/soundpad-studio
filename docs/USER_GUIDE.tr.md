@@ -2,7 +2,7 @@
 
 > **Dil:** [English Guide (USER_GUIDE.md)](USER_GUIDE.md) | **Türkçe**
 
-**Soundpad Studio v1.7.2** için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
+**Soundpad Studio v1.7.3** için tek tıkla kurulumdan Auto-Mix'e, MP3/WAV mix kaydetmeden 21 canlı mikrofon efektine kadar her şeyin adım adım görsel rehberi!
 
 ---
 

@@ -66,6 +66,18 @@
       </div>
       <article class="doc-article"><h1>Changelog / Yama Notları — Soundpad Studio</h1>
 <hr />
+<h2>v1.7.3 (2026-12-20)</h2>
+<h3>English</h3>
+<ul>
+<li><strong>Voice cutting out on Discord and in games:</strong> The virtual cable (BlackHole) takes and gives sound in bursts of up to ~90 ms, longer than the buffer the engine kept for it, so friends heard short gaps in your voice. The buffer now grows by one block after each gap, up to ~185 ms, and stays small on devices that do not need it.</li>
+<li><strong>Auto-Tune sounds cleaner:</strong> The voice is no longer sped up and pushed back by whole periods; it is cut into small pieces locked to your voice's own pulses and laid at the note's pitch. No more crackle at the jumps, and vibrato stays on the note. Notes are now chromatic: every half step, so the song's key no longer matters. A note changes only when you sing clearly closer to the next one. The mic delay grows by ~13 ms with Auto-Tune on.</li>
+</ul>
+<h3>Türkçe</h3>
+<ul>
+<li><strong>Discord'da ve oyunda ses kesilmesi:</strong> Sanal kablo (BlackHole) sesi ~90 ms'ye varan yığınlarla alıp veriyor; motorun ona ayırdığı tampon bundan kısaydı, arkadaşların sesinde kısa boşluklar duyuyordu. Tampon artık her boşluktan sonra bir blok büyüyor (en fazla ~185 ms), ihtiyacı olmayan cihazda küçük kalıyor.</li>
+<li><strong>Auto-Tune daha temiz:</strong> Ses artık hızlandırılıp tam periyotlarla geri atılmıyor; sesinin kendi darbelerine hizalı küçük parçalara bölünüp notanın perdesiyle diziliyor. Atlama cızırtısı yok, vibratoda ses notada kalıyor. Notalar artık kromatik: her yarım ses geçerli, şarkının tonu önemli değil. Nota ancak bir sonrakine belirgin yaklaşınca değişiyor. Auto-Tune açıkken mikrofon gecikmesi ~13 ms artıyor.</li>
+</ul>
+<hr />
 <h2>v1.7.2 (2026-12-17)</h2>
 <h3>English</h3>
 <ul>

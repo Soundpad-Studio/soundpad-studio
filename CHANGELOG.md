@@ -2,7 +2,7 @@
 
 ---
 
-## Yayınlanmadı / Unreleased
+## v1.7.3 (2026-12-20)
 
 ### English
 - **Voice cutting out on Discord and in games:** The virtual cable (BlackHole) takes and gives sound in bursts of up to ~90 ms, longer than the buffer the engine kept for it, so friends heard short gaps in your voice. The buffer now grows by one block after each gap, up to ~185 ms, and stays small on devices that do not need it.

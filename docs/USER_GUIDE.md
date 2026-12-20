@@ -2,7 +2,7 @@
 
 > **Language:** **English** | [Türkçe Rehber (USER_GUIDE.tr.md)](USER_GUIDE.tr.md)
 
-Welcome to the complete visual guide for **Soundpad Studio v1.7.2**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-Mix Playlists**, **Live Mix Recording (WAV/MP3)**, **21 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
+Welcome to the complete visual guide for **Soundpad Studio v1.7.3**. This guide walks you through one-click installation, virtual audio routing, **Normal Mode vs. DJ Mix Mode**, **Auto-Mix Playlists**, **Live Mix Recording (WAV/MP3)**, **21 Mic FX**, **14 Music FX**, and **Soundpad shortcuts**.
 
 ---
 

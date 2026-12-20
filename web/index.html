@@ -318,7 +318,7 @@
     <div class="logo"><svg class="i" aria-hidden="true"><use href="#i-soundwave"/></svg></div>
     <div class="grow" style="flex-basis:260px">
       <div class="row"><span class="name">byk1lla Soundpad Studio</span>
-        <button id="verBadge" class="ver" onclick="openPatchNotes()" data-tr-title="Yama notları" title="Patch notes">v1.7.2 • Notes</button>
+        <button id="verBadge" class="ver" onclick="openPatchNotes()" data-tr-title="Yama notları" title="Patch notes">v1.7.3 • Notes</button>
         <button id="updBadge" class="pill green hide" onclick="openSettings('system')"></button></div>
       <div class="row mut" style="gap:6px;margin-top:3px;font-size:11px"><span id="connDot" class="dot orange"></span><span id="statusText" role="status">Connecting to audio engine...</span></div>
     </div>
@@ -658,7 +658,7 @@
         <div class="row"><input type="text" id="spRedirect" class="mono grow" value="http://127.0.0.1:8888/callback" aria-label="Redirect URI" /><button class="p green s" onclick="saveSpotifyKeys()"><svg class="i" aria-hidden="true"><use href="#i-key-fill"/></svg><span data-tr="Kaydet">Save Keys</span></button><button id="spClearBtn" class="t red s" onclick="api('spotify_config',{clear:true})" data-tr="Temizle">Clear</button></div></div>
     </div>
     <div class="scroll" data-spanel="system">
-      <div class="box"><div class="row"><span class="lbl grow" data-tr="SÜRÜM VE GITHUB GÜNCELLEMELERİ">VERSION &amp; GITHUB UPDATES</span><b id="setVerTxt" class="mono tint green" style="font-size:11px">v1.7.2</b></div>
+      <div class="box"><div class="row"><span class="lbl grow" data-tr="SÜRÜM VE GITHUB GÜNCELLEMELERİ">VERSION &amp; GITHUB UPDATES</span><b id="setVerTxt" class="mono tint green" style="font-size:11px">v1.7.3</b></div>
         <div id="updMsgTxt" class="mut" style="font-size:11px"></div>
         <div class="row"><button onclick="api('check_update')"><svg class="i" aria-hidden="true"><use href="#i-arrow-repeat"/></svg><span data-tr="Güncelleme Kontrol Et">Check Updates</span></button><button id="applyUpdBtn" class="p green" onclick="api('apply_update')"></button><button onclick="closeSettings();openPatchNotes()"><svg class="i" aria-hidden="true"><use href="#i-file-text-fill"/></svg><span data-tr="Yama Notları">Patch Notes</span></button></div></div>
       <div class="box"><span class="lbl" data-tr="GERİ BİLDİRİM VE HATA BİLDİRİMİ">FEEDBACK &amp; BUG REPORTS</span>
@@ -1173,7 +1173,7 @@ let lastSoundsSig = '';
 
 function renderAll(st) {
   put('statusText', esc(trStatus(st.status || 'Aktif')));
-  const ver = st.version || '1.7.2';
+  const ver = st.version || '1.7.3';
   put('verBadge', `v${esc(ver)} • ${tr('Notes', 'Notlar')}`);
   put('setVerTxt', 'v' + esc(ver));
   put('pnVer', 'byk1lla Soundpad Studio v' + esc(ver));
@@ -1608,7 +1608,7 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 
 // ---- Loglar ---------------------------------------------------------------
 const logText = () => { const l = state?.engine_logs; return (Array.isArray(l) ? l.join('\n') : l) || 'No error logs.'; };
-const appInfo = () => [state?.version || '1.7.2', state?.platform || navigator.platform];
+const appInfo = () => [state?.version || '1.7.3', state?.platform || navigator.platform];
 function copyEngineLogs() { const [ver, plat] = appInfo(); navigator.clipboard?.writeText(`Soundpad Studio v${ver} | ${plat}\n\n${logText()}`); }
 function openPrefilledBugReport() {
   const [ver, plat] = appInfo();
