@@ -2,6 +2,18 @@
 
 ---
 
+## Yayınlanmadı / Unreleased
+
+### English
+- **Voice cutting out on Discord and in games:** The virtual cable (BlackHole) takes and gives sound in bursts of up to ~90 ms, longer than the buffer the engine kept for it, so friends heard short gaps in your voice. The buffer now grows by one block after each gap, up to ~185 ms, and stays small on devices that do not need it.
+- **Auto-Tune sounds cleaner:** The voice is no longer sped up and pushed back by whole periods; it is cut into small pieces locked to your voice's own pulses and laid at the note's pitch. No more crackle at the jumps, and vibrato stays on the note. Notes are now chromatic: every half step, so the song's key no longer matters. A note changes only when you sing clearly closer to the next one. The mic delay grows by ~13 ms with Auto-Tune on.
+
+### Türkçe
+- **Discord'da ve oyunda ses kesilmesi:** Sanal kablo (BlackHole) sesi ~90 ms'ye varan yığınlarla alıp veriyor; motorun ona ayırdığı tampon bundan kısaydı, arkadaşların sesinde kısa boşluklar duyuyordu. Tampon artık her boşluktan sonra bir blok büyüyor (en fazla ~185 ms), ihtiyacı olmayan cihazda küçük kalıyor.
+- **Auto-Tune daha temiz:** Ses artık hızlandırılıp tam periyotlarla geri atılmıyor; sesinin kendi darbelerine hizalı küçük parçalara bölünüp notanın perdesiyle diziliyor. Atlama cızırtısı yok, vibratoda ses notada kalıyor. Notalar artık kromatik: her yarım ses geçerli, şarkının tonu önemli değil. Nota ancak bir sonrakine belirgin yaklaşınca değişiyor. Auto-Tune açıkken mikrofon gecikmesi ~13 ms artıyor.
+
+---
+
 ## v1.7.2 (2026-12-17)
 
 ### English

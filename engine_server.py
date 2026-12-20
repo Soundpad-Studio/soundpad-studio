@@ -470,13 +470,19 @@ class LiveMicDSP:
         self._pb_sig = None
         self._pb_board = None
         # Gerçek zamanlı Auto-Tune
-        self.at_len = 1536
-        self.at_buf = np.zeros((self.at_len, 2), dtype=np.float32)
-        self.at_semi = 0.0      # bloğun sonunda uygulanan düzeltme
+        self.at_len = 1536      # perde penceresi; ortası ölçülen an
+        self.at_pmax = int(sr / 75.0) + 4   # en uzun periyot (75 Hz)
+        self.at_lat = self.at_len // 2 + self.at_pmax + 2  # tane tamamlanmadan çıkış verilmez
+        self.at_t = 4096        # girişin mutlak sonu
+        self.at_in = np.zeros((self.at_t, 2), dtype=np.float32)
+        self.at_out = self.at_t - self.at_lat   # sıradaki çıkış örneğinin mutlak yeri
+        self.at_acc = np.zeros((0, 2))
+        self.at_w = np.zeros(0)
+        self.at_s = self.at_a = float(self.at_t - self.at_len // 2)  # sentez / analiz işaretleri
+        self.at_marks = [(self.at_s, None, 0.0)]  # (ölçülen an, periyot, düzeltme)
         self.at_raw = 0.0       # miktarla ölçeklenmemiş düzeltme
         self.at_note = None     # tutulan nota
-        self.at_period = 200.0
-        self.at_delay = self.at_len / 2.0
+        self.at_voiced = False
 
     def _autotune_pitch(self, win: np.ndarray):
         """Pencerenin ortasındaki perde: (midi, periyot). Ses yoksa ya da perdesizse None."""
@@ -501,66 +507,88 @@ class LiveMicDSP:
         return 69.0 + 12.0 * math.log2(self.sr / period / 440.0), period
 
     def _autotune(self, x: np.ndarray, amt: float) -> np.ndarray:
-        """Sesi C Majör / A Minör dizisinin en yakın notasına oturtur.
+        """Sesi en yakın yarım sese oturtur (kromatik: şarkı hangi tonda olursa olsun yanlış notaya çekmez).
 
-        Okuma gecikmesi analiz penceresinin yarısı kadardır; böylece düzeltme, ölçüldüğü anın
-        sesine denk gelir. Hız farkı tam periyot atlanarak kapatılır, ses çiftlenmez.
+        TD-PSOLA: giriş, ses tellerinin darbelerine hizalı iki periyotluk Hann tanelerine bölünür,
+        taneler hedef notanın periyoduyla üst üste konur. Sesi hızlandırıp periyot atlamadığı için
+        atlama cızırtısı yok; taneler dalgaya hizalı olduğundan vibratoda da perde düz kalır.
         """
-        n, H, D = len(x), self.at_len, self.at_len // 2
-        buf = np.concatenate((self.at_buf, x))
-        self.at_buf = buf[-H:].copy()
-        mono = buf.mean(axis=1)
+        n, H, half = len(x), self.at_len, self.at_len // 2
+        self.at_in = np.concatenate((self.at_in, x))[-(4096 + n):]
+        T = self.at_t = self.at_t + n
+        base = T - len(self.at_in)
+        mono = self.at_in.mean(axis=1)
 
         # Miktar = oturma hızı: 0.9 ve üstü anında (robotik), düşükken vibrato korunur
         speed = min(1.0, (amt / 0.9) ** 4)
         hops = max(1, n // 256)
-        at = [0.0]
-        semi = [self.at_semi]
         for k in range(1, hops + 1):
-            end = n * k // hops
-            found = self._autotune_pitch(mono[end:end + H])
+            end = T - n + n * k // hops
+            found = self._autotune_pitch(mono[end - H - base:end - base])
             if found is None:
                 self.at_note = None
                 self.at_raw = 0.0
-            else:
-                midi, self.at_period = found
-                note = min((o * 12 + pc for o in range(11) for pc in (0, 2, 4, 5, 7, 9, 11)), key=lambda c: abs(c - midi))
-                # İki nota arasında titremesin: yenisi belirgin yakın değilse eskide kal (oktav farkı önemsiz)
-                if self.at_note is not None:
-                    held = self.at_note + 12 * round((note - self.at_note) / 12.0)
-                    if abs(held - midi) < abs(note - midi) + 0.3:
-                        note = held
-                self.at_note = note
-                self.at_raw += (note - midi - self.at_raw) * speed
-            at.append(end)
-            semi.append(self.at_raw * min(1.0, 2.0 * amt))
-        self.at_semi = semi[-1]
+                self.at_marks.append((end - half, None, 0.0))
+                continue
+            midi, period = found
+            note = round(midi)
+            # İki nota arasında titremesin: yenisi belirgin yakın değilse eskide kal (oktav farkı önemsiz)
+            if self.at_note is not None:
+                held = self.at_note + 12 * round((note - self.at_note) / 12.0)
+                if abs(held - midi) < abs(note - midi) + 0.6:
+                    note = held
+            self.at_note = note
+            self.at_raw += (note - midi - self.at_raw) * speed
+            self.at_marks.append((end - half, min(period, self.at_pmax - 2), self.at_raw * min(1.0, 2.0 * amt)))
+        del self.at_marks[:-64]
 
-        ratio = 2.0 ** (np.interp(np.arange(n), at, semi) / 12.0)
-        delay = self.at_delay + np.cumsum(1.0 - ratio)
-        pos = H + np.arange(n)
+        need = int(T - half + self.at_pmax + 2 - self.at_out)
+        if len(self.at_w) < need:
+            self.at_acc = np.concatenate((self.at_acc, np.zeros((need - len(self.at_w), 2))))
+            self.at_w = np.concatenate((self.at_w, np.zeros(need - len(self.at_w))))
+        # Tane, ortası ölçülmüş an olana kadar beklenir: düzeltme o anın sesine denk gelir
+        while self.at_s <= T - half:
+            s = self.at_s
+            _, P, semi = min(self.at_marks, key=lambda m: abs(m[0] - s))
+            ratio = 2.0 ** (semi / 12.0)
+            voiced = P is not None
+            if not voiced:
+                P, ratio = 256.0, 1.0   # perdesiz: sabit tanelerle olduğu gibi geçir
+            if voiced and not self.at_voiced:
+                # Ses başlarken tane, periyodun en güçlü darbesine ortalanır: yoksa darbe pencere kenarına düşer, tiz cızırdar
+                c, L = int(round(self.at_a)) - base, int(P) // 2
+                self.at_a += int(np.argmax(np.abs(mono[c - L:c + L]))) - L
+            self.at_voiced = voiced
+            while self.at_a + P <= s:
+                self.at_a += P
+                if voiced:
+                    # Vibratoda periyot pencere ortalamasından sapar: tane bir öncekine en çok benzeyen yere kayar
+                    c, L, r = int(round(self.at_a)) - base, int(P) // 2, max(2, int(0.08 * P))
+                    old_c = int(round(self.at_a - P)) - base
+                    ref = mono[old_c - L:old_c + L]
+                    seg = mono[c - r - L:c + r + L]
+                    e = np.concatenate(([0.0], np.cumsum(seg * seg)))
+                    cc = np.correlate(seg, ref, "valid") / np.sqrt(e[2 * L:] - e[:-2 * L] + 1e-9)
+                    k = int(np.argmax(cc))
+                    frac = 0.0
+                    if 0 < k < 2 * r:
+                        y0, y1, y2 = cc[k - 1:k + 2]
+                        frac = 0.5 * (y0 - y2) / (y0 - 2.0 * y1 + y2 - 1e-12)
+                    self.at_a += c - old_c - P + k - r + frac
+            t = np.arange(math.ceil(s - P), math.floor(s + P) + 1)
+            win = 0.5 - 0.5 * np.cos(np.pi * (t - s + P) / P)
+            src = t + (self.at_a - s) - base
+            i0 = np.floor(src).astype(np.int64)
+            f = (src - i0)[:, None]
+            j = t - self.at_out
+            self.at_acc[j] += (self.at_in[i0] * (1.0 - f) + self.at_in[i0 + 1] * f) * win[:, None]
+            self.at_w[j] += win
+            self.at_s += P / ratio
 
-        def read(d, i, j):
-            p = pos[i:j] - d[i:j]
-            i0 = np.floor(p).astype(np.int64)
-            f = (p - i0)[:, None]
-            return buf[i0] * (1.0 - f) + buf[i0 + 1] * f
-
-        fade = min(128, n)
-        out = read(delay, 0, n)
-        i = 0
-        while True:
-            over = np.flatnonzero(np.abs(delay[i:n - fade + 1] - D) > 0.75 * self.at_period)
-            if not len(over):
-                break
-            i += int(over[0])
-            old = read(delay, i, i + fade)
-            delay[i:] -= round((delay[i] - D) / self.at_period) * self.at_period
-            out[i:] = read(delay, i, n)
-            g = np.linspace(0.0, 1.0, fade)[:, None]
-            out[i:i + fade] = old * (1.0 - g) + out[i:i + fade] * g
-            i += fade
-        self.at_delay = float(delay[-1])
+        # Pencere toplamına bölmek perde yükselirken artan örtüşmenin sesi şişirmesini önler
+        out = self.at_acc[:n] / np.maximum(self.at_w[:n], 0.05)[:, None]
+        self.at_acc, self.at_w = self.at_acc[n:], self.at_w[n:]
+        self.at_out += n
         return out.astype(np.float32)
 
     def _pitch_shift_realtime(self, x: np.ndarray, semitones: float) -> np.ndarray:
