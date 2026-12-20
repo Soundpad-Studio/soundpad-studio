@@ -65,6 +65,21 @@ class ClockBridgeTests(unittest.TestCase):
             self.assertEqual(len(b.pull(eng.FRAMES)), eng.FRAMES)
         self.assertEqual(eng.audio_health["mic"], before)
 
+    def test_grows_for_a_device_that_delivers_in_bursts(self):
+        # BlackHole 2ch'te ölçüldü: 23 ms'lik bloklar yerine ~90 ms'de bir dört blok birden geliyor
+        b = eng._ClockBridge(44100, 44100, eng.FRAMES * 2.25, "bh")
+        before = eng.audio_health["bh"]
+        for i in range(4000):  # ~90 sn
+            if i % 4 == 0:
+                for _ in range(4):
+                    b.push(_blk())
+            b.pull(eng.FRAMES)
+            if i == 400:
+                settled = eng.audio_health["bh"]
+        self.assertLessEqual(settled - before, 4)
+        self.assertEqual(eng.audio_health["bh"], settled)  # büyüdükten sonra hiç kesilmiyor
+        self.assertLessEqual(b.target, eng._ClockBridge.GROW_LIMIT)
+
 
 class NoiseGateTests(unittest.TestCase):
     def test_short_dip_does_not_cut_speech(self):

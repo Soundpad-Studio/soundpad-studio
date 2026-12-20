@@ -27,7 +27,7 @@
     "operatingSystem": "macOS 14+, Windows 10, Windows 11, Linux",
     "applicationCategory": "MultimediaApplication",
     "applicationSubCategory": "Audio Mixer, Voice Changer, Soundboard, DJ Software",
-    "softwareVersion": "1.7.2",
+    "softwareVersion": "1.7.3",
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "url": "https://soundpad-studio.github.io/",
     "downloadUrl": "https://github.com/Soundpad-Studio/soundpad-studio/releases",
@@ -403,7 +403,7 @@ curl -X POST -H "X-Studio-Token: $TOKEN" \
         <div class="faq-grid">
           <details class="faq-item fold"><summary data-i18n="q1">Is Soundpad Studio free and open source?</summary><p data-i18n="a1">Yes. Released under GNU GPL-3.0 with zero ads and zero paywalls. The app sends no telemetry and processes audio locally; it goes online only for features such as music search, update checks and SheekBot.</p></details>
           <details class="faq-item fold"><summary data-i18n="q2">Does it work on macOS, Windows, and Linux?</summary><p data-i18n="a2">Yes. macOS 14+ runs a native SwiftUI app with Media Keys &amp; BlackHole 2ch; Windows 10/11 and Linux run a matching Desktop Web UI with VB-Cable and PipeWire auto-setup.</p></details>
-          <details class="faq-item fold"><summary data-i18n="q3">How does real-time Auto-Tune work?</summary><p data-i18n="a3"><code>LiveMicDSP</code> measures your pitch several times per audio block, snaps it to the nearest C Major / A Minor note and shifts the voice in whole pitch periods, so it is not doubled. The amount slider sets how hard it snaps.</p></details>
+          <details class="faq-item fold"><summary data-i18n="q3">How does real-time Auto-Tune work?</summary><p data-i18n="a3"><code>LiveMicDSP</code> measures your pitch several times per audio block, snaps it to the nearest half step and rebuilds the voice from small pieces locked to its own pulses, so it is not sped up and does not crackle. The amount slider sets how hard it snaps.</p></details>
           <details class="faq-item fold"><summary data-i18n="q4">How do Twitch &amp; Kick viewers trigger clips?</summary><p data-i18n="a4">Connect your <a href="https://sheekbot.com" target="_blank" rel="noopener">SheekBot</a> token in Settings to receive live <code>!pad</code> and <code>!fx</code> SSE events over outbound HTTPS without opening any router ports.</p></details>
           <details class="faq-item fold"><summary data-i18n="q5">Can I prepare a song without my stream hearing it?</summary><p data-i18n="a5">Yes. Turn ON AIR off and Headphone on for that deck. Only you hear it until you switch it ON AIR. <a href="dj-mixer" data-tr-href="tr/dj-mikser">How the two decks work</a></p></details>
           <details class="faq-item fold"><summary data-i18n="q6">Can I save a slowed or 8D version?</summary><p data-i18n="a6">Yes. Export the song with its effects as WAV, MP3 or video; the speed really changes in the file. Live, effects change only the pitch. <a href="recording-video" data-tr-href="tr/kayit-ve-video">Recording and video</a></p></details>

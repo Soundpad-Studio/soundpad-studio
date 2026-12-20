@@ -585,13 +585,15 @@ class DeviceMemoryTests(unittest.TestCase):
 
 class AutoTuneTests(unittest.TestCase):
     def test_voice_is_locked_to_the_note_without_clicks(self):
-        """Vibratolu ses nota üstünde düz kalmalı; mi-fa sınırındaki ses iki nota arasında titrememeli."""
+        """Vibratolu ses nota üstünde düz kalmalı; mi-fa sınırındaki ses iki nota arasında titrememeli.
+        Dizi kromatik: Do majörde olmayan La diyez de kendi notasına oturur."""
         sr = eng.SAMPLE_RATE
         t = np.arange(sr * 2) / sr
         cfg = {k: 0.0 for k in eng.config if k.startswith("mic_") and isinstance(eng.config[k], float)}
         cfg.update(mic_fx_preset="autotune", mic_autotune=0.92)
         for name, midi, notes in (("vibrato", 57.2 + 0.45 * np.sin(2 * np.pi * 5.5 * t), (57,)),
-                                  ("sınır", 64.5 + 0.06 * np.sin(2 * np.pi * 4 * t), (64, 65))):
+                                  ("sınır", 64.5 + 0.06 * np.sin(2 * np.pi * 4 * t), (64, 65)),
+                                  ("kromatik", 58.25 + 0.3 * np.sin(2 * np.pi * 5 * t), (58,))):
             x = 0.3 * np.sin(2 * np.pi * np.cumsum(440 * 2 ** ((midi - 69) / 12)) / sr)
             x = np.repeat(x[:, None], 2, axis=1).astype(np.float32)
             dsp = eng.LiveMicDSP(sr)
@@ -601,7 +603,7 @@ class AutoTuneTests(unittest.TestCase):
             zero = up + y[up] / (y[up] - y[up + 1])
             out = 69 + 12 * np.log2(sr / np.diff(zero) / 440)
             with self.subTest(name):
-                self.assertLess(min(np.percentile(np.abs(out - n), 95) for n in notes), 0.08)
+                self.assertLess(min(np.percentile(np.abs(out - n), 95) for n in notes), 0.03)
                 self.assertLess(np.abs(np.diff(y, 2)).max(), 0.01)
 
 

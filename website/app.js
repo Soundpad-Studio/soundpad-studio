@@ -89,7 +89,7 @@
     q2: "macOS, Windows ve Linux’ta çalışıyor mu?",
     a2: "Evet. macOS 14+ üzerinde medya tuşları ve BlackHole 2ch destekli native SwiftUI uygulaması; Windows 10/11 ve Linux’ta otomatik VB-Cable ve PipeWire kurulumlu aynı düzende masaüstü web arayüzü çalışır.",
     q3: "Gerçek zamanlı Auto-Tune nasıl çalışıyor?",
-    a3: "<code>LiveMicDSP</code>, perdeni her ses bloğunda birkaç kez ölçer, en yakın C Majör / A Minör notasına oturtur ve sesi tam periyotlarla kaydırır; böylece ses çiftlenmez. Miktar ayarı ne kadar sert oturacağını belirler.",
+    a3: "<code>LiveMicDSP</code>, perdeni her ses bloğunda birkaç kez ölçer, en yakın yarım sese oturtur ve sesi kendi darbelerine hizalı küçük parçalardan yeniden kurar; böylece ses hızlanmaz, cızırdamaz. Miktar ayarı ne kadar sert oturacağını belirler.",
     q4: "Twitch ve Kick izleyicileri klipleri nasıl tetikliyor?",
     a4: "Ayarlar’a <a href=\"https://sheekbot.com\" target=\"_blank\" rel=\"noopener\">SheekBot</a> token’ını gir; canlı <code>!pad</code> ve <code>!fx</code> olayları giden HTTPS bağlantısıyla gelir, modemde port açman gerekmez.",
     l1t: "GNU GPL-3.0 LİSANSI",
